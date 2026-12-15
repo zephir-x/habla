@@ -1,0 +1,363 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Mic, Square } from 'lucide-react';
+import { audioPlayback } from '../api/audioPlayback';
+
+interface VoiceRecorderProps {
+  disabled?: boolean;
+  isModalOpen?: boolean;
+  onRecordingChange?: (isRecording: boolean) => void;
+  onAudioLevelChange?: (level: number) => void;
+  onAudioReady: (blob: Blob, mimeType: string) => void;
+  onError?: (message: string) => void;
+}
+
+const MAX_RECORDING_SECONDS = 40;
+const MIN_RECORDING_MS = 350;
+const METER_BARS = [0.45, 0.72, 0.92, 1, 0.85, 0.95, 1, 0.88, 0.96, 0.8, 0.65, 0.45];
+
+function negotiateAudioMimeType(): string {
+  if (typeof MediaRecorder === 'undefined') {
+    return '';
+  }
+
+  const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+  for (const candidate of candidates) {
+    if (MediaRecorder.isTypeSupported(candidate)) {
+      return candidate;
+    }
+  }
+
+  return '';
+}
+
+function isEditableElement(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+}
+
+// Cross-device voice recorder supporting Spacebar PTT (desktop), Tap-to-Start/Stop (mobile), 40s cap, and stream teardown.
+export function VoiceRecorder({
+  disabled = false,
+  isModalOpen = false,
+  onRecordingChange,
+  onAudioLevelChange,
+  onAudioReady,
+  onError,
+}: VoiceRecorderProps) {
+  const [isRecording, setIsRecording] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [micLevel, setMicLevel] = useState(0);
+
+  const isRecordingRef = useRef(false);
+  const startedBySpaceRef = useRef(false);
+  const startTimestampRef = useRef(0);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const mimeTypeRef = useRef<string>('audio/webm');
+  const rafRef = useRef<number | null>(null);
+  const timerRef = useRef<number | null>(null);
+  const stopLockRef = useRef(false);
+
+  const cleanupResources = useCallback(() => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+
+    if (timerRef.current !== null) {
+      window.clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+
+    // Immediately stop all microphone tracks so mobile OSes release earpiece audio routing.
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((track) => track.stop());
+      mediaStreamRef.current = null;
+    }
+
+    if (audioContextRef.current) {
+      void audioContextRef.current.close().catch(() => {});
+      audioContextRef.current = null;
+    }
+
+    setMicLevel(0);
+    onAudioLevelChange?.(0);
+  }, [onAudioLevelChange]);
+
+  const stopRecording = useCallback(() => {
+    if (!isRecordingRef.current || stopLockRef.current) {
+      return;
+    }
+    stopLockRef.current = true;
+    audioPlayback.unlock();
+
+    const recorder = mediaRecorderRef.current;
+    isRecordingRef.current = false;
+    setIsRecording(false);
+    onRecordingChange?.(false);
+
+    if (recorder && recorder.state !== 'inactive') {
+      try {
+        recorder.stop();
+      } catch {
+        cleanupResources();
+        stopLockRef.current = false;
+      }
+    } else {
+      cleanupResources();
+      stopLockRef.current = false;
+    }
+  }, [cleanupResources, onRecordingChange]);
+
+  const startRecording = useCallback(async () => {
+    if (disabled || isRecordingRef.current) {
+      return;
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      onError?.('Twoja przeglądarka nie obsługuje nagrywania mikrofonu lub strona nie działa po HTTPS.');
+      return;
+    }
+
+    audioPlayback.stop();
+    audioPlayback.unlock();
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const negotiatedMime = negotiateAudioMimeType();
+      const recorder = negotiatedMime
+        ? new MediaRecorder(stream, { mimeType: negotiatedMime })
+        : new MediaRecorder(stream);
+
+      mediaStreamRef.current = stream;
+      mediaRecorderRef.current = recorder;
+      chunksRef.current = [];
+      mimeTypeRef.current = recorder.mimeType || negotiatedMime || 'audio/webm';
+      startTimestampRef.current = Date.now();
+      stopLockRef.current = false;
+
+      recorder.ondataavailable = (event: BlobEvent) => {
+        if (event.data.size > 0) {
+          chunksRef.current.push(event.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        const elapsedMs = Date.now() - startTimestampRef.current;
+        const detectedMime = mimeTypeRef.current;
+        const recordedChunks = chunksRef.current;
+        chunksRef.current = [];
+        mediaRecorderRef.current = null;
+
+        cleanupResources();
+        stopLockRef.current = false;
+
+        if (elapsedMs < MIN_RECORDING_MS || recordedChunks.length === 0) {
+          onError?.('Nagranie było zbyt krótkie. Przytrzymaj lub mów chwilę dłużej.');
+          return;
+        }
+
+        const blob = new Blob(recordedChunks, { type: detectedMime });
+        if (blob.size === 0) {
+          onError?.('Nie udało się zarejestrować dźwięku. Sprawdź mikrofon.');
+          return;
+        }
+
+        onAudioReady(blob, detectedMime);
+      };
+
+      // Wire Web Audio AnalyserNode for real-time microphone input feedback.
+      const AudioContextCtor =
+        window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (AudioContextCtor) {
+        try {
+          const ctx = new AudioContextCtor();
+          const source = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 256;
+          source.connect(analyser);
+          audioContextRef.current = ctx;
+
+          const data = new Uint8Array(analyser.frequencyBinCount);
+          const sampleLevel = () => {
+            if (!isRecordingRef.current) {
+              return;
+            }
+            analyser.getByteTimeDomainData(data);
+            let sumSq = 0;
+            for (let i = 0; i < data.length; i++) {
+              const normalized = (data[i] - 128) / 128;
+              sumSq += normalized * normalized;
+            }
+            const rms = Math.sqrt(sumSq / data.length);
+            const level = Math.min(1, rms * 3.8);
+            setMicLevel(level);
+            onAudioLevelChange?.(level);
+            rafRef.current = requestAnimationFrame(sampleLevel);
+          };
+          rafRef.current = requestAnimationFrame(sampleLevel);
+        } catch {
+          // Proceed with recording even if level visualization cannot initialize.
+        }
+      }
+
+      isRecordingRef.current = true;
+      setIsRecording(true);
+      setElapsedSeconds(0);
+      onRecordingChange?.(true);
+      recorder.start();
+
+      timerRef.current = window.setInterval(() => {
+        const seconds = (Date.now() - startTimestampRef.current) / 1000;
+        if (seconds >= MAX_RECORDING_SECONDS) {
+          setElapsedSeconds(MAX_RECORDING_SECONDS);
+          stopRecording();
+        } else {
+          setElapsedSeconds(seconds);
+        }
+      }, 100);
+    } catch (error) {
+      cleanupResources();
+      if (error instanceof DOMException && error.name === 'NotAllowedError') {
+        onError?.('Brak dostępu do mikrofonu. Zezwól przeglądarce na użycie mikrofonu i spróbuj ponownie.');
+      } else if (error instanceof DOMException && error.name === 'NotFoundError') {
+        onError?.('Nie wykryto podłączonego mikrofonu.');
+      } else {
+        onError?.('Nie udało się uruchomić nagrywania mikrofonu.');
+      }
+    }
+  }, [cleanupResources, disabled, onAudioLevelChange, onAudioReady, onError, onRecordingChange, stopRecording]);
+
+  // Desktop Spacebar push-to-talk listener (disabled inside inputs or open modals).
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.code !== 'Space' || event.repeat || disabled || isModalOpen) {
+        return;
+      }
+      if (isEditableElement(event.target) || isEditableElement(document.activeElement)) {
+        return;
+      }
+
+      event.preventDefault();
+      if (!isRecordingRef.current) {
+        startedBySpaceRef.current = true;
+        void startRecording();
+      }
+    };
+
+    const handleKeyUp = (event: KeyboardEvent) => {
+      if (event.code !== 'Space' || !startedBySpaceRef.current) {
+        return;
+      }
+      startedBySpaceRef.current = false;
+      event.preventDefault();
+      if (isRecordingRef.current) {
+        stopRecording();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+    };
+  }, [disabled, isModalOpen, startRecording, stopRecording]);
+
+  // Always release microphone tracks on component unmount.
+  useEffect(() => {
+    return () => {
+      isRecordingRef.current = false;
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          // Ignore stop failure during teardown.
+        }
+      }
+      cleanupResources();
+    };
+  }, [cleanupResources]);
+
+  const handleToggleClick = () => {
+    if (disabled) {
+      return;
+    }
+    startedBySpaceRef.current = false;
+    if (isRecording) {
+      stopRecording();
+    } else {
+      void startRecording();
+    }
+  };
+
+  const progressPercent = Math.min(100, (elapsedSeconds / MAX_RECORDING_SECONDS) * 100);
+  const remainingSeconds = Math.max(0, Math.ceil(MAX_RECORDING_SECONDS - elapsedSeconds));
+
+  return (
+    <div className="flex w-full flex-col items-center gap-3">
+      <div className="relative flex items-center justify-center">
+        {isRecording && (
+          <span
+            className="pointer-events-none absolute -inset-2 rounded-full vice-gradient-bg opacity-35 blur-md animate-vice-pulse"
+            aria-hidden="true"
+          />
+        )}
+
+        <button
+          type="button"
+          onClick={handleToggleClick}
+          onContextMenu={(event) => event.preventDefault()}
+          disabled={disabled}
+          className={`relative z-10 inline-flex items-center gap-2.5 rounded-full px-6 py-3.5 text-sm font-medium shadow-sm transition-all select-none touch-manipulation disabled:cursor-not-allowed disabled:opacity-45 ${
+            isRecording
+              ? 'vice-gradient-bg text-white shadow-md'
+              : 'bg-[#09090B] text-white hover:bg-[#18181B] active:scale-[0.98]'
+          }`}
+        >
+          {isRecording ? <Square className="h-4 w-4 fill-current" /> : <Mic className="h-4 w-4" />}
+          <span>{isRecording ? 'Zatrzymaj i wyślij' : 'Nagraj odpowiedź'}</span>
+        </button>
+      </div>
+
+      {/* Live microphone level bars and 40s safety progress bar */}
+      {isRecording ? (
+        <div className="flex w-full max-w-xs flex-col items-center gap-2">
+          <div className="flex h-7 items-center gap-1" aria-hidden="true">
+            {METER_BARS.map((weight, index) => {
+              const barHeight = Math.max(4, Math.round(4 + micLevel * weight * 22));
+              return (
+                <span
+                  key={index}
+                  className="w-1 rounded-full vice-gradient-bg transition-all duration-75"
+                  style={{ height: `${barHeight}px`, opacity: 0.4 + micLevel * 0.6 }}
+                />
+              );
+            })}
+          </div>
+
+          <div className="w-full overflow-hidden rounded-full bg-[#E5E7EB] h-1.5">
+            <div
+              className="h-full vice-gradient-bg transition-all duration-100"
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
+
+          <span className="font-mono text-[11px] uppercase tracking-wider text-[#6B7280]">
+            POZOSTAŁO {remainingSeconds}S / {MAX_RECORDING_SECONDS}S
+          </span>
+        </div>
+      ) : (
+        <p className="text-center font-mono text-[11px] uppercase tracking-wider text-[#6B7280]">
+          KLIKNIJ ABY NAGRAĆ LUB PRZYTRZYMAJ SPACJĘ (MAX {MAX_RECORDING_SECONDS}S)
+        </p>
+      )}
+    </div>
+  );
+}

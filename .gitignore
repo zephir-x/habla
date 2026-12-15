@@ -8,3 +8,6 @@ CONTEXT.md
 *.db
 *.db-shm
 *.db-wal
+**/node_modules/
+frontend/dist/
+frontend/.vite/

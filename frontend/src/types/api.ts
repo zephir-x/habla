@@ -1,0 +1,171 @@
+// Shared TypeScript contracts mirroring backend Habla.Api DTOs.
+
+export type VoiceOption = 'elvira' | 'alvaro';
+
+export type MascotState = 'idle' | 'listening' | 'thinking' | 'speaking' | 'happy';
+
+export type AppTab = 'roleplay' | 'drill' | 'topics' | 'weakspots';
+
+export interface AuthMeResponse {
+  isOwner: boolean;
+  sandboxRemainingTurns: number;
+  sandboxAvailable: boolean;
+}
+
+export interface AuthActionResponse {
+  isOwner: boolean;
+}
+
+export interface VocabularyItemDto {
+  es: string;
+  pl: string;
+}
+
+export interface TopicDto {
+  id: number;
+  sourceName: string;
+  level: string;
+  title: string;
+  grammarFocus: string[];
+  vocabulary: VocabularyItemDto[];
+  isDemoSeed: boolean;
+  createdAt: string;
+}
+
+export interface PdfImportAcceptedResponse {
+  jobId: string;
+}
+
+export interface PdfImportJobStatusDto {
+  jobId: string;
+  status: 'Queued' | 'Processing' | 'Completed' | 'Failed';
+  processedChunks: number;
+  totalChunks: number;
+  importedTopicsCount: number;
+  error: string | null;
+}
+
+export interface RoleplayStartRequest {
+  topicId?: number | null;
+  voice?: VoiceOption;
+}
+
+export interface RoleplayScenarioDto {
+  scenarioTitlePl: string;
+  settingPl: string;
+  aiRole: string;
+  goalsPl: string[];
+  openingLineEs: string;
+}
+
+export interface RoleplayStartResponse {
+  sessionId: string | null;
+  topicId: number;
+  topicTitle: string;
+  scenario: RoleplayScenarioDto;
+  audioBase64: string;
+}
+
+export interface RoleplayHistoryMessageDto {
+  role: 'User' | 'Assistant';
+  transcript: string;
+}
+
+export interface SandboxRoleplayStateDto {
+  topicId: number;
+  scenario: RoleplayScenarioDto;
+  completedGoalIndexes: number[];
+  history: RoleplayHistoryMessageDto[];
+}
+
+export interface SilentAuditNoteDto {
+  hasError: boolean;
+  category?: string | null;
+  userMistake?: string | null;
+  correctForm?: string | null;
+  shortRulePl?: string | null;
+}
+
+export interface RoleplayTurnResponse {
+  userTranscript: string;
+  assistantReplyEs: string;
+  audioBase64: string;
+  newlyCompletedGoalIndexes: number[];
+  conversationShouldWrapUp: boolean;
+  silentAuditNote: SilentAuditNoteDto | null;
+}
+
+export interface RoleplayFinishRequest {
+  sessionId?: string | null;
+  sandboxAuditNotes?: SilentAuditNoteDto[] | null;
+}
+
+export interface RoleplaySummaryDto {
+  sessionId: string | null;
+  totalMistakes: number;
+  auditNotes: SilentAuditNoteDto[];
+}
+
+export interface DrillStartRequest {
+  topicId?: number | null;
+}
+
+export interface DrillItemDto {
+  index: number;
+  polishPrompt: string;
+  grammarHintPl: string;
+  referenceSpanish: string;
+  targetWeakSpotId?: number | null;
+}
+
+export interface DrillStartResponse {
+  topicId: number;
+  topicTitle: string;
+  items: DrillItemDto[];
+}
+
+export interface GrammarCardDto {
+  title: string;
+  shortExplanationPl: string;
+  conjugationOrPattern?: string | null;
+}
+
+export interface WeakSpotNoteDto {
+  category: string;
+  userMistake: string;
+  correctForm: string;
+  shortRulePl: string;
+}
+
+export interface DrillEvaluateResponse {
+  userTranscript: string;
+  verdict: 'perfect' | 'almost' | 'incorrect';
+  optimalSpanish: string;
+  audioBase64: string;
+  feedbackPl: string;
+  grammarCard: GrammarCardDto;
+  weakSpot: WeakSpotNoteDto | null;
+}
+
+export interface WeakSpotDto {
+  id: number;
+  category: string;
+  userMistake: string;
+  correctForm: string;
+  shortRulePl: string;
+  errorCount: number;
+  correctStreak: number;
+  mastered: boolean;
+  lastSeenAt: string;
+}
+
+export interface TtsReplayRequest {
+  text: string;
+  voice?: VoiceOption;
+  slow: boolean;
+}
+
+export interface TtsReplayResponse {
+  audioBase64: string;
+  cached: boolean;
+}
