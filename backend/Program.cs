@@ -1,0 +1,174 @@
+using System.Threading.RateLimiting;
+using Habla.Api.Configuration;
+using Habla.Api.Data;
+using Habla.Api.Endpoints;
+using Habla.Api.Services;
+using Habla.Api.Services.Interfaces;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+
+// Handle standalone CLI password hashing before initializing host, env vars, or SQLite.
+if (args.Length > 0 && string.Equals(args[0], "--hash-password", StringComparison.Ordinal))
+{
+    if (args.Length < 2 || string.IsNullOrWhiteSpace(args[1]))
+    {
+        Console.Error.WriteLine("Usage: dotnet run -- --hash-password \"<plainPassword>\"");
+        return 1;
+    }
+
+    var cliHasher = new PasswordHasher<object>();
+    Console.WriteLine(cliHasher.HashPassword(new object(), args[1]));
+    return 0;
+}
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Bind strongly-typed configuration options matching Section 12 environment variables.
+builder.Services.Configure<GeminiOptions>(builder.Configuration.GetSection(GeminiOptions.SectionName));
+builder.Services.Configure<AzureSpeechOptions>(builder.Configuration.GetSection(AzureSpeechOptions.SectionName));
+builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection(AuthOptions.SectionName));
+builder.Services.Configure<SandboxOptions>(builder.Configuration.GetSection(SandboxOptions.SectionName));
+builder.Services.Configure<DataProtectionStorageOptions>(
+    builder.Configuration.GetSection(DataProtectionStorageOptions.SectionName));
+
+// Configure persistent SQLite database path and EF Core context.
+var connectionString = builder.Configuration.GetConnectionString("Default") ?? "Data Source=../data/habla.db";
+EnsureSqliteDirectoryExists(connectionString);
+builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlite(connectionString));
+
+// Persist ASP.NET Core DataProtection keys alongside SQLite so Owner cookies survive container rebuilds.
+var keysPath = builder.Configuration.GetValue<string>($"{DataProtectionStorageOptions.SectionName}:KeysPath")
+    ?? (builder.Environment.IsDevelopment() ? "../data/keys" : "/app/data/keys");
+Directory.CreateDirectory(keysPath);
+builder.Services.AddDataProtection()
+    .SetApplicationName("Habla")
+    .PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+
+// Configure trusted reverse proxy headers for Nginx and Cloudflare.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
+// Configure Owner Vault cookie authentication and authorization policy.
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.Cookie.Name = "habla_owner";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Strict;
+        options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+            ? CookieSecurePolicy.SameAsRequest
+            : CookieSecurePolicy.Always;
+        options.ExpireTimeSpan = TimeSpan.FromDays(30);
+        options.SlidingExpiration = true;
+        options.Events.OnRedirectToLogin = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        };
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        };
+    });
+
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(AuthEndpoints.OwnerPolicyName, policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim(ClientIpResolver.OwnerClaimType, ClientIpResolver.OwnerClaimValue));
+
+// Configure burst-only per-IP rate limiting (daily per-IP turn caps live in IQuotaService).
+var sandboxConfig = builder.Configuration.GetSection(SandboxOptions.SectionName).Get<SandboxOptions>()
+    ?? new SandboxOptions();
+var burstLimitPerMinute = Math.Max(1, sandboxConfig.BurstPermitLimitPerMinute);
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, ct) =>
+    {
+        context.HttpContext.Response.ContentType = "application/json";
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new { error = "Too many requests. Please wait a moment before trying again." },
+            ct);
+    };
+
+    options.AddPolicy(AuthEndpoints.SandboxBurstPolicyName, httpContext =>
+    {
+        if (httpContext.User.IsOwner())
+        {
+            return RateLimitPartition.GetNoLimiter("owner");
+        }
+
+        var clientIp = ClientIpResolver.GetClientIp(httpContext);
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: clientIp,
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = burstLimitPerMinute,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
+    });
+});
+
+// Register Stage 1 application services.
+builder.Services.AddSingleton<IPasswordHasher<object>, PasswordHasher<object>>();
+builder.Services.AddScoped<IQuotaService, QuotaService>();
+
+var app = builder.Build();
+
+// Apply EF Core migrations, enable SQLite WAL mode, and seed demo topics on startup.
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await db.Database.MigrateAsync();
+    await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;");
+    await DemoSeeder.SeedAsync(db);
+}
+
+app.UseForwardedHeaders();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
+
+app.MapGet("/health", async (AppDbContext db, CancellationToken ct) =>
+{
+    var canConnect = await db.Database.CanConnectAsync(ct);
+    return canConnect
+        ? Results.Ok(new { status = "healthy", database = "connected" })
+        : Results.Json(
+            new { status = "unhealthy", database = "disconnected" },
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+});
+
+app.MapAuthEndpoints();
+app.MapTopicEndpoints();
+
+await app.RunAsync();
+return 0;
+
+static void EnsureSqliteDirectoryExists(string connectionString)
+{
+    var csb = new SqliteConnectionStringBuilder(connectionString);
+    if (string.IsNullOrWhiteSpace(csb.DataSource) || csb.DataSource == ":memory:")
+    {
+        return;
+    }
+
+    var fullPath = Path.GetFullPath(csb.DataSource);
+    var directory = Path.GetDirectoryName(fullPath);
+    if (!string.IsNullOrEmpty(directory))
+    {
+        Directory.CreateDirectory(directory);
+    }
+}

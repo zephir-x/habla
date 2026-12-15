@@ -1,3 +1,10 @@
 ﻿.idea/
 ARCHITECTURE.md
 CONTEXT.md
+.env
+**/bin/
+**/obj/
+/data/
+*.db
+*.db-shm
+*.db-wal
