@@ -6,6 +6,7 @@ using Habla.Api.Services;
 using Habla.Api.Services.Interfaces;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
@@ -27,6 +28,9 @@ if (args.Length > 0 && string.Equals(args[0], "--hash-password", StringCompariso
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Load root .env in local Development outside Docker without overriding container paths or process env vars.
+builder.AddDevelopmentDotEnv();
+
 // Bind strongly-typed configuration options matching Section 12 environment variables.
 builder.Services.Configure<GeminiOptions>(builder.Configuration.GetSection(GeminiOptions.SectionName));
 builder.Services.Configure<AzureSpeechOptions>(builder.Configuration.GetSection(AzureSpeechOptions.SectionName));
@@ -34,6 +38,12 @@ builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection(AuthOpt
 builder.Services.Configure<SandboxOptions>(builder.Configuration.GetSection(SandboxOptions.SectionName));
 builder.Services.Configure<DataProtectionStorageOptions>(
     builder.Configuration.GetSection(DataProtectionStorageOptions.SectionName));
+
+// Allow multipart PDF uploads up to 20 MB (enforcing 15 MB PDF payload cap in endpoint validation).
+builder.Services.Configure<FormOptions>(options =>
+{
+    options.MultipartBodyLengthLimit = 20 * 1024 * 1024;
+});
 
 // Configure persistent SQLite database path and EF Core context.
 var connectionString = builder.Configuration.GetConnectionString("Default") ?? "Data Source=../data/habla.db";
@@ -121,9 +131,18 @@ builder.Services.AddRateLimiter(options =>
     });
 });
 
-// Register Stage 1 application services.
+// Register Stage 1 and Stage 2 application services and resilient HTTP clients.
 builder.Services.AddSingleton<IPasswordHasher<object>, PasswordHasher<object>>();
 builder.Services.AddScoped<IQuotaService, QuotaService>();
+builder.Services.AddHttpClient<IGeminiService, GeminiService>(client =>
+{
+    client.Timeout = TimeSpan.FromMinutes(3);
+});
+builder.Services.AddHttpClient<ITtsService, AzureTtsService>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(30);
+});
+builder.Services.AddSingleton<IPdfIngestionService, PdfIngestionService>();
 
 var app = builder.Build();
 
