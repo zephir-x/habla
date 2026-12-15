@@ -43,7 +43,7 @@ export function MissionCard({
         </div>
 
         <div className="flex shrink-0 justify-center sm:justify-end">
-          <MascotAvatar state={mascotState} audioLevel={audioLevel} size="md" />
+          <MascotAvatar state={mascotState} audioLevel={audioLevel} />
         </div>
       </div>
 

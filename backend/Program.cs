@@ -1,11 +1,14 @@
+using System.Net;
 using System.Threading.RateLimiting;
 using Habla.Api.Configuration;
 using Habla.Api.Data;
 using Habla.Api.Endpoints;
+using Habla.Api.Models;
 using Habla.Api.Services;
 using Habla.Api.Services.Interfaces;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
@@ -158,6 +161,56 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.UseForwardedHeaders();
+
+// Map upstream AI/TTS overload, rate-limit, and domain errors to clean JSON without leaking stack traces.
+app.UseExceptionHandler(exceptionApp =>
+{
+    exceptionApp.Run(async context =>
+    {
+        var exception = context.Features.Get<IExceptionHandlerFeature>()?.Error;
+        var exceptionLogger = context.RequestServices.GetRequiredService<ILoggerFactory>()
+            .CreateLogger("GlobalExceptionHandler");
+
+        var (statusCode, errorMessage) = exception switch
+        {
+            ServiceOperationException opEx => (opEx.StatusCode, opEx.Message),
+            UpstreamApiException upstreamEx => (upstreamEx.StatusCode, upstreamEx.Message),
+            TimeoutException => (
+                StatusCodes.Status503ServiceUnavailable,
+                "Upstream AI service timed out. Please try again in a moment."),
+            HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests } => (
+                StatusCodes.Status429TooManyRequests,
+                "Upstream service rate limit exceeded. Please wait a moment and try again."),
+            HttpRequestException => (
+                StatusCodes.Status503ServiceUnavailable,
+                "Upstream service is temporarily unavailable. Please try again in a moment."),
+            _ => (
+                StatusCodes.Status500InternalServerError,
+                "An unexpected server error occurred.")
+        };
+
+        if (exception is UpstreamApiException upstream)
+        {
+            if (exceptionLogger.IsEnabled(LogLevel.Warning))
+            {
+                exceptionLogger.LogWarning(
+                    upstream,
+                    "Handled upstream {Provider} error mapped to HTTP {StatusCode}",
+                    upstream.Provider,
+                    statusCode);
+            }
+        }
+        else if (statusCode >= StatusCodes.Status500InternalServerError && exception is not null)
+        {
+            exceptionLogger.LogError(exception, "Unhandled server exception mapped to HTTP {StatusCode}", statusCode);
+        }
+
+        context.Response.StatusCode = statusCode;
+        context.Response.ContentType = "application/json";
+        await context.Response.WriteAsJsonAsync(new { error = errorMessage });
+    });
+});
+
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();

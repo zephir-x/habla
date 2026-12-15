@@ -1,7 +1,5 @@
 // Shared TypeScript contracts mirroring backend Habla.Api DTOs.
 
-export type VoiceOption = 'elvira' | 'alvaro';
-
 export type MascotState = 'idle' | 'listening' | 'thinking' | 'speaking' | 'happy';
 
 export type AppTab = 'roleplay' | 'drill' | 'topics' | 'weakspots';
@@ -47,7 +45,6 @@ export interface PdfImportJobStatusDto {
 
 export interface RoleplayStartRequest {
   topicId?: number | null;
-  voice?: VoiceOption;
 }
 
 export interface RoleplayScenarioDto {
@@ -161,7 +158,6 @@ export interface WeakSpotDto {
 
 export interface TtsReplayRequest {
   text: string;
-  voice?: VoiceOption;
   slow: boolean;
 }
 

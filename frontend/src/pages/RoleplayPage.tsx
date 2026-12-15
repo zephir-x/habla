@@ -23,12 +23,10 @@ import type {
   SandboxRoleplayStateDto,
   SilentAuditNoteDto,
   TopicDto,
-  VoiceOption,
 } from '../types/api';
 
 interface RoleplayPageProps {
   topics: TopicDto[];
-  voice: VoiceOption;
   isOwner: boolean;
   sandboxAvailable: boolean;
   isModalOpen: boolean;
@@ -100,7 +98,6 @@ function saveSandboxSession(state: StoredSandboxRoleplay | null): void {
 // Roleplay Dual-Loop conversation screen with blurred audio-first assistant bubbles and silent audit report.
 export function RoleplayPage({
   topics,
-  voice,
   isOwner,
   sandboxAvailable,
   isModalOpen,
@@ -198,7 +195,7 @@ export function RoleplayPage({
 
     try {
       const topicId = selectedTopicId === 'random' ? null : Number(selectedTopicId);
-      const response = await api.startRoleplay({ topicId, voice });
+      const response = await api.startRoleplay({ topicId });
       const openingMessage: ChatMessageItem = {
         id: crypto.randomUUID(),
         role: 'Assistant',
@@ -248,7 +245,6 @@ export function RoleplayPage({
       const extension = mimeType.includes('mp4') ? 'm4a' : mimeType.includes('ogg') ? 'ogg' : 'webm';
       formData.append('audio', blob, `turn.${extension}`);
       formData.append('mimeType', mimeType);
-      formData.append('voice', voice);
 
       if (isOwner && sessionId) {
         formData.append('sessionId', sessionId);
@@ -471,7 +467,7 @@ export function RoleplayPage({
                 <div className="max-w-[90%] space-y-2.5 rounded-2xl rounded-tl-sm border border-[#E5E7EB] bg-[#FAFAFA] px-4 py-3.5">
                   <div className="flex items-center justify-between gap-3">
                     <span className="font-mono text-[10px] font-medium uppercase tracking-wider text-[#6B7280]">
-                      ASYSTENTKA ({voice.toUpperCase()})
+                      ELVIRA (ASYSTENTKA)
                     </span>
                   </div>
 
@@ -488,7 +484,6 @@ export function RoleplayPage({
                       <AudioPlayer
                         audioBase64={message.audioBase64}
                         spanishText={message.transcript}
-                        voice={voice}
                         isOwner={isOwner}
                         onSpeakingChange={setIsSpeaking}
                         onAudioLevelChange={setAudioLevel}

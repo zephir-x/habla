@@ -65,7 +65,6 @@ public sealed class SessionService(
 
         var openingAudio = await ttsService.SynthesizeMp3Async(
             normalizedScenario.OpeningLineEs,
-            request.Voice,
             slow: false,
             isOwner: isOwner,
             ct);
@@ -225,7 +224,6 @@ public sealed class SessionService(
 
         var audioBytes = await ttsService.SynthesizeMp3Async(
             assistantReplyEs,
-            input.Voice,
             slow: false,
             isOwner: isOwner,
             ct);
@@ -426,7 +424,6 @@ public sealed class SessionService(
         var optimalSpanish = evaluation.OptimalSpanish.Trim();
         var audioBytes = await ttsService.SynthesizeMp3Async(
             optimalSpanish,
-            input.Voice,
             slow: false,
             isOwner: isOwner,
             ct);

@@ -2,12 +2,10 @@ import { useState } from 'react';
 import { Gauge, Loader2, Play, Square } from 'lucide-react';
 import { audioPlayback } from '../api/audioPlayback';
 import { api, getFriendlyErrorMessage } from '../api/client';
-import type { VoiceOption } from '../types/api';
 
 interface AudioPlayerProps {
   audioBase64: string;
   spanishText: string;
-  voice: VoiceOption;
   isOwner: boolean;
   onSpeakingChange?: (speaking: boolean) => void;
   onAudioLevelChange?: (level: number) => void;
@@ -21,7 +19,6 @@ const slowReplayCache = new Map<string, string>();
 export function AudioPlayer({
   audioBase64,
   spanishText,
-  voice,
   isOwner,
   onSpeakingChange,
   onAudioLevelChange,
@@ -82,7 +79,7 @@ export function AudioPlayer({
       return;
     }
 
-    const cacheKey = `${voice}:slow:${spanishText.trim()}`;
+    const cacheKey = `slow:${spanishText.trim()}`;
     const cached = slowReplayCache.get(cacheKey);
     if (cached) {
       await playClip(cached, 'slow', 1.0);
@@ -94,7 +91,6 @@ export function AudioPlayer({
     try {
       const response = await api.replayTts({
         text: spanishText.trim(),
-        voice,
         slow: true,
       });
       slowReplayCache.set(cacheKey, response.audioBase64);

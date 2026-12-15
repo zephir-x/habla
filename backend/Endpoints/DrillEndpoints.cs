@@ -61,7 +61,6 @@ public static class DrillEndpoints
 
             var polishPrompt = form["polishPrompt"].FirstOrDefault() ?? string.Empty;
             var referenceSpanish = form["referenceSpanish"].FirstOrDefault() ?? string.Empty;
-            var voice = form["voice"].FirstOrDefault();
 
             int? targetWeakSpotId = null;
             var rawWeakSpotId = form["targetWeakSpotId"].FirstOrDefault();
@@ -94,7 +93,6 @@ public static class DrillEndpoints
                     rawMimeType,
                     polishPrompt,
                     referenceSpanish,
-                    voice,
                     targetWeakSpotId);
                 var response = await sessionService.EvaluateDrillAsync(input, isOwner, clientIp, ct);
                 return Results.Ok(response);

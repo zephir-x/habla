@@ -35,6 +35,9 @@ export function getFriendlyErrorMessage(error: unknown): string {
     const lower = error.rawMessage.toLowerCase();
 
     if (error.status === 429) {
+      if (lower.includes('ai service') || lower.includes('speech synthesis')) {
+        return 'Usługa AI osiągnęła chwilowy limit zapytań. Odczekaj kilkanaście sekund i spróbuj ponownie.';
+      }
       if (lower.includes('tts') || lower.includes('daily') || lower.includes('quota')) {
         return 'Dzienny limit trybu Demo (lub limit syntezy mowy) został wyczerpany. Wróć po północy UTC lub odblokuj Tryb Właściciela.';
       }

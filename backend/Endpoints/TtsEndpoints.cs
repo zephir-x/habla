@@ -36,9 +36,8 @@ public static class TtsEndpoints
                     });
             }
 
-            var voiceName = AzureTtsService.ResolveVoiceName(request.Voice);
             var speedKey = request.Slow ? "slow" : "normal";
-            var cacheKey = $"tts-replay:{voiceName}:{speedKey}:{trimmedText}";
+            var cacheKey = $"tts-replay:{speedKey}:{trimmedText}";
 
             if (memoryCache.TryGetValue(cacheKey, out string? cachedAudio)
                 && !string.IsNullOrEmpty(cachedAudio))
@@ -56,7 +55,6 @@ public static class TtsEndpoints
 
             var audioBytes = await ttsService.SynthesizeMp3Async(
                 trimmedText,
-                request.Voice,
                 request.Slow,
                 isOwner,
                 ct);

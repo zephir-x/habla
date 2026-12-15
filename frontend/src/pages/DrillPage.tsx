@@ -21,12 +21,10 @@ import type {
   DrillItemDto,
   MascotState,
   TopicDto,
-  VoiceOption,
 } from '../types/api';
 
 interface DrillPageProps {
   topics: TopicDto[];
-  voice: VoiceOption;
   isOwner: boolean;
   sandboxAvailable: boolean;
   isModalOpen: boolean;
@@ -50,7 +48,6 @@ function isEditableElement(target: EventTarget | null): boolean {
 // Focused Voice Drill flashcard flow with instant spoken evaluation, optimalSpanish audio, and GrammarCard.
 export function DrillPage({
   topics,
-  voice,
   isOwner,
   sandboxAvailable,
   isModalOpen,
@@ -166,7 +163,6 @@ export function DrillPage({
       formData.append('mimeType', mimeType);
       formData.append('polishPrompt', currentItem.polishPrompt);
       formData.append('referenceSpanish', currentItem.referenceSpanish);
-      formData.append('voice', voice);
 
       if (currentItem.targetWeakSpotId !== null && currentItem.targetWeakSpotId !== undefined) {
         formData.append('targetWeakSpotId', String(currentItem.targetWeakSpotId));
@@ -283,7 +279,7 @@ export function DrillPage({
       <div className="mx-auto max-w-xl">
         <div className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white p-6 text-center shadow-sm vice-hairline-top sm:p-8">
           <div className="mb-4 flex justify-center">
-            <MascotAvatar state="happy" size="lg" />
+            <MascotAvatar state="happy" />
           </div>
 
           <div className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#6B7280]">
@@ -368,7 +364,7 @@ export function DrillPage({
       {currentItem && (
         <section className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-sm vice-hairline-top sm:p-8">
           <div className="mb-5 flex justify-center">
-            <MascotAvatar state={mascotState} audioLevel={audioLevel} size="md" />
+            <MascotAvatar state={mascotState} audioLevel={audioLevel} />
           </div>
 
           <div className="text-center">
@@ -441,7 +437,6 @@ export function DrillPage({
                 <AudioPlayer
                   audioBase64={evaluation.audioBase64}
                   spanishText={evaluation.optimalSpanish}
-                  voice={voice}
                   isOwner={isOwner}
                   onSpeakingChange={setIsSpeaking}
                   onAudioLevelChange={setAudioLevel}

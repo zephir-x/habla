@@ -7,7 +7,6 @@ import {
   MessageSquare,
   ShieldCheck,
   Target,
-  Volume2,
   Zap,
 } from 'lucide-react';
 import { audioPlayback } from './api/audioPlayback';
@@ -17,23 +16,11 @@ import { DrillPage } from './pages/DrillPage';
 import { RoleplayPage } from './pages/RoleplayPage';
 import { TopicsPage } from './pages/TopicsPage';
 import { WeakSpotsPage } from './pages/WeakSpotsPage';
-import type { AppTab, AuthMeResponse, TopicDto, VoiceOption } from './types/api';
+import type { AppTab, AuthMeResponse, TopicDto } from './types/api';
 
-const VOICE_STORAGE_KEY = 'habla_selected_voice';
-
-function loadSavedVoice(): VoiceOption {
-  try {
-    const saved = localStorage.getItem(VOICE_STORAGE_KEY);
-    return saved === 'alvaro' ? 'alvaro' : 'elvira';
-  } catch {
-    return 'elvira';
-  }
-}
-
-// Top-level application shell managing Owner Vault/Sandbox auth state, voice selection, and mode routing.
+// Top-level application shell managing Owner Vault/Sandbox auth state, background pattern, and mode routing.
 export function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('roleplay');
-  const [voice, setVoice] = useState<VoiceOption>(loadSavedVoice);
   const [auth, setAuth] = useState<AuthMeResponse>({
     isOwner: false,
     sandboxRemainingTurns: 10,
@@ -71,15 +58,6 @@ export function App() {
     void bootstrap();
   }, [bootstrap]);
 
-  const handleVoiceChange = (nextVoice: VoiceOption) => {
-    setVoice(nextVoice);
-    try {
-      localStorage.setItem(VOICE_STORAGE_KEY, nextVoice);
-    } catch {
-      // Ignore storage errors cleanly.
-    }
-  };
-
   const handleTabChange = (nextTab: AppTab) => {
     audioPlayback.stop();
     setActiveTab(nextTab);
@@ -111,43 +89,34 @@ export function App() {
   const visibleNavItems = navItems.filter((item) => !item.ownerOnly || auth.isOwner);
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="relative flex min-h-screen flex-col">
+      {/* Subtle fixed background texture fading smoothly into #FAFAFA from 60% viewport height */}
+      <div
+        className="pointer-events-none fixed inset-0 -z-10 bg-cover bg-top bg-no-repeat bg-pattern-fade"
+        style={{ backgroundImage: "url('/bg-pattern.webp')" }}
+        aria-hidden="true"
+      />
+
       {/* Clean editorial top navigation header */}
       <header className="sticky top-0 z-30 border-b border-[#E5E7EB] bg-white/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          {/* Brand */}
+          {/* Brand with crisp custom logo */}
           <div className="flex items-center gap-2.5">
-            <span className="h-2.5 w-2.5 rounded-full vice-gradient-bg" aria-hidden="true" />
+            <img
+              src="/logo.webp"
+              alt="Logo Habla"
+              width={36}
+              height={36}
+              className="h-9 w-9 shrink-0 object-contain"
+            />
             <span className="text-base font-bold tracking-tight text-[#09090B]">Habla</span>
             <span className="hidden rounded-md border border-[#E5E7EB] bg-[#FAFAFA] px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-[#6B7280] sm:inline">
               ES-ES
             </span>
           </div>
 
-          {/* Right controls: voice selector & access mode pill */}
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Voice selector */}
-            <div
-              className="inline-flex items-center rounded-xl border border-[#E5E7EB] bg-[#FAFAFA] p-0.5"
-              role="group"
-              aria-label="Wybór głosu lektora"
-            >
-              <Volume2 className="ml-2 mr-1 hidden h-3.5 w-3.5 text-[#6B7280] sm:inline" />
-              {(['elvira', 'alvaro'] as const).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => handleVoiceChange(option)}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-medium capitalize transition-colors ${
-                    voice === option ? 'bg-[#09090B] text-white' : 'text-[#52525B] hover:text-[#09090B]'
-                  }`}
-                >
-                  {option}
-                </button>
-              ))}
-            </div>
-
-            {/* Access status pill */}
+          {/* Right control: access mode status pill */}
+          <div className="flex items-center gap-2">
             {auth.isOwner ? (
               <div className="inline-flex items-center gap-1.5">
                 <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-mono text-[11px] font-medium text-[#09090B] vice-pill-border">
@@ -227,7 +196,6 @@ export function App() {
             {activeTab === 'roleplay' && (
               <RoleplayPage
                 topics={topics}
-                voice={voice}
                 isOwner={auth.isOwner}
                 sandboxAvailable={auth.sandboxAvailable}
                 isModalOpen={loginModalOpen}
@@ -237,7 +205,6 @@ export function App() {
             {activeTab === 'drill' && (
               <DrillPage
                 topics={topics}
-                voice={voice}
                 isOwner={auth.isOwner}
                 sandboxAvailable={auth.sandboxAvailable}
                 isModalOpen={loginModalOpen}

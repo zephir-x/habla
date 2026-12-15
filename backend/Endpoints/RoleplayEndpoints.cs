@@ -99,7 +99,6 @@ public static class RoleplayEndpoints
                 }
             }
 
-            var voice = form["voice"].FirstOrDefault();
             var isOwner = httpContext.User.IsOwner();
             var clientIp = ClientIpResolver.GetClientIp(httpContext);
 
@@ -109,8 +108,7 @@ public static class RoleplayEndpoints
                     memoryStream.ToArray(),
                     rawMimeType,
                     sessionId,
-                    sandboxState,
-                    voice);
+                    sandboxState);
                 var response = await sessionService.ProcessRoleplayTurnAsync(turnInput, isOwner, clientIp, ct);
                 return Results.Ok(response);
             }

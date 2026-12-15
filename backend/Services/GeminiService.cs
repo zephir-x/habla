@@ -73,7 +73,10 @@ public sealed class GeminiService(
     {
         if (string.IsNullOrWhiteSpace(_options.ApiKey))
         {
-            throw new InvalidOperationException("Gemini API key is not configured.");
+            throw new UpstreamApiException(
+                StatusCodes.Status503ServiceUnavailable,
+                "Gemini",
+                "AI service is not configured.");
         }
 
         var (primaryModel, primaryThinking, usesHeavyModel) = ResolveRouting(profile);
@@ -119,9 +122,11 @@ public sealed class GeminiService(
                 primaryPipeline,
                 ct);
         }
-        catch (Exception ex) when (hasDistinctFastFallback && IsTransientAvailabilityFailure(ex))
+        catch (UpstreamApiException ex) when (
+            hasDistinctFastFallback
+            && ex.StatusCode is StatusCodes.Status429TooManyRequests or StatusCodes.Status503ServiceUnavailable)
         {
-            if (ex is HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests })
+            if (ex.StatusCode == StatusCodes.Status429TooManyRequests)
             {
                 memoryCache.Set(HeavyCooldownCacheKey, true, HeavyCooldownDuration);
             }
@@ -165,54 +170,78 @@ public sealed class GeminiService(
 
         await quotaService.RecordGeminiCallAsync(ct);
 
-        using var response = await retryPipeline.ExecuteAsync(async token =>
+        HttpResponseMessage response;
+        try
         {
-            using var attemptCts = CancellationTokenSource.CreateLinkedTokenSource(token);
-            attemptCts.CancelAfter(attemptTimeout);
-
-            using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
-            request.Headers.Add("x-goog-api-key", _options.ApiKey);
-            request.Content = new StringContent(requestBody, Encoding.UTF8, "application/json");
-
-            try
+            response = await retryPipeline.ExecuteAsync(async token =>
             {
-                return await httpClient.SendAsync(request, attemptCts.Token);
-            }
-            catch (OperationCanceledException) when (!token.IsCancellationRequested)
-            {
-                throw new TimeoutException(
-                    $"Gemini request to '{model}' timed out after {(int)attemptTimeout.TotalSeconds}s.");
-            }
-        }, ct);
+                using var attemptCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+                attemptCts.CancelAfter(attemptTimeout);
 
-        var rawBody = await response.Content.ReadAsStringAsync(ct);
-        if (!response.IsSuccessStatusCode)
+                using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
+                request.Headers.Add("x-goog-api-key", _options.ApiKey);
+                request.Content = new StringContent(requestBody, Encoding.UTF8, "application/json");
+
+                try
+                {
+                    return await httpClient.SendAsync(request, attemptCts.Token);
+                }
+                catch (OperationCanceledException) when (!token.IsCancellationRequested)
+                {
+                    throw new TimeoutException(
+                        $"Gemini request to '{model}' timed out after {(int)attemptTimeout.TotalSeconds}s.");
+                }
+            }, ct);
+        }
+        catch (TimeoutException ex)
         {
-            var snippet = rawBody.Length <= 500 ? rawBody : rawBody[..500];
-            logger.LogError(
-                "Gemini API error ({StatusCode}) for model {Model} profile {Profile}: {Snippet}",
-                (int)response.StatusCode,
-                model,
-                profile,
-                snippet);
-            throw new HttpRequestException(
-                $"Gemini API request failed with status {(int)response.StatusCode} for model '{model}'.",
-                null,
-                response.StatusCode);
+            logger.LogWarning(ex, "Gemini request timed out for model {Model} profile {Profile}", model, profile);
+            throw new UpstreamApiException(
+                StatusCodes.Status503ServiceUnavailable,
+                "Gemini",
+                "AI service is temporarily overloaded. Please try again in a moment.",
+                ex);
+        }
+        catch (HttpRequestException ex)
+        {
+            logger.LogError(ex, "Gemini network error for model {Model} profile {Profile}", model, profile);
+            throw new UpstreamApiException(
+                StatusCodes.Status503ServiceUnavailable,
+                "Gemini",
+                "AI service is temporarily unavailable. Please try again in a moment.",
+                ex);
         }
 
-        var outputJson = ExtractCandidateJsonText(rawBody);
-        var parsed = JsonSerializer.Deserialize<TResponse>(outputJson, JsonOptions);
-        return parsed ?? throw new InvalidOperationException("Gemini returned an empty or null structured JSON payload.");
-    }
-
-    private static bool IsTransientAvailabilityFailure(Exception ex)
-    {
-        return ex is TimeoutException
-            or HttpRequestException
+        using (response)
+        {
+            var rawBody = await response.Content.ReadAsStringAsync(ct);
+            if (!response.IsSuccessStatusCode)
             {
-                StatusCode: HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable
-            };
+                var snippet = rawBody.Length <= 500 ? rawBody : rawBody[..500];
+                logger.LogError(
+                    "Gemini API error ({StatusCode}) for model {Model} profile {Profile}: {Snippet}",
+                    (int)response.StatusCode,
+                    model,
+                    profile,
+                    snippet);
+
+                var mappedStatus = response.StatusCode == HttpStatusCode.TooManyRequests
+                    ? StatusCodes.Status429TooManyRequests
+                    : StatusCodes.Status503ServiceUnavailable;
+                var message = mappedStatus == StatusCodes.Status429TooManyRequests
+                    ? "AI service rate limit exceeded. Please wait a moment and try again."
+                    : "AI service is temporarily overloaded. Please try again in a moment.";
+
+                throw new UpstreamApiException(mappedStatus, "Gemini", message);
+            }
+
+            var outputJson = ExtractCandidateJsonText(rawBody);
+            var parsed = JsonSerializer.Deserialize<TResponse>(outputJson, JsonOptions);
+            return parsed ?? throw new UpstreamApiException(
+                StatusCodes.Status503ServiceUnavailable,
+                "Gemini",
+                "AI service returned an empty structured response.");
+        }
     }
 
     private (string Model, string ThinkingLevel, bool UsesHeavyModel) ResolveRouting(GeminiTaskProfile profile)
@@ -294,14 +323,20 @@ public sealed class GeminiService(
 
         if (!root.TryGetProperty("candidates", out var candidates) || candidates.GetArrayLength() == 0)
         {
-            throw new InvalidOperationException("Gemini response contained no candidates.");
+            throw new UpstreamApiException(
+                StatusCodes.Status503ServiceUnavailable,
+                "Gemini",
+                "AI service returned no candidates.");
         }
 
         var firstCandidate = candidates[0];
         if (!firstCandidate.TryGetProperty("content", out var content)
             || !content.TryGetProperty("parts", out var parts))
         {
-            throw new InvalidOperationException("Gemini candidate contained no content parts.");
+            throw new UpstreamApiException(
+                StatusCodes.Status503ServiceUnavailable,
+                "Gemini",
+                "AI service returned an empty candidate.");
         }
 
         foreach (var part in parts.EnumerateArray())
@@ -324,6 +359,9 @@ public sealed class GeminiService(
             }
         }
 
-        throw new InvalidOperationException("Gemini response contained no JSON text part.");
+        throw new UpstreamApiException(
+            StatusCodes.Status503ServiceUnavailable,
+            "Gemini",
+            "AI service returned no JSON text part.");
     }
 }
