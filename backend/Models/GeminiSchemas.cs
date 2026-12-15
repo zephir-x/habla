@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Habla.Api.Models;
 
-// Strict Gemini responseSchema definitions for Structured Outputs.
+// Strict Gemini responseSchema definitions for Structured Outputs across all AI pipelines.
 public static class GeminiSchemas
 {
     public static JsonElement PdfIngestionSchema { get; } = ParseSchema(
@@ -39,6 +39,117 @@ public static class GeminiSchemas
             }
           },
           "required": ["detectedLevel", "grammarStructures", "topics"]
+        }
+        """);
+
+    public static JsonElement RoleplayScenarioSchema { get; } = ParseSchema(
+        """
+        {
+          "type": "OBJECT",
+          "properties": {
+            "scenarioTitlePl": { "type": "STRING" },
+            "settingPl": { "type": "STRING" },
+            "aiRole": { "type": "STRING" },
+            "goalsPl": {
+              "type": "ARRAY",
+              "items": { "type": "STRING" }
+            },
+            "openingLineEs": { "type": "STRING" }
+          },
+          "required": ["scenarioTitlePl", "settingPl", "aiRole", "goalsPl", "openingLineEs"]
+        }
+        """);
+
+    public static JsonElement RoleplayTurnSchema { get; } = ParseSchema(
+        """
+        {
+          "type": "OBJECT",
+          "properties": {
+            "userTranscript": { "type": "STRING" },
+            "assistantReplyEs": { "type": "STRING" },
+            "newlyCompletedGoalIndexes": {
+              "type": "ARRAY",
+              "items": { "type": "INTEGER" }
+            },
+            "conversationShouldWrapUp": { "type": "BOOLEAN" },
+            "silentAuditNote": {
+              "type": "OBJECT",
+              "nullable": true,
+              "properties": {
+                "hasError": { "type": "BOOLEAN" },
+                "category": {
+                  "type": "STRING",
+                  "enum": ["article", "conjugation", "preposition", "accent", "vocabulary", "word_order"]
+                },
+                "userMistake": { "type": "STRING" },
+                "correctForm": { "type": "STRING" },
+                "shortRulePl": { "type": "STRING" }
+              },
+              "required": ["hasError"]
+            }
+          },
+          "required": ["userTranscript", "assistantReplyEs", "newlyCompletedGoalIndexes", "conversationShouldWrapUp"]
+        }
+        """);
+
+    public static JsonElement DrillBatchSchema { get; } = ParseSchema(
+        """
+        {
+          "type": "OBJECT",
+          "properties": {
+            "items": {
+              "type": "ARRAY",
+              "items": {
+                "type": "OBJECT",
+                "properties": {
+                  "index": { "type": "INTEGER" },
+                  "polishPrompt": { "type": "STRING" },
+                  "grammarHintPl": { "type": "STRING" },
+                  "referenceSpanish": { "type": "STRING" },
+                  "targetWeakSpotId": { "type": "INTEGER", "nullable": true }
+                },
+                "required": ["index", "polishPrompt", "grammarHintPl", "referenceSpanish"]
+              }
+            }
+          },
+          "required": ["items"]
+        }
+        """);
+
+    public static JsonElement DrillEvaluationSchema { get; } = ParseSchema(
+        """
+        {
+          "type": "OBJECT",
+          "properties": {
+            "userTranscript": { "type": "STRING" },
+            "verdict": { "type": "STRING", "enum": ["perfect", "almost", "incorrect"] },
+            "optimalSpanish": { "type": "STRING" },
+            "feedbackPl": { "type": "STRING" },
+            "grammarCard": {
+              "type": "OBJECT",
+              "properties": {
+                "title": { "type": "STRING" },
+                "shortExplanationPl": { "type": "STRING" },
+                "conjugationOrPattern": { "type": "STRING" }
+              },
+              "required": ["title", "shortExplanationPl"]
+            },
+            "weakSpot": {
+              "type": "OBJECT",
+              "nullable": true,
+              "properties": {
+                "category": {
+                  "type": "STRING",
+                  "enum": ["article", "conjugation", "preposition", "accent", "vocabulary", "word_order"]
+                },
+                "userMistake": { "type": "STRING" },
+                "correctForm": { "type": "STRING" },
+                "shortRulePl": { "type": "STRING" }
+              },
+              "required": ["category", "userMistake", "correctForm", "shortRulePl"]
+            }
+          },
+          "required": ["userTranscript", "verdict", "optimalSpanish", "feedbackPl", "grammarCard"]
         }
         """);
 

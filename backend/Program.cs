@@ -131,9 +131,11 @@ builder.Services.AddRateLimiter(options =>
     });
 });
 
-// Register Stage 1 and Stage 2 application services and resilient HTTP clients.
+// Register application services, in-memory cache, and resilient HTTP clients.
+builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<IPasswordHasher<object>, PasswordHasher<object>>();
 builder.Services.AddScoped<IQuotaService, QuotaService>();
+builder.Services.AddScoped<ISessionService, SessionService>();
 builder.Services.AddHttpClient<IGeminiService, GeminiService>(client =>
 {
     client.Timeout = TimeSpan.FromMinutes(3);
@@ -172,6 +174,10 @@ app.MapGet("/health", async (AppDbContext db, CancellationToken ct) =>
 
 app.MapAuthEndpoints();
 app.MapTopicEndpoints();
+app.MapRoleplayEndpoints();
+app.MapDrillEndpoints();
+app.MapWeakSpotEndpoints();
+app.MapTtsEndpoints();
 
 await app.RunAsync();
 return 0;

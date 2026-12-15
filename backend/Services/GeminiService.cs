@@ -5,20 +5,24 @@ using System.Text.Json.Nodes;
 using Habla.Api.Configuration;
 using Habla.Api.Models;
 using Habla.Api.Services.Interfaces;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using Polly;
 using Polly.Retry;
 
 namespace Habla.Api.Services;
 
-// Calls Google Gemini v1beta REST API with dual-model routing, Polly retry on 429/503, and Structured Outputs.
+// Calls Google Gemini v1beta REST API with dual-model routing, HeavyModel 429 fail-fast cooldown, and Structured Outputs.
 public sealed class GeminiService(
     HttpClient httpClient,
     IOptions<GeminiOptions> geminiOptions,
     IQuotaService quotaService,
+    IMemoryCache memoryCache,
     ILogger<GeminiService> logger) : IGeminiService
 {
     private const string ApiBaseUrl = "https://generativelanguage.googleapis.com/v1beta/models";
+    private const string HeavyCooldownCacheKey = "gemini:heavy-model-cooldown";
+    private static readonly TimeSpan HeavyCooldownDuration = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan HeavyAttemptTimeout = TimeSpan.FromSeconds(45);
     private static readonly TimeSpan FastAttemptTimeout = TimeSpan.FromSeconds(30);
 
@@ -27,7 +31,7 @@ public sealed class GeminiService(
         PropertyNameCaseInsensitive = true
     };
 
-    private static readonly ResiliencePipeline<HttpResponseMessage> RetryPipeline =
+    private static readonly ResiliencePipeline<HttpResponseMessage> FastRetryPipeline =
         new ResiliencePipelineBuilder<HttpResponseMessage>()
             .AddRetry(new RetryStrategyOptions<HttpResponseMessage>
             {
@@ -40,6 +44,21 @@ public sealed class GeminiService(
                     .Handle<TimeoutException>()
                     .HandleResult(response =>
                         response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable)
+            })
+            .Build();
+
+    private static readonly ResiliencePipeline<HttpResponseMessage> HeavyRetryPipeline =
+        new ResiliencePipelineBuilder<HttpResponseMessage>()
+            .AddRetry(new RetryStrategyOptions<HttpResponseMessage>
+            {
+                MaxRetryAttempts = 2,
+                BackoffType = DelayBackoffType.Exponential,
+                Delay = TimeSpan.FromSeconds(2),
+                UseJitter = true,
+                ShouldHandle = new PredicateBuilder<HttpResponseMessage>()
+                    .Handle<HttpRequestException>()
+                    .Handle<TimeoutException>()
+                    .HandleResult(response => response.StatusCode == HttpStatusCode.ServiceUnavailable)
             })
             .Build();
 
@@ -57,9 +76,35 @@ public sealed class GeminiService(
             throw new InvalidOperationException("Gemini API key is not configured.");
         }
 
-        var (primaryModel, primaryThinking) = ResolveRouting(profile);
-        var isHeavyProfile = profile is GeminiTaskProfile.HeavyIngestion or GeminiTaskProfile.HeavyPlanning;
-        var primaryTimeout = isHeavyProfile ? HeavyAttemptTimeout : FastAttemptTimeout;
+        var (primaryModel, primaryThinking, usesHeavyModel) = ResolveRouting(profile);
+        var hasDistinctFastFallback = usesHeavyModel
+            && !string.Equals(primaryModel, _options.FastModel, StringComparison.OrdinalIgnoreCase);
+
+        if (hasDistinctFastFallback && memoryCache.TryGetValue(HeavyCooldownCacheKey, out _))
+        {
+            if (logger.IsEnabled(LogLevel.Warning))
+            {
+                logger.LogWarning(
+                    "Heavy Gemini model {HeavyModel} is in 429 cooldown; routing {Profile} directly to {FastModel}",
+                    primaryModel,
+                    profile,
+                    _options.FastModel);
+            }
+
+            return await ExecuteStructuredCallAsync<TResponse>(
+                _options.FastModel,
+                "low",
+                profile,
+                systemInstruction,
+                contents,
+                responseSchema,
+                FastAttemptTimeout,
+                FastRetryPipeline,
+                ct);
+        }
+
+        var primaryTimeout = usesHeavyModel ? HeavyAttemptTimeout : FastAttemptTimeout;
+        var primaryPipeline = usesHeavyModel ? HeavyRetryPipeline : FastRetryPipeline;
 
         try
         {
@@ -71,13 +116,16 @@ public sealed class GeminiService(
                 contents,
                 responseSchema,
                 primaryTimeout,
+                primaryPipeline,
                 ct);
         }
-        catch (Exception ex) when (
-            isHeavyProfile
-            && !string.Equals(primaryModel, _options.FastModel, StringComparison.OrdinalIgnoreCase)
-            && IsTransientAvailabilityFailure(ex))
+        catch (Exception ex) when (hasDistinctFastFallback && IsTransientAvailabilityFailure(ex))
         {
+            if (ex is HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests })
+            {
+                memoryCache.Set(HeavyCooldownCacheKey, true, HeavyCooldownDuration);
+            }
+
             if (logger.IsEnabled(LogLevel.Warning))
             {
                 logger.LogWarning(
@@ -96,6 +144,7 @@ public sealed class GeminiService(
                 contents,
                 responseSchema,
                 FastAttemptTimeout,
+                FastRetryPipeline,
                 ct);
         }
     }
@@ -108,6 +157,7 @@ public sealed class GeminiService(
         IReadOnlyList<GeminiContentTurn> contents,
         JsonElement responseSchema,
         TimeSpan attemptTimeout,
+        ResiliencePipeline<HttpResponseMessage> retryPipeline,
         CancellationToken ct)
     {
         var endpoint = $"{ApiBaseUrl}/{Uri.EscapeDataString(model)}:generateContent";
@@ -115,7 +165,7 @@ public sealed class GeminiService(
 
         await quotaService.RecordGeminiCallAsync(ct);
 
-        using var response = await RetryPipeline.ExecuteAsync(async token =>
+        using var response = await retryPipeline.ExecuteAsync(async token =>
         {
             using var attemptCts = CancellationTokenSource.CreateLinkedTokenSource(token);
             attemptCts.CancelAfter(attemptTimeout);
@@ -165,14 +215,14 @@ public sealed class GeminiService(
             };
     }
 
-    private (string Model, string ThinkingLevel) ResolveRouting(GeminiTaskProfile profile)
+    private (string Model, string ThinkingLevel, bool UsesHeavyModel) ResolveRouting(GeminiTaskProfile profile)
     {
         return profile switch
         {
-            GeminiTaskProfile.HeavyIngestion => (_options.HeavyModel, "medium"),
-            GeminiTaskProfile.HeavyPlanning => (_options.HeavyModel, "low"),
-            GeminiTaskProfile.FastTurn => (_options.FastModel, "minimal"),
-            GeminiTaskProfile.FastEvaluation => (_options.FastModel, "low"),
+            GeminiTaskProfile.HeavyIngestion => (_options.HeavyModel, "medium", true),
+            GeminiTaskProfile.HeavyPlanning => (_options.FastModel, "low", false),
+            GeminiTaskProfile.FastTurn => (_options.FastModel, "minimal", false),
+            GeminiTaskProfile.FastEvaluation => (_options.FastModel, "low", false),
             _ => throw new ArgumentOutOfRangeException(nameof(profile), profile, "Unknown Gemini task profile.")
         };
     }
