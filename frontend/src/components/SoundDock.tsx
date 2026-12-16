@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { VolumeX } from 'lucide-react';
 import { soundEngine, type SoundPreferences } from '../api/soundEngine';
+import { useI18n } from '../i18n/I18nContext';
 
 // Unified floating bottom-right audio toggle capsule with autoplay-aware equalizer state and instant gesture unlock.
 export function SoundDock() {
+  const { t } = useI18n();
   const [prefs, setPrefs] = useState<SoundPreferences>(() => soundEngine.getPreferences());
 
   useEffect(() => {
@@ -42,12 +44,12 @@ export function SoundDock() {
       }}
       title={
         !isEnabled
-          ? 'Włącz muzykę i efekty dźwiękowe'
+          ? t.sound.unmuteTitle
           : isActivelyPlaying
-            ? 'Wycisz muzykę i efekty dźwiękowe'
-            : 'Kliknij, aby uruchomić dźwięk'
+            ? t.sound.muteTitle
+            : t.sound.activateTitle
       }
-      aria-label={isEnabled ? 'Wycisz dźwięki aplikacji' : 'Włącz dźwięki aplikacji'}
+      aria-label={isEnabled ? t.sound.muteAria : t.sound.unmuteAria}
       aria-pressed={isActivelyPlaying}
       className="studio-access-capsule fixed right-4 bottom-4 z-40 inline-flex w-fit items-center gap-2.5 rounded-full px-3.5 py-2 text-white shadow-[0_14px_30px_-14px_rgba(9,9,11,0.55)] sm:right-5 sm:bottom-5"
     >
@@ -74,7 +76,7 @@ export function SoundDock() {
       )}
 
       <span className="font-mono text-[10px] font-medium uppercase tracking-wider">
-        {isEnabled ? 'Audio' : 'Cisza'}
+        {isEnabled ? t.sound.audioLabel : t.sound.mutedLabel}
       </span>
     </button>
   );

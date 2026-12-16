@@ -6,7 +6,8 @@ export type SoundEffectName =
   | 'drill-almost'
   | 'drill-incorrect'
   | 'finish-happy'
-  | 'finish-neutral';
+  | 'finish-neutral'
+  | 'nudge';
 
 export type VoiceActivityState = 'idle' | 'recording' | 'speaking';
 
@@ -582,6 +583,10 @@ class AdaptiveSoundEngine {
         playTone(440.0, 0, 0.28, 'sine', 0.34); // A4
         playTone(392.0, 0.14, 0.32, 'triangle', 0.32); // G4
         playTone(329.63, 0.28, 0.44, 'sine', 0.3); // E4
+        break;
+      case 'nudge':
+        playTone(392.0, 0, 0.11, 'triangle', 0.22); // G4 soft double knock
+        playTone(523.25, 0.13, 0.15, 'sine', 0.24); // C5 gentle chime
         break;
     }
   }

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Loader2, Lock, X } from 'lucide-react';
 import { api, getFriendlyErrorMessage } from '../api/client';
+import { useI18n } from '../i18n/I18nContext';
 
 interface OwnerLoginModalProps {
   isOpen: boolean;
@@ -10,6 +11,7 @@ interface OwnerLoginModalProps {
 
 // Discreet Owner Vault unlock modal authenticating against POST /api/auth/login.
 export function OwnerLoginModal({ isOpen, onClose, onUnlocked }: OwnerLoginModalProps) {
+  const { lang, t } = useI18n();
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +49,7 @@ export function OwnerLoginModal({ isOpen, onClose, onUnlocked }: OwnerLoginModal
       await onUnlocked();
       onClose();
     } catch (err) {
-      setError(getFriendlyErrorMessage(err));
+      setError(getFriendlyErrorMessage(err, lang));
     } finally {
       setSubmitting(false);
     }
@@ -71,13 +73,13 @@ export function OwnerLoginModal({ isOpen, onClose, onUnlocked }: OwnerLoginModal
               <Lock className="h-3.5 w-3.5" />
             </span>
             <h2 id="owner-login-title" className="font-display text-sm font-semibold text-[#09090B]">
-              Odblokuj Tryb Właściciela
+              {t.ownerModal.title}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Zamknij"
+            aria-label={t.ownerModal.closeAria}
             className="rounded-lg p-1 text-[#6B7280] transition-colors hover:bg-[#F4F4F5] hover:text-[#09090B]"
           >
             <X className="h-4 w-4" />
@@ -85,17 +87,14 @@ export function OwnerLoginModal({ isOpen, onClose, onUnlocked }: OwnerLoginModal
         </div>
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 p-5">
-          <p className="text-xs leading-relaxed text-[#52525B]">
-            Tryb Właściciela odblokowuje import własnych notatek PDF, historię sesji, śledzenie słabych punktów i znosi
-            limity trybu Demo.
-          </p>
+          <p className="text-xs leading-relaxed text-[#52525B]">{t.ownerModal.description}</p>
 
           <div className="space-y-1.5">
             <label
               htmlFor="owner-password-input"
               className="block font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#6B7280]"
             >
-              HASŁO WŁAŚCICIELA
+              {t.ownerModal.passwordLabel}
             </label>
             <input
               id="owner-password-input"
@@ -104,7 +103,7 @@ export function OwnerLoginModal({ isOpen, onClose, onUnlocked }: OwnerLoginModal
               onChange={(event) => setPassword(event.target.value)}
               autoFocus
               autoComplete="current-password"
-              placeholder="Wpisz hasło..."
+              placeholder={t.ownerModal.passwordPlaceholder}
               className="w-full rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-3.5 py-2.5 text-sm text-[#09090B] outline-none transition-colors focus:border-[#09090B] focus:bg-white"
             />
           </div>
@@ -121,7 +120,7 @@ export function OwnerLoginModal({ isOpen, onClose, onUnlocked }: OwnerLoginModal
               onClick={onClose}
               className="studio-btn-secondary px-4 py-2 text-xs"
             >
-              Anuluj
+              {t.ownerModal.cancel}
             </button>
             <button
               type="submit"
@@ -129,7 +128,7 @@ export function OwnerLoginModal({ isOpen, onClose, onUnlocked }: OwnerLoginModal
               className="studio-btn-primary inline-flex items-center gap-2 px-4 py-2 text-xs"
             >
               {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              <span>Odblokuj</span>
+              <span>{t.ownerModal.unlock}</span>
             </button>
           </div>
         </form>

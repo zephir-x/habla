@@ -13,7 +13,8 @@ public sealed record RoleplayTurnInput(
     byte[] AudioBytes,
     string RawMimeType,
     Guid? SessionId,
-    SandboxRoleplayStateDto? SandboxState);
+    SandboxRoleplayStateDto? SandboxState,
+    string? UiLang = null);
 
 // Input payload for a spoken Voice Drill translation evaluation.
 public sealed record DrillEvaluateInput(
@@ -23,7 +24,8 @@ public sealed record DrillEvaluateInput(
     string ReferenceSpanish,
     int? TargetWeakSpotId,
     Guid? SessionId = null,
-    bool IsLastItem = false);
+    bool IsLastItem = false,
+    string? UiLang = null);
 
 // Orchestrates Roleplay and Voice Drill flows across Owner Vault (SQLite) and Public Sandbox (stateless).
 public interface ISessionService

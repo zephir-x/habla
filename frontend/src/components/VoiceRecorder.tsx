@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Mic, Square } from 'lucide-react';
+import { Mic, Square, Timer } from 'lucide-react';
 import { audioPlayback } from '../api/audioPlayback';
 import { useHasFinePointer } from '../hooks/useHasFinePointer';
+import type { ResponseNudgeControl } from '../hooks/useResponseNudge';
+import { useI18n } from '../i18n/I18nContext';
 
 interface VoiceRecorderProps {
   disabled?: boolean;
   isActive?: boolean;
   isModalOpen?: boolean;
+  nudge?: ResponseNudgeControl;
   onRecordingChange?: (isRecording: boolean) => void;
   onAudioLevelChange?: (level: number) => void;
   onAudioReady: (blob: Blob, mimeType: string) => void;
@@ -49,6 +52,7 @@ export function VoiceRecorder({
   disabled = false,
   isActive = true,
   isModalOpen = false,
+  nudge,
   onRecordingChange,
   onAudioLevelChange,
   onAudioReady,
@@ -59,6 +63,7 @@ export function VoiceRecorder({
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [micLevel, setMicLevel] = useState(0);
   const hasFinePointer = useHasFinePointer();
+  const { t } = useI18n();
 
   const isRecordingRef = useRef(false);
   const startedBySpaceRef = useRef(false);
@@ -131,7 +136,7 @@ export function VoiceRecorder({
     }
 
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      onError?.('Twoja przeglądarka nie obsługuje nagrywania mikrofonu lub strona nie działa po HTTPS.');
+      onError?.(t.recorder.unsupportedBrowser);
       return;
     }
 
@@ -193,18 +198,18 @@ export function VoiceRecorder({
         };
 
         if (elapsedMs < MIN_RECORDING_MS || recordedChunks.length === 0) {
-          reportRetryNotice('Nagranie było zbyt krótkie. Przytrzymaj chwilę dłużej i spróbuj ponownie.');
+          reportRetryNotice(t.recorder.tooShort);
           return;
         }
 
         const blob = new Blob(recordedChunks, { type: detectedMime });
         if (blob.size === 0) {
-          reportRetryNotice('Nie zarejestrowano dźwięku. Sprawdź mikrofon i spróbuj ponownie.');
+          reportRetryNotice(t.recorder.noAudioCaptured);
           return;
         }
 
         if (analyserWasActive && measuredPeak < MIN_SPEECH_PEAK_LEVEL) {
-          reportRetryNotice('Nie usłyszałam Twojego głosu. Sprawdź mikrofon i spróbuj nagrać ponownie.');
+          reportRetryNotice(t.recorder.noVoiceDetected);
           return;
         }
 
@@ -268,14 +273,14 @@ export function VoiceRecorder({
     } catch (error) {
       cleanupResources();
       if (error instanceof DOMException && error.name === 'NotAllowedError') {
-        onError?.('Brak dostępu do mikrofonu. Zezwól przeglądarce na użycie mikrofonu i spróbuj ponownie.');
+        onError?.(t.recorder.micDenied);
       } else if (error instanceof DOMException && error.name === 'NotFoundError') {
-        onError?.('Nie wykryto podłączonego mikrofonu.');
+        onError?.(t.recorder.micNotFound);
       } else {
-        onError?.('Nie udało się uruchomić nagrywania mikrofonu.');
+        onError?.(t.recorder.micStartFailed);
       }
     }
-  }, [cleanupResources, disabled, onAudioLevelChange, onAudioReady, onError, onNotice, onRecordingChange, stopRecording]);
+  }, [cleanupResources, disabled, onAudioLevelChange, onAudioReady, onError, onNotice, onRecordingChange, stopRecording, t.recorder]);
 
   const cancelRecording = useCallback(() => {
     if (!isRecordingRef.current && !mediaRecorderRef.current && !mediaStreamRef.current) {
@@ -402,7 +407,7 @@ export function VoiceRecorder({
           }`}
         >
           {isRecording ? <Square className="h-4 w-4 fill-current" /> : <Mic className="h-4 w-4" />}
-          <span>{isRecording ? 'Zatrzymaj i wyślij' : 'Nagraj odpowiedź'}</span>
+          <span>{isRecording ? t.recorder.stopAndSend : t.recorder.start}</span>
         </button>
       </div>
 
@@ -436,11 +441,60 @@ export function VoiceRecorder({
           </div>
         </div>
       ) : (
-        <p className="text-center font-mono text-[11px] uppercase tracking-[0.12em] text-[#6B7280] sm:text-right">
-          {hasFinePointer
-            ? `KLIKNIJ LUB PRZYTRZYMAJ SPACJĘ (MAX ${MAX_RECORDING_SECONDS}S)`
-            : `DOTKNIJ, ABY NAGRAĆ · DOTKNIJ PONOWNIE, ABY WYSŁAĆ (MAX ${MAX_RECORDING_SECONDS}S)`}
-        </p>
+        <div className="flex flex-wrap items-center justify-center gap-2.5 sm:justify-end sm:gap-3.5">
+          {nudge && (
+            <button
+              type="button"
+              onClick={nudge.onToggle}
+              title={nudge.enabled ? t.nudge.titleOn : t.nudge.titleOff}
+              aria-pressed={nudge.enabled}
+              className={`relative inline-flex items-center gap-1.5 overflow-hidden rounded-full border px-3 py-1.5 font-mono text-[10px] font-semibold tracking-[0.12em] uppercase transition-all duration-200 ${
+                nudge.enabled
+                  ? nudge.isWaiting
+                    ? 'border-[#EC4899]/50 bg-[#EC4899]/[0.07] text-[#09090B]'
+                    : 'border-[#E4E4E7] bg-[#FAFAFA] text-[#18181B] hover:border-[#D4D4D8]'
+                  : 'border-[#E4E4E7] bg-white text-[#A1A1AA] hover:text-[#52525B]'
+              }`}
+            >
+              <Timer
+                className={`h-3 w-3 shrink-0 transition-colors ${
+                  !nudge.enabled
+                    ? 'text-[#A1A1AA]'
+                    : nudge.isWaiting || nudge.secondsLeft <= 3
+                      ? 'text-[#FF7A18]'
+                      : 'text-[#EC4899]'
+                }`}
+              />
+              <span className="tabular-nums">
+                {nudge.enabled
+                  ? nudge.armed
+                    ? `${t.nudge.toggleLabel} · ${nudge.secondsLeft}S`
+                    : `${t.nudge.toggleLabel} ${nudge.totalSeconds}S`
+                  : t.nudge.offLabel}
+              </span>
+
+              {nudge.enabled && nudge.armed && (
+                <span
+                  className="pointer-events-none absolute right-0 bottom-0 left-0 h-[2px] bg-[#E4E4E7]"
+                  aria-hidden="true"
+                >
+                  <span
+                    className="block h-full vice-gradient-flow transition-all duration-200"
+                    style={{
+                      width: `${Math.max(0, Math.min(100, (nudge.secondsLeft / nudge.totalSeconds) * 100))}%`,
+                    }}
+                  />
+                </span>
+              )}
+            </button>
+          )}
+
+          <p className="text-center font-mono text-[11px] uppercase tracking-[0.12em] text-[#6B7280] sm:text-right">
+            {hasFinePointer
+              ? t.recorder.hintDesktop(MAX_RECORDING_SECONDS)
+              : t.recorder.hintTouch(MAX_RECORDING_SECONDS)}
+          </p>
+        </div>
       )}
     </div>
   );

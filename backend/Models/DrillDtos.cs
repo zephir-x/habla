@@ -1,7 +1,7 @@
 namespace Habla.Api.Models;
 
 // DTOs for Voice Drill batch generation, spoken evaluation, and contextual grammar micro-cards.
-public sealed record DrillStartRequest(int? TopicId = null);
+public sealed record DrillStartRequest(int? TopicId = null, string? UiLang = null);
 
 public sealed record DrillItemDto(
     int Index,

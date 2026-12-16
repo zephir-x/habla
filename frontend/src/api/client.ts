@@ -1,3 +1,4 @@
+import { getDictionary } from '../i18n/translations';
 import type {
   AuthActionResponse,
   AuthMeResponse,
@@ -17,10 +18,11 @@ import type {
   TopicDto,
   TtsReplayRequest,
   TtsReplayResponse,
+  UiLang,
   WeakSpotDto,
 } from '../types/api';
 
-// Typed fetch wrapper for Habla backend API with cookie auth and Polish user-facing error mapping.
+// Typed fetch wrapper for Habla backend API with cookie auth and localized user-facing error mapping.
 export class ApiError extends Error {
   public readonly status: number;
   public readonly rawMessage: string;
@@ -33,58 +35,60 @@ export class ApiError extends Error {
   }
 }
 
-export function getFriendlyErrorMessage(error: unknown): string {
+export function getFriendlyErrorMessage(error: unknown, lang: UiLang = 'pl'): string {
+  const errText = getDictionary(lang).errors;
+
   if (error instanceof ApiError) {
     const lower = error.rawMessage.toLowerCase();
 
     if (error.status === 429) {
       if (lower.includes('ai service') || lower.includes('speech synthesis')) {
-        return 'Usługa AI osiągnęła chwilowy limit zapytań. Odczekaj kilkanaście sekund i spróbuj ponownie.';
+        return errText.aiRateLimit;
       }
       if (lower.includes('tts') || lower.includes('daily') || lower.includes('quota')) {
-        return 'Dzienny limit trybu Demo (lub limit syntezy mowy) został wyczerpany. Wróć po północy UTC lub odblokuj Tryb Właściciela.';
+        return errText.demoQuotaExceeded;
       }
-      return 'Zbyt wiele zapytań w krótkim czasie (limit 4/min). Odczekaj kilkanaście sekund i spróbuj ponownie.';
+      return errText.burstLimit;
     }
 
     if (error.status === 401) {
       if (lower.includes('password')) {
-        return 'Nieprawidłowe hasło właściciela.';
+        return errText.wrongPassword;
       }
-      return 'Wymagane jest zalogowanie do Trybu Właściciela.';
+      return errText.ownerRequired;
     }
 
     if (error.status === 403) {
-      return 'Brak uprawnień do wykonania tej operacji.';
+      return errText.forbidden;
     }
 
     if (error.status === 404) {
-      return 'Nie znaleziono żądanego zasobu lub sesji.';
+      return errText.notFound;
     }
 
     if (error.status === 503) {
       if (lower.includes('owner authentication')) {
-        return 'Hasło właściciela nie jest skonfigurowane na serwerze.';
+        return errText.ownerNotConfigured;
       }
-      return 'Usługa zewnętrzna jest chwilowo przeciążona. Spróbuj ponownie za moment.';
+      return errText.upstreamOverloaded;
     }
 
     if (error.status === 400 && error.rawMessage) {
       return error.rawMessage;
     }
 
-    return 'Wystąpił błąd podczas komunikacji z serwerem. Spróbuj ponownie.';
+    return errText.genericServer;
   }
 
   if (error instanceof TypeError) {
-    return 'Brak połączenia z serwerem aplikacji. Sprawdź, czy backend jest uruchomiony.';
+    return errText.noConnection;
   }
 
   if (error instanceof Error && error.message) {
     return error.message;
   }
 
-  return 'Wystąpił nieoczekiwany błąd.';
+  return errText.unexpected;
 }
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -130,8 +134,9 @@ export const api = {
     });
   },
 
-  getTopics(): Promise<TopicDto[]> {
-    return requestJson<TopicDto[]>('/api/topics');
+  getTopics(lang: UiLang = 'pl'): Promise<TopicDto[]> {
+    const query = lang === 'en' ? '?lang=en' : '';
+    return requestJson<TopicDto[]>(`/api/topics${query}`);
   },
 
   importTopicPdf(file: File): Promise<PdfImportAcceptedResponse> {

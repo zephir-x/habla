@@ -611,8 +611,8 @@ public sealed class GeminiService(
                     var nextAttempt = args.AttemptNumber + 1;
                     var waitSeconds = Math.Max(1, (int)Math.Ceiling(args.RetryDelay.TotalSeconds));
                     var message = statusCode == HttpStatusCode.TooManyRequests
-                        ? $"Osiągnięto chwilowy limit zapytań AI — ponawiam próbę {nextAttempt}/{IngestionMaxRetries} za {waitSeconds} s..."
-                        : $"Chwilowe przeciążenie AI — ponawiam próbę {nextAttempt}/{IngestionMaxRetries} za {waitSeconds} s...";
+                        ? $"Osiągnięto chwilowy limit zapytań AI - ponawiam próbę {nextAttempt}/{IngestionMaxRetries} za {waitSeconds} s..."
+                        : $"Chwilowe przeciążenie AI - ponawiam próbę {nextAttempt}/{IngestionMaxRetries} za {waitSeconds} s...";
                     onStatusUpdate(message);
 
                     return ValueTask.CompletedTask;

@@ -48,6 +48,122 @@ public static class DemoSeeder
         "Marcadores temporales del pasado"
     ];
 
+    public static string GetLocalizedDemoTitle(string title, bool isEnglish)
+    {
+        var normalized = title.Replace('\u2014', '-');
+        if (!isEnglish)
+        {
+            return normalized;
+        }
+
+        return EnglishDemoTitles.TryGetValue(normalized, out var translated) ? translated : normalized;
+    }
+
+    public static TopicDto LocalizeDemoTopic(TopicDto topic, bool isEnglish)
+    {
+        if (!isEnglish || !topic.IsDemoSeed)
+        {
+            return topic;
+        }
+
+        var normalizedKey = topic.Title.Replace('\u2014', '-');
+        var localizedTitle = GetLocalizedDemoTitle(normalizedKey, isEnglish: true);
+        var localizedVocab = EnglishDemoVocabulary.TryGetValue(normalizedKey, out var vocabMap)
+            ? [.. topic.Vocabulary.Select(v => vocabMap.TryGetValue(v.Es, out var en) ? v with { Pl = en } : v)]
+            : topic.Vocabulary;
+
+        return topic with
+        {
+            Title = localizedTitle,
+            Vocabulary = localizedVocab
+        };
+    }
+
+    private static readonly Dictionary<string, string> EnglishDemoTitles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["W hiszpańskim barze"] = "At a Spanish Bar",
+        ["Podróże i lotnisko"] = "Travel & Airport",
+        ["Zakwaterowanie w hotelu"] = "Hotel Check-In",
+        ["Przeszłość - Indefinido"] = "Past Tense - Indefinido"
+    };
+
+    private static readonly Dictionary<string, Dictionary<string, string>> EnglishDemoVocabulary =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["W hiszpańskim barze"] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["la cuenta, por favor"] = "the bill, please",
+                ["una caña"] = "a small draft beer",
+                ["un café con leche"] = "coffee with milk",
+                ["una tapa de tortilla"] = "a serving of Spanish omelette",
+                ["el agua sin gas"] = "still water",
+                ["¿Qué me recomienda?"] = "What do you recommend?",
+                ["¿Puedo pagar con tarjeta?"] = "Can I pay by card?",
+                ["el camarero / la camarera"] = "waiter / waitress",
+                ["la mesa en la terraza"] = "a table on the terrace",
+                ["sin hielo"] = "without ice",
+                ["para llevar"] = "to go / takeaway",
+                ["el menú del día"] = "daily set menu",
+                ["el pan con tomate"] = "bread with tomato",
+                ["el zumo de naranja"] = "orange juice",
+                ["está muy rico"] = "it is delicious"
+            },
+            ["Podróże i lotnisko"] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["el billete de ida y vuelta"] = "round-trip ticket",
+                ["la tarjeta de embarque"] = "boarding pass",
+                ["la puerta de embarque"] = "boarding gate",
+                ["el equipaje de mano"] = "carry-on luggage",
+                ["facturar la maleta"] = "to check in a suitcase",
+                ["el vuelo tiene retraso"] = "the flight is delayed",
+                ["el control de seguridad"] = "security check",
+                ["el pasaporte"] = "passport",
+                ["el asiento de ventanilla"] = "window seat",
+                ["la estación de tren"] = "train station",
+                ["¿A qué hora sale el vuelo?"] = "What time does the flight leave?",
+                ["perder el avión"] = "to miss the plane",
+                ["el mostrador de facturación"] = "check-in desk",
+                ["la llegada / la salida"] = "arrival / departure",
+                ["el transporte público"] = "public transport"
+            },
+            ["Zakwaterowanie w hotelu"] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["la habitación doble"] = "double room",
+                ["tengo una reserva"] = "I have a reservation",
+                ["el desayuno está incluido"] = "breakfast is included",
+                ["el aire acondicionado"] = "air conditioning",
+                ["la contraseña del wifi"] = "Wi-Fi password",
+                ["la llave de la habitación"] = "room key",
+                ["la recepción"] = "reception desk",
+                ["el ascensor"] = "elevator / lift",
+                ["la toalla limpia"] = "clean towel",
+                ["¿A qué hora es la salida?"] = "What time is check-out?",
+                ["no funciona la ducha"] = "the shower doesn't work",
+                ["la cama de matrimonio"] = "double bed",
+                ["dos noches"] = "two nights",
+                ["el balcón con vistas"] = "balcony with a view",
+                ["dejar las maletas"] = "to leave the suitcases"
+            },
+            ["Przeszłość - Indefinido"] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["ayer fui al cine"] = "yesterday I went to the cinema",
+                ["la semana pasada"] = "last week",
+                ["el año pasado"] = "last year",
+                ["hace dos días"] = "two days ago",
+                ["tuve mucho trabajo"] = "I had a lot of work",
+                ["hice un viaje a Madrid"] = "I took a trip to Madrid",
+                ["vi a mis amigos"] = "I saw my friends",
+                ["estuve en la playa"] = "I was at the beach",
+                ["comí paella en Valencia"] = "I ate paella in Valencia",
+                ["hablé con mi profesor"] = "I spoke with my teacher",
+                ["no pude ir"] = "I couldn't go",
+                ["dije la verdad"] = "I told the truth",
+                ["volví tarde a casa"] = "I got home late",
+                ["aprendí muchas palabras"] = "I learned many words",
+                ["lo pasé genial"] = "I had a great time"
+            }
+        };
+
     public static async Task SeedAsync(AppDbContext db, CancellationToken ct = default)
     {
         if (!await db.LearnerProfiles.AnyAsync(p => p.Id == 1, ct))
@@ -65,6 +181,16 @@ public static class DemoSeeder
         {
             var now = DateTime.UtcNow;
             db.Topics.AddRange(BuildDemoTopics(now));
+        }
+        else
+        {
+            var legacyDemoTopics = await db.Topics
+                .Where(t => t.IsDemoSeed && t.Title.Contains('\u2014'))
+                .ToListAsync(ct);
+            foreach (var legacy in legacyDemoTopics)
+            {
+                legacy.Title = legacy.Title.Replace('\u2014', '-');
+            }
         }
 
         await db.SaveChangesAsync(ct);
@@ -159,7 +285,7 @@ public static class DemoSeeder
             {
                 SourceName = "Demo Seed",
                 Level = "A2",
-                Title = "Przeszłość — Indefinido",
+                Title = "Przeszłość - Indefinido",
                 GrammarFocusJson = JsonSerializer.Serialize(PastGrammarFocus, JsonOptions),
                 VocabularyJson = JsonSerializer.Serialize(new VocabularyItemDto[]
                 {

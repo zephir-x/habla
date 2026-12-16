@@ -1,8 +1,9 @@
 // Shared TypeScript contracts mirroring backend Habla.Api DTOs.
 
-export type MascotState = 'idle' | 'listening' | 'thinking' | 'speaking' | 'happy';
+export type MascotState = 'idle' | 'listening' | 'thinking' | 'speaking' | 'happy' | 'waiting';
 
 export type AppTab = 'roleplay' | 'drill' | 'topics' | 'weakspots';
+export type UiLang = 'pl' | 'en';
 
 export interface AuthMeResponse {
   isOwner: boolean;
@@ -55,6 +56,7 @@ export interface DeleteTopicsBySourceResponse {
 
 export interface RoleplayStartRequest {
   topicId?: number | null;
+  uiLang?: UiLang;
 }
 
 export interface RoleplayScenarioDto {
@@ -127,6 +129,7 @@ export interface RoleplaySummaryDto {
 
 export interface DrillStartRequest {
   topicId?: number | null;
+  uiLang?: UiLang;
 }
 
 export interface DrillItemDto {

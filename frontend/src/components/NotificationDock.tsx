@@ -1,4 +1,6 @@
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
+import { useI18n } from '../i18n/I18nContext';
+import { AnimatedEllipsisText } from './AnimatedEllipsisText';
 
 export type NotificationVariant = 'error' | 'success' | 'info' | 'warning';
 
@@ -16,6 +18,7 @@ interface NotificationDockProps {
 
 // Centered global notification overlay anchored right below the sticky navbar with zero layout shift.
 export function NotificationDock({ notifications, onDismiss }: NotificationDockProps) {
+  const { lang } = useI18n();
   if (notifications.length === 0) {
     return null;
   }
@@ -25,7 +28,7 @@ export function NotificationDock({ notifications, onDismiss }: NotificationDockP
       className="pointer-events-none fixed top-[68px] left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 flex-col items-center gap-2 sm:top-[76px]"
       role="region"
       aria-live="polite"
-      aria-label="Powiadomienia aplikacji"
+      aria-label={lang === 'en' ? 'App notifications' : 'Powiadomienia aplikacji'}
     >
       {notifications.map((item) => {
         const accentClass =
@@ -65,13 +68,13 @@ export function NotificationDock({ notifications, onDismiss }: NotificationDockP
               </div>
 
               <p className="flex-1 text-xs leading-relaxed font-medium text-[#09090B] sm:text-[13px]">
-                {item.message}
+                <AnimatedEllipsisText text={item.message} />
               </p>
 
               <button
                 type="button"
                 onClick={() => onDismiss(item.id)}
-                aria-label="Zamknij komunikat"
+                aria-label={lang === 'en' ? 'Dismiss notice' : 'Zamknij komunikat'}
                 className="shrink-0 rounded-lg p-1 text-[#6B7280] transition-colors hover:bg-[#F4F4F5] hover:text-[#09090B]"
               >
                 <X className="h-3.5 w-3.5" />

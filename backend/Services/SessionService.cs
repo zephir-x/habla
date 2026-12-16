@@ -39,7 +39,9 @@ public sealed class SessionService(
             await EnsureSandboxAvailableAsync(clientIp, ct);
         }
 
+        var isEnglish = ResolveIsEnglish(isOwner, request.UiLang);
         var topic = await ResolveTopicAsync(request.TopicId, isOwner, ct);
+        var localizedTitle = DemoSeeder.GetLocalizedDemoTitle(topic.Title, isEnglish);
         var (maxLevel, rawAllowedGrammar) = await GetGrammarGuardrailsAsync(isOwner, ct);
         var allowedGrammar = CompactAllowedGrammar(topic, rawAllowedGrammar);
         var activeWeakSpots = await GetActiveWeakSpotsAsync(isOwner, ct);
@@ -47,7 +49,14 @@ public sealed class SessionService(
             .Take(MaxTopicVocabularyInPrompt)
             .ToList();
 
-        var systemInstruction = BuildRoleplayStartPrompt(topic, maxLevel, allowedGrammar, topicVocab, activeWeakSpots);
+        var systemInstruction = BuildRoleplayStartPrompt(
+            localizedTitle,
+            topic.Level,
+            maxLevel,
+            allowedGrammar,
+            topicVocab,
+            activeWeakSpots,
+            isEnglish);
 
         // Start Azure TTS speculatively as soon as openingLineEs closes in the Gemini SSE stream.
         Task<byte[]>? speculativeTtsTask = null;
@@ -115,7 +124,7 @@ public sealed class SessionService(
             return new RoleplayStartResponse(
                 null,
                 topic.Id,
-                topic.Title,
+                localizedTitle,
                 normalizedScenario,
                 Convert.ToBase64String(openingAudio));
         }
@@ -234,6 +243,7 @@ public sealed class SessionService(
             }
         }
 
+        var isEnglish = ResolveIsEnglish(isOwner, input.UiLang);
         var totalSw = Stopwatch.StartNew();
         var (maxLevel, rawAllowedGrammar) = await GetGrammarGuardrailsAsync(isOwner, ct);
         var allowedGrammar = CompactAllowedGrammar(topic, rawAllowedGrammar);
@@ -248,7 +258,8 @@ public sealed class SessionService(
             maxLevel,
             allowedGrammar,
             topicVocab,
-            activeWeakSpots);
+            activeWeakSpots,
+            isEnglish);
 
         var contents = BuildRoleplayTurnContents(recentHistory, audioPart);
 
@@ -474,7 +485,9 @@ public sealed class SessionService(
             await EnsureSandboxAvailableAsync(clientIp, ct);
         }
 
+        var isEnglish = ResolveIsEnglish(isOwner, request.UiLang);
         var topic = await ResolveTopicAsync(request.TopicId, isOwner, ct);
+        var localizedTitle = DemoSeeder.GetLocalizedDemoTitle(topic.Title, isEnglish);
         var (maxLevel, rawAllowedGrammar) = await GetGrammarGuardrailsAsync(isOwner, ct);
         var allowedGrammar = CompactAllowedGrammar(topic, rawAllowedGrammar);
         var activeWeakSpots = await GetActiveWeakSpotsAsync(isOwner, ct);
@@ -482,11 +495,18 @@ public sealed class SessionService(
             .Take(MaxTopicVocabularyInPrompt)
             .ToList();
 
-        var systemInstruction = BuildDrillStartPrompt(topic, maxLevel, allowedGrammar, topicVocab, activeWeakSpots);
+        var systemInstruction = BuildDrillStartPrompt(
+            localizedTitle,
+            topic.Level,
+            maxLevel,
+            allowedGrammar,
+            topicVocab,
+            activeWeakSpots,
+            isEnglish);
         var batch = await geminiService.GenerateStructuredStreamingAsync<DrillBatchModelOutput>(
             GeminiTaskProfile.HeavyPlanning,
             systemInstruction,
-            [new GeminiContentTurn("user", [GeminiInputPart.FromText("Generate 8-10 Polish-to-Spanish spoken translation drill items.")])],
+            [new GeminiContentTurn("user", [GeminiInputPart.FromText(isEnglish ? "Generate 8-10 English-to-Spanish spoken translation drill items." : "Generate 8-10 Polish-to-Spanish spoken translation drill items.")])],
             GeminiSchemas.DrillBatchSchema,
             onPartialJsonUpdated: null,
             ct);
@@ -504,7 +524,7 @@ public sealed class SessionService(
 
         if (!isOwner)
         {
-            return new DrillStartResponse(null, topic.Id, topic.Title, normalizedItems);
+            return new DrillStartResponse(null, topic.Id, localizedTitle, normalizedItems);
         }
 
         var drillSession = new Session
@@ -562,10 +582,12 @@ public sealed class SessionService(
             }
         }
 
+        var isEnglish = ResolveIsEnglish(isOwner, input.UiLang);
         var totalSw = Stopwatch.StartNew();
-        var systemInstruction = BuildDrillEvaluatePrompt();
+        var systemInstruction = BuildDrillEvaluatePrompt(isEnglish);
+        var sourceLabel = isEnglish ? "EN" : "PL";
         var userPrompt =
-            $"PL: \"{input.PolishPrompt.Trim()}\"\nREF_ES: \"{input.ReferenceSpanish.Trim()}\"\nEvaluate learner audio strictly in JSON.";
+            $"{sourceLabel}: \"{input.PolishPrompt.Trim()}\"\nREF_ES: \"{input.ReferenceSpanish.Trim()}\"\nEvaluate learner audio strictly in JSON.";
 
         // Trigger Azure TTS in parallel the millisecond userTranscript is non-empty and optimalSpanish closes in SSE.
         Task<byte[]>? speculativeTtsTask = null;
@@ -617,7 +639,9 @@ public sealed class SessionService(
                 "no_speech",
                 string.Empty,
                 string.Empty,
-                "Nie usłyszałam Twojej wypowiedzi. Spróbuj nagrać to zdanie ponownie.",
+                isEnglish
+                    ? "I didn't catch your voice. Try speaking this sentence again."
+                    : "Nie usłyszałam Twojej wypowiedzi. Spróbuj nagrać to zdanie ponownie.",
                 new GrammarCardDto(string.Empty, string.Empty),
                 null);
         }
@@ -896,16 +920,29 @@ public sealed class SessionService(
         });
     }
 
+    // Owner Vault is strictly Polish; only Public Sandbox supports switching UI/prompt language to English.
+    private static bool ResolveIsEnglish(bool isOwner, string? uiLang)
+    {
+        return !isOwner && string.Equals(uiLang?.Trim(), "en", StringComparison.OrdinalIgnoreCase);
+    }
+
     private static string BuildRoleplayStartPrompt(
-        Topic topic,
+        string topicTitle,
+        string topicLevel,
         string maxLevel,
         IReadOnlyList<string> allowedGrammar,
         IReadOnlyList<VocabularyItemDto> vocab,
-        List<WeakSpot> weakSpots)
+        List<WeakSpot> weakSpots,
+        bool isEnglish)
     {
+        var lang = isEnglish ? "English" : "Polish";
+        var roleExample = isEnglish
+            ? "'Receptionist at a small hotel in Seville'"
+            : "'Recepcjonistka w małym hotelu w Sewilli'";
+
         var sb = new StringBuilder();
-        sb.AppendLine("You design compact, practical European Spanish (es-ES) speaking roleplay scenarios for a Polish learner.");
-        sb.AppendLine($"TOPIC: {topic.Title} (Level: {topic.Level})");
+        sb.AppendLine($"You design compact, practical European Spanish (es-ES) speaking roleplay scenarios for an {lang}-speaking learner.");
+        sb.AppendLine($"TOPIC: {topicTitle} (Level: {topicLevel})");
         sb.AppendLine($"MAX_LEVEL: {maxLevel}");
         sb.AppendLine($"ALLOWED_GRAMMAR: {string.Join(", ", allowedGrammar)}");
         sb.AppendLine("FORBIDDEN: NEVER use vocabulary or grammar above level A2. Do NOT use Pluscuamperfecto, complex subjunctive clauses (unless explicitly in ALLOWED_GRAMMAR), or obscure idioms.");
@@ -917,13 +954,13 @@ public sealed class SessionService(
         }
 
         sb.AppendLine("REQUIREMENTS:");
-        sb.AppendLine("- scenarioTitlePl: short, vivid Polish title.");
-        sb.AppendLine("- settingPl: 1-2 sentences describing the situation in Polish.");
-        sb.AppendLine("- aiRole: persona in Polish (e.g. 'Recepcjonistka w małym hotelu w Sewilli').");
-        sb.AppendLine("- goalsPl: array of EXACTLY 3 concrete, actionable mission goals in Polish.");
+        sb.AppendLine($"- scenarioTitlePl: short, vivid {lang} title.");
+        sb.AppendLine($"- settingPl: 1-2 sentences describing the situation in {lang}.");
+        sb.AppendLine($"- aiRole: persona in {lang} (e.g. {roleExample}).");
+        sb.AppendLine($"- goalsPl: array of EXACTLY 3 concrete, actionable mission goals in {lang}.");
         sb.AppendLine("- openingLineEs: 1 short, natural European Spanish greeting spoken by the AI persona to start the conversation.");
-        sb.AppendLine("- openingLinePl: natural, concise Polish translation of openingLineEs.");
-        sb.AppendLine("- Do NOT use emojis anywhere.");
+        sb.AppendLine($"- openingLinePl: natural, concise {lang} translation of openingLineEs.");
+        sb.AppendLine($"- Keep every {lang} field 100% pure {lang} (no mixed English/Polish borrowings). Do NOT use emojis anywhere.");
         return sb.ToString();
     }
 
@@ -933,10 +970,12 @@ public sealed class SessionService(
         string maxLevel,
         IReadOnlyList<string> allowedGrammar,
         IReadOnlyList<VocabularyItemDto> vocab,
-        List<WeakSpot> weakSpots)
+        List<WeakSpot> weakSpots,
+        bool isEnglish)
     {
+        var lang = isEnglish ? "English" : "Polish";
         var sb = new StringBuilder();
-        sb.AppendLine("Live European Spanish (es-ES) roleplay with a Polish A1-A2 learner.");
+        sb.AppendLine($"Live European Spanish (es-ES) roleplay with an {lang}-speaking A1-A2 learner.");
         sb.AppendLine($"ROLE: {scenario.AiRole} | SCENE: {scenario.ScenarioTitlePl} - {scenario.SettingPl}");
         sb.AppendLine($"MAX_LEVEL: {maxLevel} | ALLOWED: {string.Join(", ", allowedGrammar)}");
         sb.AppendLine($"VOCAB: {FormatVocabulary(vocab)}");
@@ -953,20 +992,23 @@ public sealed class SessionService(
             sb.AppendLine($" {i}:{status} {scenario.GoalsPl[i]}");
         }
 
-        sb.AppendLine("RULES: Stay strictly <=A2, never lecture in assistantReplyEs (1-2 short natural es-ES sentences). Put concise Polish translation in assistantReplyPl. Transcribe ONLY the learner's latest Spanish audio verbatim into userTranscript (empty string if silent/unintelligible, never echo prompt text). Log actual Spanish errors silently in silentAuditNote (hasError=true + short Polish rule). Add newly met TODO goal indexes to newlyCompletedGoalIndexes; conversationShouldWrapUp=true when all goals are done. No emojis.");
+        sb.AppendLine($"RULES: Stay strictly <=A2, never lecture in assistantReplyEs (1-2 short natural es-ES sentences). Put concise pure {lang} translation in assistantReplyPl (no English/Polish mixing). Transcribe ONLY the learner's latest Spanish audio verbatim into userTranscript (empty string if silent/unintelligible, never echo prompt text). Log actual Spanish errors silently in silentAuditNote (hasError=true + short pure {lang} rule in shortRulePl). Add newly met TODO goal indexes to newlyCompletedGoalIndexes; conversationShouldWrapUp=true when all goals are done. No emojis.");
         return sb.ToString();
     }
 
     private static string BuildDrillStartPrompt(
-        Topic topic,
+        string topicTitle,
+        string topicLevel,
         string maxLevel,
         IReadOnlyList<string> allowedGrammar,
         IReadOnlyList<VocabularyItemDto> vocab,
-        List<WeakSpot> weakSpots)
+        List<WeakSpot> weakSpots,
+        bool isEnglish)
     {
+        var lang = isEnglish ? "English" : "Polish";
         var sb = new StringBuilder();
-        sb.AppendLine("You create spoken Polish-to-Spanish translation drills (European Spanish es-ES) for a Polish A1-A2 learner.");
-        sb.AppendLine($"TOPIC: {topic.Title} (Level: {topic.Level})");
+        sb.AppendLine($"You create spoken {lang}-to-Spanish translation drills (European Spanish es-ES) for an {lang}-speaking A1-A2 learner.");
+        sb.AppendLine($"TOPIC: {topicTitle} (Level: {topicLevel})");
         sb.AppendLine($"MAX_LEVEL: {maxLevel}");
         sb.AppendLine($"ALLOWED_GRAMMAR: {string.Join(", ", allowedGrammar)}");
         sb.AppendLine("FORBIDDEN: NEVER require grammar or vocabulary above level A2 unless explicitly listed in ALLOWED_GRAMMAR.");
@@ -981,16 +1023,17 @@ public sealed class SessionService(
             }
         }
 
-        sb.AppendLine("Generate 8 to 10 natural, practical everyday Polish sentences (short to medium length, suitable for speaking aloud in 1 breath).");
-        sb.AppendLine("Each item must have sequential index (0..N-1), polishPrompt, short grammarHintPl (e.g. 'Pretérito Indefinido: ir'), and 100% grammatically correct European Spanish referenceSpanish with full diacritics.");
+        sb.AppendLine($"Generate EXACTLY 10 natural, practical everyday {lang} sentences (short to medium length, suitable for speaking aloud in 1 breath).");
+        sb.AppendLine($"Each item must have sequential index (0..N-1), polishPrompt (written strictly in pure {lang} without English/Polish mixing), short grammarHintPl (canonical Spanish grammar term or pure {lang}, e.g. 'Pretérito Indefinido: ir'), and 100% grammatically correct European Spanish referenceSpanish with full diacritics.");
         sb.AppendLine("Do NOT use emojis anywhere.");
         return sb.ToString();
     }
 
-    private static string BuildDrillEvaluatePrompt()
+    private static string BuildDrillEvaluatePrompt(bool isEnglish)
     {
-        return """
-               You are an encouraging yet linguistically strict European Spanish (es-ES) speaking coach evaluating a Polish A1-A2 learner's spoken translation from audio.
+        var lang = isEnglish ? "English" : "Polish";
+        return $"""
+               You are an encouraging yet linguistically strict European Spanish (es-ES) speaking coach evaluating an {lang}-speaking A1-A2 learner's spoken translation from audio.
 
                RULES:
                1. Listen directly to the audio and transcribe exactly what the learner said in Spanish into userTranscript (preserving actual grammar/article mistakes). If the audio contains only silence, background noise, or no intelligible speech, set userTranscript to an empty string "" and weakSpot to null.
@@ -999,10 +1042,10 @@ public sealed class SessionService(
                   - "almost": understandable and mostly right, with a minor error (wrong article/gender, slight conjugation slip, missing preposition, minor accent/stress issue).
                   - "incorrect": wrong meaning, major conjugation/structure error, incomplete, or unintelligible.
                3. optimalSpanish: provide the cleanest, natural European Spanish (es-ES) sentence with proper diacritics (this text will be synthesized by TTS).
-               4. feedbackPl: concise 1-2 sentence Polish feedback explaining what was good or what needs fixing.
-               5. grammarCard: concise contextual micro-card with title, shortExplanationPl (1-2 sentences in Polish), and conjugationOrPattern (compact conjugation or structure pattern).
-               6. weakSpot: if verdict is "almost" or "incorrect", populate weakSpot (category, userMistake, correctForm, shortRulePl). If verdict is "perfect", set weakSpot to null.
-               7. Do NOT use emojis anywhere.
+               4. feedbackPl: concise 1-2 sentence {lang} feedback explaining what was good or what needs fixing.
+               5. grammarCard: concise contextual micro-card with title (in {lang} or canonical Spanish grammar term), shortExplanationPl (1-2 sentences in {lang}), and conjugationOrPattern (compact conjugation or structure pattern).
+               6. weakSpot: if verdict is "almost" or "incorrect", populate weakSpot (category, userMistake, correctForm, shortRulePl in pure {lang}). If verdict is "perfect", set weakSpot to null.
+               7. Keep all {lang} explanations 100% pure {lang} (no mixed Polish/English words, except Spanish grammar terms or Spanish examples). Do NOT use emojis anywhere.
                """;
     }
 

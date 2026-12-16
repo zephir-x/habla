@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useI18n } from '../i18n/I18nContext';
 
 interface PaginationBarProps {
   currentPage: number;
@@ -16,6 +17,7 @@ export function PaginationBar({
   onPageChange,
   compact = false,
 }: PaginationBarProps) {
+  const { t } = useI18n();
   const totalPages = Math.ceil(totalItems / pageSize);
   if (totalPages <= 1) {
     return null;
@@ -34,7 +36,7 @@ export function PaginationBar({
       }`}
     >
       <span className="font-mono text-[11px] text-[#6B7280]">
-        {startItem}–{endItem} z {totalItems}
+        {t.pagination.range(startItem, endItem, totalItems)}
       </span>
 
       <div className="flex items-center gap-1">
@@ -42,7 +44,7 @@ export function PaginationBar({
           type="button"
           onClick={() => onPageChange(safePage - 1)}
           disabled={safePage <= 1}
-          aria-label="Poprzednia strona"
+          aria-label={t.pagination.prevAria}
           className="studio-btn-secondary inline-flex h-8 w-8 items-center justify-center p-0"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
@@ -72,7 +74,7 @@ export function PaginationBar({
           type="button"
           onClick={() => onPageChange(safePage + 1)}
           disabled={safePage >= totalPages}
-          aria-label="Następna strona"
+          aria-label={t.pagination.nextAria}
           className="studio-btn-secondary inline-flex h-8 w-8 items-center justify-center p-0"
         >
           <ChevronRight className="h-3.5 w-3.5" />

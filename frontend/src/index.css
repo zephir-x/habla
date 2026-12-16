@@ -798,6 +798,67 @@
   }
 }
 
+/* Sequential 1 -> 2 -> 3 dot ellipsis animation with zero horizontal layout shift */
+.studio-ellipsis {
+  display: inline-flex;
+  letter-spacing: 0.02em;
+}
+
+.studio-ellipsis-dot {
+  display: inline-block;
+  animation-duration: 1.5s;
+  animation-iteration-count: infinite;
+  animation-timing-function: linear;
+}
+
+.studio-ellipsis-dot-1 {
+  animation-name: ellipsis-dot-1;
+}
+
+.studio-ellipsis-dot-2 {
+  animation-name: ellipsis-dot-2;
+}
+
+.studio-ellipsis-dot-3 {
+  animation-name: ellipsis-dot-3;
+}
+
+@keyframes ellipsis-dot-1 {
+  0%, 10% {
+    opacity: 0;
+  }
+  12%, 88% {
+    opacity: 1;
+  }
+  90%, 100% {
+    opacity: 0;
+  }
+}
+
+@keyframes ellipsis-dot-2 {
+  0%, 36% {
+    opacity: 0;
+  }
+  38%, 88% {
+    opacity: 1;
+  }
+  90%, 100% {
+    opacity: 0;
+  }
+}
+
+@keyframes ellipsis-dot-3 {
+  0%, 62% {
+    opacity: 0;
+  }
+  64%, 88% {
+    opacity: 1;
+  }
+  90%, 100% {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -805,6 +866,11 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .studio-ellipsis-dot {
+    opacity: 1 !important;
+    animation: none !important;
   }
 
   .studio-cursor-ring,

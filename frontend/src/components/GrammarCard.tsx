@@ -1,12 +1,15 @@
 import { BookOpen } from 'lucide-react';
+import { useI18n } from '../i18n/I18nContext';
 import type { GrammarCardDto } from '../types/api';
 
 interface GrammarCardProps {
   card: GrammarCardDto;
 }
 
-// Editorial contextual grammar micro-card with Vice left rail shown after Voice Drill spoken evaluation.
+// Editorial contextual grammar micro-card with Vice left rail shown after spoken evaluation.
 export function GrammarCard({ card }: GrammarCardProps) {
+  const { t } = useI18n();
+
   return (
     <div className="studio-interactive-row relative overflow-hidden rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] py-3.5 pr-4 pl-5">
       <div className="absolute top-0 bottom-0 left-0 w-1 vice-gradient-bg" aria-hidden="true" />
@@ -14,7 +17,7 @@ export function GrammarCard({ card }: GrammarCardProps) {
       <div className="mb-1 flex items-center gap-2">
         <BookOpen className="h-3.5 w-3.5 text-[#EC4899]" />
         <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B7280]">
-          MIKRO-TEORIA
+          {t.grammarCard.eyebrow}
         </span>
       </div>
 

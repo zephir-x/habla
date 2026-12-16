@@ -14,9 +14,11 @@ import {
 import { audioPlayback } from '../api/audioPlayback';
 import { api, getFriendlyErrorMessage } from '../api/client';
 import { soundEngine } from '../api/soundEngine';
+import { AnimatedEllipsisText } from '../components/AnimatedEllipsisText';
 import { AudioPlayer } from '../components/AudioPlayer';
 import { CollapsibleSection } from '../components/CollapsibleSection';
 import { LiquidInkBackdrop } from '../components/LiquidInkBackdrop';
+import { SessionPaceSummary } from '../components/LuciaNudgeBubble';
 import { MascotAvatar } from '../components/MascotAvatar';
 import { MissionCard } from '../components/MissionCard';
 import type { NotificationVariant } from '../components/NotificationDock';
@@ -25,6 +27,8 @@ import { TopicScopePreview } from '../components/TopicScopePreview';
 import { TopicSelect } from '../components/TopicSelect';
 import { VoiceRecorder } from '../components/VoiceRecorder';
 import { useHasFinePointer } from '../hooks/useHasFinePointer';
+import { useResponseNudge } from '../hooks/useResponseNudge';
+import { useI18n } from '../i18n/I18nContext';
 import type {
   MascotState,
   RoleplayHistoryMessageDto,
@@ -65,15 +69,6 @@ interface StoredSandboxRoleplay {
 }
 
 const SANDBOX_STORAGE_KEY = 'habla_sandbox_roleplay_v1';
-
-const CATEGORY_LABELS: Record<string, string> = {
-  article: 'Rodzajnik',
-  conjugation: 'Odmiana',
-  preposition: 'Przyimek',
-  accent: 'Akcent',
-  vocabulary: 'Słownictwo',
-  word_order: 'Szyk zdania',
-};
 
 function loadSandboxSession(): StoredSandboxRoleplay | null {
   try {
@@ -138,10 +133,12 @@ export function RoleplayPage({
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
   const [audioLevel, setAudioLevel] = useState(0);
+  const [nudgeCount, setNudgeCount] = useState(0);
 
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const wrapUpNotifiedRef = useRef(false);
   const hasFinePointer = useHasFinePointer();
+  const { lang, t } = useI18n();
 
   const selectedTopic = useMemo(() => {
     if (selectedTopicId === 'random') {
@@ -193,6 +190,28 @@ export function RoleplayPage({
     };
   }, []);
 
+  const canRecordTurn =
+    Boolean(scenario) &&
+    !summary &&
+    isActive &&
+    !isModalOpen &&
+    !starting &&
+    !sendingTurn &&
+    !finishing &&
+    !isRecording &&
+    !isSpeaking &&
+    (isOwner || sandboxAvailable);
+
+  const nudge = useResponseNudge({
+    armed: canRecordTurn,
+    resetKey: `${scenario?.scenarioTitlePl ?? ''}-${messages.length}`,
+    quotes: t.nudge.quotes,
+    onNudge: () => {
+      setNudgeCount((prev) => prev + 1);
+      soundEngine.playSfx('nudge');
+    },
+  });
+
   const mascotState: MascotState = isRecording
     ? 'listening'
     : starting || sendingTurn || finishing
@@ -201,7 +220,9 @@ export function RoleplayPage({
         ? 'speaking'
         : celebrating
           ? 'happy'
-          : 'idle';
+          : nudge.isWaiting
+            ? 'waiting'
+            : 'idle';
 
   const triggerAutoPlay = (base64: string) => {
     void audioPlayback.playBase64Mp3(base64, {
@@ -214,7 +235,7 @@ export function RoleplayPage({
       },
       onAutoplayBlocked: () => {
         setIsSpeaking(false);
-        onNotify('Przeglądarka zablokowała autoodtwarzanie. Kliknij „Odtwórz” przy wiadomości Lucii.', 'warning');
+        onNotify(t.conversation.autoplayBlocked, 'warning');
       },
     });
   };
@@ -224,7 +245,7 @@ export function RoleplayPage({
       return;
     }
     if (!isOwner && !sandboxAvailable) {
-      onNotify('Dzienny limit trybu Demo został wyczerpany. Wróć po północy UTC lub odblokuj Tryb Właściciela.', 'warning');
+      onNotify(t.conversation.demoLimitNotice, 'warning');
       return;
     }
 
@@ -232,11 +253,12 @@ export function RoleplayPage({
     setStarting(true);
     setSummary(null);
     setCelebrating(false);
+    setNudgeCount(0);
     wrapUpNotifiedRef.current = false;
 
     try {
       const topicId = selectedTopicId === 'random' ? null : Number(selectedTopicId);
-      const response = await api.startRoleplay({ topicId });
+      const response = await api.startRoleplay({ topicId, uiLang: isOwner ? 'pl' : lang });
       const openingMessage: ChatMessageItem = {
         id: crypto.randomUUID(),
         role: 'Assistant',
@@ -269,7 +291,7 @@ export function RoleplayPage({
       triggerAutoPlay(response.audioBase64);
       void onRefreshAuth();
     } catch (err) {
-      onNotify(getFriendlyErrorMessage(err), 'error');
+      onNotify(getFriendlyErrorMessage(err, lang), 'error');
     } finally {
       setStarting(false);
     }
@@ -287,6 +309,7 @@ export function RoleplayPage({
       const extension = mimeType.includes('mp4') ? 'm4a' : mimeType.includes('ogg') ? 'ogg' : 'webm';
       formData.append('audio', blob, `turn.${extension}`);
       formData.append('mimeType', mimeType);
+      formData.append('uiLang', isOwner ? 'pl' : lang);
 
       if (isOwner && sessionId) {
         formData.append('sessionId', sessionId);
@@ -307,10 +330,7 @@ export function RoleplayPage({
 
       // If no speech was detected, ask the learner to repeat cleanly without adding empty bubbles or mistakes.
       if (!response.userTranscript.trim()) {
-        onNotify(
-          'Nie usłyszałam Twojej wypowiedzi. Sprawdź mikrofon i spróbuj powiedzieć zdanie jeszcze raz.',
-          'warning',
-        );
+        onNotify(t.conversation.noSpeechNotice, 'warning');
         void onRefreshAuth();
         return;
       }
@@ -344,7 +364,7 @@ export function RoleplayPage({
       const goalsDone = response.conversationShouldWrapUp || nextGoals.length >= scenario.goalsPl.length;
       if (goalsDone && !wrapUpNotifiedRef.current) {
         wrapUpNotifiedRef.current = true;
-        onNotify('Cele misji zostały zrealizowane — możesz zakończyć rozmowę i sprawdzić raport błędów.', 'success');
+        onNotify(t.conversation.goalsWrapUpNotice, 'success');
       }
 
       if (response.newlyCompletedGoalIndexes.length > 0) {
@@ -367,7 +387,7 @@ export function RoleplayPage({
       triggerAutoPlay(response.audioBase64);
       void onRefreshAuth();
     } catch (err) {
-      onNotify(getFriendlyErrorMessage(err), 'error');
+      onNotify(getFriendlyErrorMessage(err, lang), 'error');
     } finally {
       setSendingTurn(false);
     }
@@ -401,7 +421,7 @@ export function RoleplayPage({
         allGoalsCompleted && result.totalMistakes <= 1 ? 'finish-happy' : 'finish-neutral',
       );
     } catch (err) {
-      onNotify(getFriendlyErrorMessage(err), 'error');
+      onNotify(getFriendlyErrorMessage(err, lang), 'error');
     } finally {
       setFinishing(false);
     }
@@ -418,6 +438,7 @@ export function RoleplayPage({
     setAuditNotes([]);
     setSummary(null);
     setCelebrating(false);
+    setNudgeCount(0);
     wrapUpNotifiedRef.current = false;
     saveSandboxSession(null);
   };
@@ -443,34 +464,31 @@ export function RoleplayPage({
         <header className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]">
-              ROLEPLAY SYTUACYJNY
+              {t.conversation.eyebrow}
             </span>
-            <StudioMetaBadge label="TEMATY" value={topics.length} />
+            <StudioMetaBadge label={t.conversation.badgeLabel} value={topics.length} />
           </div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-[#09090B] sm:text-3xl">
-            Rozmowa sytuacyjna po hiszpańsku
+            {t.conversation.title}
           </h1>
           <div className="h-[2px] w-16 rounded-full vice-gradient-flow" aria-hidden="true" />
         </header>
 
-        {/* Top equal-height hero cards floating over open canvas with liquid white-graphite suspension */}
+        {/* Top equal-height hero cards floating over open canvas with grainy Vice aurora mist */}
         <div className="grid gap-5 lg:grid-cols-12 lg:items-stretch">
           {/* Left control deck (no overflow-hidden on card itself so TopicSelect dropdown renders freely) */}
           <div className="studio-frame relative flex min-w-0 flex-col justify-between gap-4 p-5 sm:p-6 lg:col-span-7">
             <LiquidInkBackdrop topAccent />
 
             <div className="relative z-10 space-y-4">
-              <p className="text-sm leading-relaxed text-[#52525B]">
-                Rozmawiaj na żywo głosem w realistycznych sytuacjach na poziomie A1–A2. Lucia trzyma się ściśle Twojego
-                zakresu gramatyki i cicho zapisuje błędy do raportu końcowego, nie przerywając płynności dialogu.
-              </p>
+              <p className="text-sm leading-relaxed text-[#52525B]">{t.conversation.intro}</p>
 
               <div className="space-y-2">
                 <label
                   htmlFor="roleplay-topic-select"
                   className="block font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]"
                 >
-                  WYBIERZ TEMAT SCENARIUSZA
+                  {t.conversation.topicLabel}
                 </label>
 
                 <TopicSelect
@@ -482,16 +500,13 @@ export function RoleplayPage({
                 />
               </div>
 
-              <TopicScopePreview
-                topic={selectedTopic}
-                emptyHint="Tryb losowy dobiera scenariusz z całego dostępnego materiału oraz aktywnych słabych punktów."
-              />
+              <TopicScopePreview topic={selectedTopic} emptyHint={t.conversation.emptyScopeHint} />
             </div>
 
             <div className="relative z-10 flex flex-col items-center gap-3 border-t border-[#E4E4E7] pt-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-1 items-center justify-center">
                 <span className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.15em] text-[#52525B]">
-                  <span>{selectedTopic ? 'POZIOM' : 'TRYB LOSOWY'}</span>
+                  <span>{selectedTopic ? t.conversation.levelLabel : t.conversation.randomModeLabel}</span>
                   <span
                     className="inline-block h-3.5 w-px rotate-[22deg] bg-gradient-to-b from-transparent via-[#A1A1AA] to-transparent"
                     aria-hidden="true"
@@ -513,7 +528,11 @@ export function RoleplayPage({
                 ) : (
                   <MessageSquare className="h-4 w-4" />
                 )}
-                <span>{starting ? 'Przygotowuję...' : 'Rozpocznij rozmowę'}</span>
+                <span>
+                  <AnimatedEllipsisText
+                    text={starting ? t.conversation.startingButton : t.conversation.startButton}
+                  />
+                </span>
               </button>
             </div>
           </div>
@@ -525,11 +544,15 @@ export function RoleplayPage({
               <MascotAvatar state={starting ? 'thinking' : 'idle'} />
               <div className="habla-wordmark mt-3 pr-1 text-2xl leading-none select-none">Lucia</div>
               <p className="mt-2 flex min-h-[38px] max-w-xs items-center justify-center text-xs leading-relaxed text-[#52525B]">
-                {starting
-                  ? 'Układam realistyczny scenariusz i cele misji...'
-                  : hasFinePointer
-                    ? 'Gotowa na rozmowę. Po starcie kliknij mikrofon lub przytrzymaj spację.'
-                    : 'Gotowa na rozmowę. Po starcie dotknij przycisk mikrofonu, aby mówić.'}
+                <AnimatedEllipsisText
+                  text={
+                    starting
+                      ? t.conversation.luciaStarting
+                      : hasFinePointer
+                        ? t.conversation.luciaDesktopHint
+                        : t.conversation.luciaTouchHint
+                  }
+                />
               </p>
             </div>
           </div>
@@ -537,23 +560,7 @@ export function RoleplayPage({
 
         {/* Balanced 3-column protocol cards floating on the open canvas */}
         <div className="grid gap-4 sm:grid-cols-3">
-          {[
-            {
-              num: '01',
-              title: 'Audio-First',
-              desc: 'Odpowiedzi Lucii są domyślnie rozmyte — trenujesz słuch i naturalną reakcję bez podpierania się tekstem.',
-            },
-            {
-              num: '02',
-              title: '3 Cele Misji',
-              desc: 'Każda scena stawia przed Tobą trzy konkretne zadania, które odhaczają się na żywo w miarę rozmowy.',
-            },
-            {
-              num: '03',
-              title: 'Cichy Audyt',
-              desc: 'Błędy są wyłapywane dyskretnie w tle i trafiają do przejrzystej tabeli korekt po zakończeniu sesji.',
-            },
-          ].map((step) => (
+          {t.conversation.steps.map((step) => (
             <div
               key={step.num}
               className="studio-frame studio-interactive-row relative flex flex-col justify-between p-5 sm:p-6"
@@ -585,6 +592,7 @@ export function RoleplayPage({
         completedGoalIndexes={completedGoals}
         mascotState={mascotState}
         audioLevel={audioLevel}
+        nudgeMessage={nudge.nudgeMessage}
         hasSummary={Boolean(summary)}
         finishing={finishing}
         sendingTurn={sendingTurn}
@@ -600,7 +608,7 @@ export function RoleplayPage({
               <div key={message.id} className="studio-enter flex justify-end">
                 <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-[#09090B] px-4 py-3 text-sm text-white shadow-sm sm:max-w-[75%]">
                   <div className="mb-1 font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-400">
-                    TWOJA WYPOWIEDŹ
+                    {t.conversation.userBubbleLabel}
                   </div>
                   <p className="leading-relaxed">{message.transcript}</p>
                 </div>
@@ -647,23 +655,29 @@ export function RoleplayPage({
 
                   <button
                     type="button"
-                    onClick={() => toggleRevealMessage(message.id)}
+                    onClick={() => {
+                      toggleRevealMessage(message.id);
+                      nudge.resetTimer();
+                    }}
                     className="studio-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
                   >
                     {message.revealed ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                    <span>{message.revealed ? 'Ukryj tekst' : 'Pokaż tekst'}</span>
+                    <span>{message.revealed ? t.conversation.hideText : t.conversation.revealText}</span>
                   </button>
 
                   {message.translationPl && (
                     <button
                       type="button"
-                      onClick={() => toggleTranslationMessage(message.id)}
+                      onClick={() => {
+                        toggleTranslationMessage(message.id);
+                        nudge.resetTimer();
+                      }}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs ${
                         message.showTranslation ? 'studio-btn-primary' : 'studio-btn-secondary'
                       }`}
                     >
                       <Languages className="h-3.5 w-3.5" />
-                      <span>{message.showTranslation ? 'Ukryj tłum.' : 'Tłumacz'}</span>
+                      <span>{message.showTranslation ? t.conversation.hideTranslation : t.conversation.translate}</span>
                     </button>
                   )}
                 </div>
@@ -676,7 +690,9 @@ export function RoleplayPage({
           <div className="studio-enter flex justify-start">
             <div className="inline-flex items-center gap-2 rounded-2xl border border-[#E4E4E7] bg-white px-4 py-3 text-xs font-medium text-[#52525B] shadow-sm">
               <Loader2 className="h-3.5 w-3.5 animate-spin text-[#EC4899]" />
-              <span>Przetwarzam Twoją wypowiedź...</span>
+              <span>
+                <AnimatedEllipsisText text={t.conversation.processingTurn} />
+              </span>
             </div>
           </div>
         )}
@@ -686,15 +702,15 @@ export function RoleplayPage({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B7280]">
-                  RAPORT PO SESJI · CELE {summary.completedGoalsCount}/{summary.totalGoalsCount}
+                  {t.conversation.reportEyebrow(summary.completedGoalsCount, summary.totalGoalsCount)}
                 </div>
                 <h3 className="mt-0.5 font-display text-lg font-bold text-[#09090B]">
                   {summary.totalGoalsCount > 0 && summary.completedGoalsCount < summary.totalGoalsCount ? (
-                    `Misja nieukończona (${summary.completedGoalsCount}/${summary.totalGoalsCount} celów)`
+                    t.conversation.reportIncompleteTitle(summary.completedGoalsCount, summary.totalGoalsCount)
                   ) : summary.totalMistakes === 0 ? (
-                    <span className="vice-gradient-text">Świetnie — misja ukończona bezbłędnie</span>
+                    <span className="vice-gradient-text">{t.conversation.reportFlawlessTitle}</span>
                   ) : (
-                    `Misja ukończona · uwagi językowe (${summary.totalMistakes})`
+                    t.conversation.reportCompletedWithNotes(summary.totalMistakes)
                   )}
                 </h3>
               </div>
@@ -705,9 +721,12 @@ export function RoleplayPage({
                 className="studio-btn-primary inline-flex items-center gap-2 px-4 py-2 text-xs"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                <span>Nowy scenariusz</span>
+                <span>{t.conversation.newScenario}</span>
               </button>
             </div>
+
+            {/* Speaking-pace summary based on 15s waiting nudges */}
+            <SessionPaceSummary nudgeCount={nudgeCount} timerEnabled={nudge.enabled} />
 
             {/* Goal completion audit */}
             {summary.goals.length > 0 && (
@@ -716,10 +735,7 @@ export function RoleplayPage({
                   <div className="flex items-start gap-2.5 rounded-xl border border-[#FF7A18]/35 bg-[#FF7A18]/[0.07] px-3.5 py-2.5 text-xs text-[#9A3412]">
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#FF7A18]" />
                     <span>
-                      Zakończono rozmowę przed realizacją{' '}
-                      <strong>{summary.totalGoalsCount - summary.completedGoalsCount}</strong>{' '}
-                      {summary.totalGoalsCount - summary.completedGoalsCount === 1 ? 'celu' : 'celów'} misji. Spróbuj w
-                      kolejnej sesji doprowadzić dialog do końca.
+                      {t.conversation.missedGoalsWarning(summary.totalGoalsCount - summary.completedGoalsCount)}
                     </span>
                   </div>
                 )}
@@ -741,7 +757,7 @@ export function RoleplayPage({
                       )}
                       <div>
                         <div className="font-mono text-[9px] font-semibold uppercase tracking-wider text-[#6B7280]">
-                          {goal.completed ? 'ZREALIZOWANO' : 'NIEZREALIZOWANO'}
+                          {goal.completed ? t.conversation.goalDone : t.conversation.goalMissed}
                         </div>
                         <div className="mt-0.5">{goal.goalPl}</div>
                       </div>
@@ -756,23 +772,23 @@ export function RoleplayPage({
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-[#E4E4E7] bg-[#FAFAFA] font-mono text-[10px] uppercase tracking-wider text-[#6B7280]">
                     <tr>
-                      <th className="px-3.5 py-2.5">Kategoria</th>
-                      <th className="px-3.5 py-2.5">Powiedziałeś</th>
-                      <th className="px-3.5 py-2.5">Poprawnie</th>
-                      <th className="px-3.5 py-2.5">Zasada</th>
+                      <th className="px-3.5 py-2.5">{t.conversation.tableCategory}</th>
+                      <th className="px-3.5 py-2.5">{t.conversation.tableYouSaid}</th>
+                      <th className="px-3.5 py-2.5">{t.conversation.tableBetter}</th>
+                      <th className="px-3.5 py-2.5">{t.conversation.tableRule}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E4E4E7] bg-white">
                     {summary.auditNotes.map((note, idx) => (
                       <tr key={idx}>
                         <td className="whitespace-nowrap px-3.5 py-3 font-mono text-[11px] text-[#6B7280]">
-                          {CATEGORY_LABELS[note.category ?? ''] ?? note.category ?? 'Ogólne'}
+                          {t.categories[note.category ?? ''] ?? note.category ?? t.conversation.generalCategory}
                         </td>
                         <td className="px-3.5 py-3 text-[#BE185D] line-through decoration-[#EC4899]/50">
-                          {note.userMistake || '—'}
+                          {note.userMistake || '-'}
                         </td>
-                        <td className="px-3.5 py-3 font-medium text-[#6D28D9]">{note.correctForm || '—'}</td>
-                        <td className="px-3.5 py-3 text-[#52525B]">{note.shortRulePl || '—'}</td>
+                        <td className="px-3.5 py-3 font-medium text-[#6D28D9]">{note.correctForm || '-'}</td>
+                        <td className="px-3.5 py-3 text-[#52525B]">{note.shortRulePl || '-'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -781,11 +797,11 @@ export function RoleplayPage({
             ) : summary.completedGoalsCount >= summary.totalGoalsCount ? (
               <div className="flex items-center gap-2 rounded-xl border border-[#8B5CF6]/30 bg-[#8B5CF6]/[0.06] px-4 py-3 text-sm text-[#09090B]">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-[#8B5CF6]" />
-                <span>Wszystkie Twoje wypowiedzi w tej rozmowie były poprawne gramatycznie i naturalne.</span>
+                <span>{t.conversation.noMistakesComplete}</span>
               </div>
             ) : (
               <div className="rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-4 py-3 text-xs text-[#52525B]">
-                Nie zarejestrowano błędów językowych w dotychczasowych wypowiedziach.
+                {t.conversation.noMistakesSoFar}
               </div>
             )}
           </div>
@@ -801,6 +817,7 @@ export function RoleplayPage({
             disabled={sendingTurn || finishing || (!isOwner && !sandboxAvailable)}
             isActive={isActive}
             isModalOpen={isModalOpen}
+            nudge={nudge}
             onRecordingChange={setIsRecording}
             onAudioLevelChange={setAudioLevel}
             onAudioReady={(blob, mimeType) => void handleAudioReady(blob, mimeType)}

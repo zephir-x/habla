@@ -10,6 +10,7 @@ import {
   UploadCloud,
 } from 'lucide-react';
 import { api, getFriendlyErrorMessage } from '../api/client';
+import { AnimatedEllipsisText } from '../components/AnimatedEllipsisText';
 import { CollapsibleSection } from '../components/CollapsibleSection';
 import { LiquidInkBackdrop } from '../components/LiquidInkBackdrop';
 import type { NotificationVariant } from '../components/NotificationDock';
@@ -115,7 +116,7 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
             sessionStorage.removeItem(ACTIVE_JOB_STORAGE_KEY);
             await onRefreshTopics();
             onNotify(
-              status.statusMessage || `Import zakończony — zapisano tematów: ${status.importedTopicsCount}.`,
+              status.statusMessage || `Import zakończony - zapisano tematów: ${status.importedTopicsCount}.`,
               'success',
             );
           } else if (status.status === 'Failed') {
@@ -198,7 +199,7 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
         importedTopicsCount: 0,
         skippedTopicsCount: 0,
         currentItem: null,
-        statusMessage: 'Zadanie przyjęte — przygotowanie analizy pliku...',
+        statusMessage: 'Zadanie przyjęte - przygotowanie analizy pliku...',
         error: null,
       });
       startPollingJob(accepted.jobId);
@@ -294,27 +295,28 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
       <header className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]">
-            MATERIAŁY WŁAŚCICIELA
+            TWOJA BAZA MATERIAŁÓW
           </span>
           <StudioMetaBadge label="KATALOG" value={`${topics.length} TEMATÓW`} />
         </div>
         <h1 className="font-display text-2xl font-bold tracking-tight text-[#09090B] sm:text-3xl">
-          Import i katalog notatek PDF
+          Notatki PDF i Twój zakres nauki
         </h1>
         <div className="h-[2px] w-16 rounded-full vice-gradient-flow" aria-hidden="true" />
       </header>
 
-      {/* Standalone liquid-ink PDF dropzone & live background import progress card */}
+      {/* Standalone grainy-aurora PDF dropzone & live background import progress card */}
       <section className="studio-frame relative p-5 sm:p-6">
         <LiquidInkBackdrop topAccent />
 
         <div className="relative z-10 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-lg space-y-1">
             <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]">
-              IMPORT NOWEGO MATERIAŁU
+              DODAJ NOWE NOTATKI
             </div>
             <p className="text-sm leading-relaxed text-[#52525B]">
-              Wgraj plik PDF (do 15 MB). Zapis przyrostowy, korekta językowa i idempotentne wznawianie działają w tle.
+              Wrzuć swoje notatki w PDF (do 15 MB). Habla rozłoży plik na tematy, poprawi literówki z ręcznych zapisków
+              i dopisze je do programu - dzięki temu Lucia rozmawia i odpytuje Cię dokładnie z tego, co już znasz.
             </p>
           </div>
 
@@ -354,7 +356,9 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
               className="studio-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs"
             >
               {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
-              <span>{uploading ? 'Wysyłanie...' : 'Wybierz PDF'}</span>
+              <span>
+                <AnimatedEllipsisText text={uploading ? 'Wysyłanie...' : 'Wybierz PDF'} />
+              </span>
             </button>
           </div>
         </div>
@@ -367,7 +371,9 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
                 {isJobRunning && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#EC4899]" />}
                 {activeJob.status === 'Completed' && <CheckCircle2 className="h-3.5 w-3.5 text-[#8B5CF6]" />}
                 {activeJob.status === 'Failed' && <AlertCircle className="h-3.5 w-3.5 text-[#EC4899]" />}
-                <span>{formatJobHeadline(activeJob)}</span>
+                <span>
+                  <AnimatedEllipsisText text={formatJobHeadline(activeJob)} />
+                </span>
               </div>
 
               <span className="font-mono text-[11px] font-semibold text-[#09090B]">{progressPercent}%</span>
@@ -384,8 +390,12 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
 
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
               <span className={isRetryNotice ? 'font-medium text-[#C2410C]' : 'text-[#52525B]'}>
-                {activeJob.statusMessage ??
-                  (activeJob.currentItem ? `Bieżąca partia: ${activeJob.currentItem}` : 'Oczekiwanie na status...')}
+                <AnimatedEllipsisText
+                  text={
+                    activeJob.statusMessage ??
+                    (activeJob.currentItem ? `Bieżąca partia: ${activeJob.currentItem}` : 'Oczekiwanie na status...')
+                  }
+                />
               </span>
               <span className="font-mono text-[#6B7280]">
                 Zapisano: {activeJob.importedTopicsCount}
@@ -665,7 +675,7 @@ function computeProgressPercent(job: PdfImportJobStatusDto | null): number {
 
 function formatJobHeadline(job: PdfImportJobStatusDto): string {
   if (job.status === 'Completed') {
-    return `Import zakończony — zapisano tematów: ${job.importedTopicsCount}`;
+    return `Import zakończony - zapisano tematów: ${job.importedTopicsCount}`;
   }
 
   if (job.status === 'Failed') {
@@ -686,5 +696,5 @@ function formatJobHeadline(job: PdfImportJobStatusDto): string {
     return `Przetwarzanie partii: ${job.processedChunks} / ${job.totalChunks}`;
   }
 
-  return 'Zadanie w kolejce — przygotowanie pliku...';
+  return 'Zadanie w kolejce - przygotowanie pliku...';
 }

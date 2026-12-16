@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Check, Headphones, Loader2, Sparkles, Volume2 } from 'lucide-react';
+import { Check, Clock, Headphones, Loader2, Sparkles, Volume2 } from 'lucide-react';
+import { useI18n } from '../i18n/I18nContext';
 import type { MascotState } from '../types/api';
+import { AnimatedEllipsisText } from './AnimatedEllipsisText';
 
 interface MascotAvatarProps {
   state: MascotState;
@@ -9,17 +11,9 @@ interface MascotAvatarProps {
   compact?: boolean;
 }
 
-const ALL_STATES: readonly MascotState[] = ['idle', 'listening', 'thinking', 'speaking', 'happy'];
+const ALL_STATES: readonly MascotState[] = ['idle', 'listening', 'thinking', 'speaking', 'happy', 'waiting'];
 
-const STATE_LABELS: Record<MascotState, string> = {
-  idle: 'GOTOWA',
-  listening: 'SŁUCHAM',
-  thinking: 'ANALIZUJĘ',
-  speaking: 'MÓWIĘ',
-  happy: 'ŚWIETNIE',
-};
-
-// Module-level caches preventing repeated 404 requests and preloading all 5 WebP assets once.
+// Module-level caches preventing repeated 404 requests and preloading all 6 WebP assets once.
 const missingMascotAssets = new Set<string>();
 let preloadedOnce = false;
 
@@ -30,6 +24,7 @@ export function MascotAvatar({
   showStatusLabel = true,
   compact = false,
 }: MascotAvatarProps) {
+  const { t } = useI18n();
   const [failedStates, setFailedStates] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
@@ -52,18 +47,22 @@ export function MascotAvatar({
       ? 1.04 + clampedLevel * 0.24
       : state === 'happy'
         ? 1.12
-        : 1.02;
+        : state === 'waiting'
+          ? 1.08
+          : 1.02;
   const auraOpacity =
     state === 'speaking' || state === 'listening'
       ? 0.42 + clampedLevel * 0.48
       : state === 'happy'
         ? 0.56
-        : state === 'thinking'
-          ? 0.44
-          : 0.34;
+        : state === 'waiting'
+          ? 0.5
+          : state === 'thinking'
+            ? 0.44
+            : 0.34;
 
   const sizeClass = compact ? 'h-24 w-24' : 'h-24 w-24 sm:h-32 sm:w-32';
-  const isActivePulse = state === 'listening' || state === 'speaking' || state === 'thinking';
+  const isActivePulse = state === 'listening' || state === 'speaking' || state === 'thinking' || state === 'waiting';
 
   const handleImageError = (src: string) => {
     missingMascotAssets.add(src);
@@ -75,13 +74,13 @@ export function MascotAvatar({
       {/* Outer wrapper owns integer-pixel vertical float and Vice glow behind transparent WebP; <img> stays untransformed */}
       <div
         className={`relative flex items-center justify-center ${sizeClass} ${
-          state === 'idle' || state === 'thinking' ? 'animate-mascot-float' : ''
+          state === 'idle' || state === 'thinking' || state === 'waiting' ? 'animate-mascot-float' : ''
         }`}
       >
         {/* Layered Vice sunset glow radiating directly behind Lucia with no white circular mask */}
         <div
           className={`pointer-events-none absolute inset-1 rounded-full vice-gradient-bg blur-xl transition-transform duration-100 ${
-            state === 'thinking' ? 'animate-vice-pulse' : ''
+            state === 'thinking' || state === 'waiting' ? 'animate-vice-pulse' : ''
           }`}
           style={{
             transform: `scale(${auraScale.toFixed(3)})`,
@@ -104,7 +103,7 @@ export function MascotAvatar({
                   src={src}
                   width={128}
                   height={128}
-                  alt={isActive ? `Lucia — ${STATE_LABELS[layerState]}` : ''}
+                  alt={isActive ? `Lucia - ${t.mascot[layerState]}` : ''}
                   aria-hidden={!isActive}
                   draggable={false}
                   onError={() => handleImageError(src)}
@@ -118,7 +117,7 @@ export function MascotAvatar({
         ) : (
           <div
             className="relative z-10 flex h-full w-full items-center justify-center rounded-full bg-white shadow-sm"
-            aria-label={`Lucia — ${STATE_LABELS[state]}`}
+            aria-label={`Lucia - ${t.mascot[state]}`}
           >
             <div
               className={`absolute inset-0 rounded-full p-[2px] vice-gradient-bg ${
@@ -133,6 +132,7 @@ export function MascotAvatar({
               {state === 'thinking' && <Loader2 className="h-7 w-7 animate-spin text-[#8B5CF6]" />}
               {state === 'speaking' && <Volume2 className="h-7 w-7 text-[#FF7A18]" />}
               {state === 'happy' && <Check className="h-7 w-7 text-[#8B5CF6]" />}
+              {state === 'waiting' && <Clock className="h-7 w-7 text-[#FF7A18]" />}
               {state === 'idle' && <Sparkles className="h-7 w-7 text-[#18181B]" />}
             </div>
           </div>
@@ -145,7 +145,7 @@ export function MascotAvatar({
             state === 'idle' ? 'text-[#52525B]' : 'vice-gradient-text-flow'
           }`}
         >
-          {STATE_LABELS[state]}
+          <AnimatedEllipsisText text={t.mascot[state]} />
         </span>
       )}
     </div>

@@ -1,7 +1,7 @@
 namespace Habla.Api.Models;
 
 // DTOs for Roleplay scenario initialization, voice turns, silent auditing, translations, and goal-aware session summaries.
-public sealed record RoleplayStartRequest(int? TopicId = null);
+public sealed record RoleplayStartRequest(int? TopicId = null, string? UiLang = null);
 
 public sealed record RoleplayScenarioDto(
     string ScenarioTitlePl,

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Loader2, RotateCcw } from 'lucide-react';
 import { api, getFriendlyErrorMessage } from '../api/client';
+import { AnimatedEllipsisText } from '../components/AnimatedEllipsisText';
 import { LiquidInkBackdrop } from '../components/LiquidInkBackdrop';
 import type { NotificationVariant } from '../components/NotificationDock';
 import { PaginationBar } from '../components/PaginationBar';
@@ -128,15 +129,15 @@ export function WeakSpotsPage({ isActive, onNotify }: WeakSpotsPageProps) {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-xl space-y-2">
           <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]">
-            ADAPTACYJNA NAUKA
+            LISTA DO DOPRACOWANIA
           </div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-[#09090B] sm:text-3xl">
-            Rejestr powtarzających się błędów
+            Na czym najczęściej się wykładasz
           </h1>
           <div className="h-[2px] w-16 rounded-full vice-gradient-flow" aria-hidden="true" />
           <p className="pt-0.5 text-xs leading-relaxed text-[#52525B]">
-            Aktywne słabe punkty są automatycznie wplatane w nowe scenariusze Roleplay oraz serie Voice Drill. Dwie
-            poprawne odpowiedzi z rzędu oznaczają wpis jako opanowany.
+            Potknięcia wyłapane w Rozmowie i Treningu lądują tutaj automatycznie, żeby Lucia mogła sprytnie podrzucać
+            je w kolejnych sesjach. Dwie dobre odpowiedzi z rzędu w Treningu i wpis sam przeskakuje do opanowanych.
           </p>
         </div>
 
@@ -148,13 +149,16 @@ export function WeakSpotsPage({ isActive, onNotify }: WeakSpotsPageProps) {
         {loading ? (
           <div className="studio-frame flex min-h-[200px] items-center justify-center gap-2 text-xs text-[#6B7280]">
             <Loader2 className="h-4 w-4 animate-spin text-[#EC4899]" />
-            <span className="font-mono uppercase tracking-[0.14em]">Ładowanie słabych punktów...</span>
+            <span className="font-mono uppercase tracking-[0.14em]">
+              <AnimatedEllipsisText text="Ładowanie słabych punktów..." />
+            </span>
           </div>
         ) : paginatedItems.length === 0 ? (
           <div className="studio-frame flex min-h-[200px] flex-col items-center justify-center p-8 text-center">
-            <p className="font-display text-sm font-semibold text-[#09090B]">Brak wpisów w tej zakładce</p>
+            <p className="font-display text-sm font-semibold text-[#09090B]">Czyste konto w tej zakładce</p>
             <p className="mt-1 max-w-sm text-xs leading-relaxed text-[#6B7280]">
-              Błędy wykryte podczas rozmów Roleplay i treningu Voice Drill pojawią się tutaj automatycznie.
+              Gdy przytrafi się potknięcie w Rozmowie albo Treningu, zapisze się tutaj automatycznie - nie trzeba nic
+              dodawać ręcznie.
             </p>
           </div>
         ) : (

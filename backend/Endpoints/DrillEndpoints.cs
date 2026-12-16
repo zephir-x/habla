@@ -97,6 +97,7 @@ public static class DrillEndpoints
                 rawMimeType = RoleplayEndpoints.ResolveAudioMimeType(audioFile);
             }
 
+            var uiLang = form["uiLang"].FirstOrDefault();
             var isOwner = httpContext.User.IsOwner();
             var clientIp = ClientIpResolver.GetClientIp(httpContext);
 
@@ -109,7 +110,8 @@ public static class DrillEndpoints
                     referenceSpanish,
                     targetWeakSpotId,
                     sessionId,
-                    isLastItem);
+                    isLastItem,
+                    uiLang);
                 var response = await sessionService.EvaluateDrillAsync(input, isOwner, clientIp, ct);
                 return Results.Ok(response);
             }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Search, Shuffle, X } from 'lucide-react';
+import { useI18n } from '../i18n/I18nContext';
 import type { TopicDto } from '../types/api';
 
 interface TopicSelectProps {
@@ -28,6 +29,7 @@ interface MenuPosition {
 
 // Custom portaled DOM dropdown replacing native <select> with studio styling, search filter, and stacking-safe z-index layering.
 export function TopicSelect({ id, topics, value, onChange, disabled = false }: TopicSelectProps) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [highlightedIndex, setHighlightedIndex] = useState(0);
@@ -42,7 +44,7 @@ export function TopicSelect({ id, topics, value, onChange, disabled = false }: T
     const base: SelectOption[] = [
       {
         value: 'random',
-        label: 'Losuj temat z dostępnych materiałów',
+        label: t.topicSelect.randomLabel,
         isRandom: true,
       },
     ];
@@ -58,7 +60,7 @@ export function TopicSelect({ id, topics, value, onChange, disabled = false }: T
     }
 
     return base;
-  }, [topics]);
+  }, [t.topicSelect.randomLabel, topics]);
 
   const filteredOptions = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -210,7 +212,7 @@ export function TopicSelect({ id, topics, value, onChange, disabled = false }: T
                     setHighlightedIndex(0);
                   }}
                   onKeyDown={handleKeyDown}
-                  placeholder="Szukaj tematu lub poziomu (np. A2, Podróże)..."
+                  placeholder={t.topicSelect.searchPlaceholder}
                   className="w-full min-w-0 bg-transparent text-xs text-[#09090B] outline-none placeholder:text-[#9CA3AF]"
                 />
                 {query && (
@@ -221,7 +223,7 @@ export function TopicSelect({ id, topics, value, onChange, disabled = false }: T
                       setHighlightedIndex(0);
                       searchInputRef.current?.focus();
                     }}
-                    aria-label="Wyczyść wyszukiwanie"
+                    aria-label={t.topicSelect.clearSearchAria}
                     className="rounded p-0.5 text-[#6B7280] hover:text-[#09090B]"
                   >
                     <X className="h-3 w-3" />
@@ -232,7 +234,7 @@ export function TopicSelect({ id, topics, value, onChange, disabled = false }: T
 
             <div className="studio-scroll max-h-64 overflow-y-auto bg-white p-1.5">
               {filteredOptions.length === 0 ? (
-                <div className="px-3 py-4 text-center text-xs text-[#6B7280]">Brak pasujących tematów</div>
+                <div className="px-3 py-4 text-center text-xs text-[#6B7280]">{t.topicSelect.noMatches}</div>
               ) : (
                 filteredOptions.map((option, idx) => {
                   const isSelected = option.value === value;
@@ -279,7 +281,7 @@ export function TopicSelect({ id, topics, value, onChange, disabled = false }: T
                                 : 'border border-[#E4E4E7] bg-[#FAFAFA] text-[#6B7280]'
                             }`}
                           >
-                            Demo
+                            {t.topicSelect.demoTag}
                           </span>
                         )}
                       </span>
@@ -335,7 +337,7 @@ export function TopicSelect({ id, topics, value, onChange, disabled = false }: T
           <span className="truncate font-medium text-[#09090B]">{selectedOption.label}</span>
           {selectedOption.isDemo && (
             <span className="shrink-0 rounded-full border border-[#E4E4E7] bg-[#FAFAFA] px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider text-[#6B7280]">
-              Demo
+              {t.topicSelect.demoTag}
             </span>
           )}
         </span>

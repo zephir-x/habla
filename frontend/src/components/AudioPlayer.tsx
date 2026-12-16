@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Gauge, Loader2, Play, Square } from 'lucide-react';
 import { audioPlayback } from '../api/audioPlayback';
 import { api, getFriendlyErrorMessage } from '../api/client';
+import { useI18n } from '../i18n/I18nContext';
 
 interface AudioPlayerProps {
   audioBase64?: string;
@@ -27,6 +28,7 @@ export function AudioPlayer({
   onAudioLevelChange,
   onError,
 }: AudioPlayerProps) {
+  const { lang, t } = useI18n();
   const [activeMode, setActiveMode] = useState<'normal' | 'slow' | null>(null);
   const [loadingNormal, setLoadingNormal] = useState(false);
   const [loadingSlow, setLoadingSlow] = useState(false);
@@ -59,7 +61,7 @@ export function AudioPlayer({
       onAutoplayBlocked: () => {
         setActiveMode(null);
         onSpeakingChange?.(false);
-        onError?.('Przeglądarka zablokowała automatyczne odtwarzanie. Kliknij „Odtwórz”.');
+        onError?.(t.audio.autoplayBlocked);
       },
     });
   };
@@ -108,7 +110,7 @@ export function AudioPlayer({
         await playClip(fetched, 'normal', 1.0);
       }
     } catch (error) {
-      onError?.(getFriendlyErrorMessage(error));
+      onError?.(getFriendlyErrorMessage(error, lang));
     } finally {
       setLoadingNormal(false);
     }
@@ -140,7 +142,7 @@ export function AudioPlayer({
           await playClip(fetched, 'slow', 0.8);
         }
       } catch (error) {
-        onError?.(getFriendlyErrorMessage(error));
+        onError?.(getFriendlyErrorMessage(error, lang));
       } finally {
         setLoadingSlow(false);
       }
@@ -160,7 +162,7 @@ export function AudioPlayer({
       slowReplayCache.set(trimmed, response.audioBase64);
       await playClip(response.audioBase64, 'slow', 1.0);
     } catch (error) {
-      onError?.(getFriendlyErrorMessage(error));
+      onError?.(getFriendlyErrorMessage(error, lang));
       if (audioBase64) {
         await playClip(audioBase64, 'slow', 0.8);
       }
@@ -191,7 +193,7 @@ export function AudioPlayer({
         ) : (
           <Play className="h-3 w-3 fill-current" />
         )}
-        <span>{activeMode === 'normal' ? 'Zatrzymaj' : 'Odtwórz'}</span>
+        <span>{activeMode === 'normal' ? t.audio.stop : t.audio.play}</span>
       </button>
 
       <button
@@ -209,7 +211,7 @@ export function AudioPlayer({
         ) : (
           <Gauge className="h-3.5 w-3.5" />
         )}
-        <span>Wolniej (0.8x)</span>
+        <span>{t.audio.slower}</span>
       </button>
     </div>
   );

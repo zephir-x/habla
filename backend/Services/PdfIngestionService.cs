@@ -53,6 +53,12 @@ public sealed partial class PdfIngestionService(
         - REWRITE every single Spanish word, article, phrase, and sentence in 100% grammatically and orthographically correct European Spanish (es-ES).
         - Normalize all grammar structure names to canonical Spanish terminology (e.g. "Presente de Indicativo", "Pretérito Indefinido", "Pretérito Imperfecto", "Pretérito Perfecto", "Futuro Simple", "Condicional Simple", "Imperativo", "Subjuntivo Presente", "Verbos reflexivos", "Ser vs Estar", "Hay vs Estar", "Artículos definidos e indefinidos").
         - Populate each topic's grammarFocus with the specific canonical grammar concepts taught or illustrated in that topic (at least 1 concise item per topic).
+
+        LANGUAGE PURITY RULE (STRICT):
+        - Never use English in titles, grammarFocus, or vocabulary[].pl.
+        - grammarFocus must be 100% canonical Spanish grammar terminology (never English, never Polish).
+        - vocabulary[].pl must be 100% natural Polish (never English).
+        - When numbering lessons in a Polish syllabus, use consistent "Temat N" prefix (not "Tema N" or "Lesson N").
         """;
 
     private readonly ConcurrentDictionary<Guid, PdfImportJobState> _jobs = new();
@@ -311,8 +317,8 @@ public sealed partial class PdfIngestionService(
                 { SkippedTopicsCount: > 0, ImportedTopicsCount: 0 } =>
                     $"Wszystkie tematy z pliku '{sourceName}' były już wcześniej zaimportowane (pominięto: {snapshot.SkippedTopicsCount}).",
                 { SkippedTopicsCount: > 0 } =>
-                    $"Zakończono import — zapisano {snapshot.ImportedTopicsCount} nowych tematów (pominięto istniejące: {snapshot.SkippedTopicsCount}).",
-                _ => $"Import zakończony — zapisano {snapshot.ImportedTopicsCount} tematów."
+                    $"Zakończono import - zapisano {snapshot.ImportedTopicsCount} nowych tematów (pominięto istniejące: {snapshot.SkippedTopicsCount}).",
+                _ => $"Import zakończony - zapisano {snapshot.ImportedTopicsCount} tematów."
             };
 
             state.MarkCompleted(completionMessage);
@@ -334,7 +340,7 @@ public sealed partial class PdfIngestionService(
 
             var snapshot = state.ToDto();
             var failureMessage = snapshot.ImportedTopicsCount > 0
-                ? $"Przerwano na partii {currentBatchNumber}/{totalBatchCount} ({ex.Message}). Zapisano już {snapshot.ImportedTopicsCount} tematów — wgraj plik ponownie, aby dokończyć pozostałe lekcje."
+                ? $"Przerwano na partii {currentBatchNumber}/{totalBatchCount} ({ex.Message}). Zapisano już {snapshot.ImportedTopicsCount} tematów - wgraj plik ponownie, aby dokończyć pozostałe lekcje."
                 : ex.Message;
 
             state.MarkFailed(failureMessage);

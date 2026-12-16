@@ -18,9 +18,10 @@ public static class TopicEndpoints
     {
         var group = app.MapGroup("/api/topics");
 
-        group.MapGet("/", async (HttpContext httpContext, AppDbContext db, CancellationToken ct) =>
+        group.MapGet("/", async (string? lang, HttpContext httpContext, AppDbContext db, CancellationToken ct) =>
         {
             var isOwner = httpContext.User.IsOwner();
+            var isEnglishSandbox = !isOwner && string.Equals(lang?.Trim(), "en", StringComparison.OrdinalIgnoreCase);
 
             var query = db.Topics.AsNoTracking();
             if (!isOwner)
@@ -33,15 +34,19 @@ public static class TopicEndpoints
                 .ThenBy(t => t.Id)
                 .ToListAsync(ct);
 
-            var result = topics.Select(t => new TopicDto(
-                t.Id,
-                t.SourceName,
-                t.Level,
-                t.Title,
-                DeserializeList<string>(t.GrammarFocusJson),
-                DeserializeList<VocabularyItemDto>(t.VocabularyJson),
-                t.IsDemoSeed,
-                t.CreatedAt)).ToList();
+            var result = topics.Select(t =>
+            {
+                var dto = new TopicDto(
+                    t.Id,
+                    t.SourceName,
+                    t.Level,
+                    t.Title,
+                    DeserializeList<string>(t.GrammarFocusJson),
+                    DeserializeList<VocabularyItemDto>(t.VocabularyJson),
+                    t.IsDemoSeed,
+                    t.CreatedAt);
+                return DemoSeeder.LocalizeDemoTopic(dto, isEnglishSandbox);
+            }).ToList();
 
             return Results.Ok(result);
         });
