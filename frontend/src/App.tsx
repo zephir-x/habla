@@ -58,7 +58,7 @@ function clearEphemeralSessionStorage(): void {
   }
 }
 
-// Viewport-locked studio shell with clean History API routing, dynamic tab titles, diagonal-slash navbar, and floating notifications.
+// Open-canvas studio shell with clean History API routing, dynamic tab titles, sticky navbar, full-page scroll, and floating docks.
 export function App() {
   const [activeTab, setActiveTab] = useState<AppTab>(() => resolveTabFromPath(window.location.pathname));
   const [auth, setAuth] = useState<AuthMeResponse>({
@@ -185,6 +185,7 @@ export function App() {
   const handleTabChange = (nextTab: AppTab) => {
     audioPlayback.stop();
     navigateToTab(nextTab);
+    window.scrollTo(0, 0);
   };
 
   const handleUnlocked = async () => {
@@ -212,19 +213,19 @@ export function App() {
   const visibleNavItems = NAV_TABS.filter((item) => !item.ownerOnly || auth.isOwner);
 
   return (
-    <div className="relative flex h-dvh flex-col overflow-hidden">
+    <div className="relative flex min-h-dvh flex-col">
       {/* Lightweight GPU ring-only cursor and whisper-soft ambient background aura */}
       <StudioCursor />
 
-      {/* Subtle fixed background texture fading smoothly into #FAFAFA */}
+      {/* Static full-viewport background pattern anchored while page content scrolls over it */}
       <div
         className="pointer-events-none fixed inset-0 -z-10 bg-cover bg-top bg-no-repeat bg-pattern-fade"
         style={{ backgroundImage: "url('/bg-pattern.webp')" }}
         aria-hidden="true"
       />
 
-      {/* Pinned editorial studio navbar with handwritten brand wordmark and diagonal-slash tab dividers */}
-      <header className="relative z-30 shrink-0 border-b border-[#E4E4E7] bg-white">
+      {/* Sticky editorial studio navbar with handwritten brand wordmark and diagonal-slash tab dividers */}
+      <header className="sticky top-0 z-30 border-b border-[#E4E4E7] bg-white">
         <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
           {/* Brand lockup */}
           <div className="flex shrink-0 items-center gap-2.5">
@@ -272,7 +273,10 @@ export function App() {
                     Właściciel
                   </span>
                 </div>
-                <span className="h-4 w-px bg-zinc-700/80" aria-hidden="true" />
+                <span
+                  className="mx-0.5 inline-block h-4 w-px shrink-0 rotate-[22deg] bg-gradient-to-b from-transparent via-zinc-500 to-transparent"
+                  aria-hidden="true"
+                />
                 <button
                   type="button"
                   onClick={() => void handleLogout()}
@@ -330,16 +334,16 @@ export function App() {
       {/* Global centered floating notification dock (zero layout shift) */}
       <NotificationDock notifications={notifications} onDismiss={dismissNotification} />
 
-      {/* Unified full-width viewport-locked workspace */}
-      <main className="mx-auto flex w-full max-w-5xl flex-1 min-h-0 flex-col px-4 py-3 sm:px-6 sm:py-5">
+      {/* Unified open-canvas workspace with natural full-page scrolling */}
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-7 sm:pb-20">
         {loadingBootstrap ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 text-xs text-[#6B7280]">
+          <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-xs text-[#6B7280]">
             <span className="h-9 w-9 animate-spin rounded-full border-2 border-[#E4E4E7] border-t-[#EC4899]" />
             <span className="font-mono uppercase tracking-[0.16em]">ŁADOWANIE HABLA...</span>
           </div>
         ) : (
           <>
-            <div className={activeTab === 'roleplay' ? 'studio-blur-reveal flex h-full min-h-0 flex-col' : 'hidden'}>
+            <div className={activeTab === 'roleplay' ? 'studio-blur-reveal block' : 'hidden'}>
               <RoleplayPage
                 key={`roleplay-${authRevision}`}
                 topics={topics}
@@ -352,7 +356,7 @@ export function App() {
               />
             </div>
 
-            <div className={activeTab === 'drill' ? 'studio-blur-reveal flex h-full min-h-0 flex-col' : 'hidden'}>
+            <div className={activeTab === 'drill' ? 'studio-blur-reveal block' : 'hidden'}>
               <DrillPage
                 key={`drill-${authRevision}`}
                 topics={topics}
@@ -367,7 +371,7 @@ export function App() {
 
             {auth.isOwner && (
               <>
-                <div className={activeTab === 'topics' ? 'studio-blur-reveal flex h-full min-h-0 flex-col' : 'hidden'}>
+                <div className={activeTab === 'topics' ? 'studio-blur-reveal block' : 'hidden'}>
                   <TopicsPage
                     topics={topics}
                     isActive={activeTab === 'topics'}
@@ -376,9 +380,7 @@ export function App() {
                   />
                 </div>
 
-                <div
-                  className={activeTab === 'weakspots' ? 'studio-blur-reveal flex h-full min-h-0 flex-col' : 'hidden'}
-                >
+                <div className={activeTab === 'weakspots' ? 'studio-blur-reveal block' : 'hidden'}>
                   <WeakSpotsPage isActive={activeTab === 'weakspots'} onNotify={notify} />
                 </div>
               </>

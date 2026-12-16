@@ -1,4 +1,4 @@
-// Priority-file + generative Web Audio soundscape engine with voice-first ducking and localStorage persistence.
+// Priority-file + generative Web Audio soundscape engine with smooth crossfade looping, voice-first ducking, and localStorage persistence.
 
 export type SoundEffectName =
   | 'goal'
@@ -12,14 +12,14 @@ export type VoiceActivityState = 'idle' | 'recording' | 'speaking';
 
 export interface SoundPreferences {
   muted: boolean;
-  ambientEnabled: boolean;
 }
 
 const STORAGE_KEY = 'habla_sound_prefs_v1';
-const AMBIENT_BASE_GAIN = 0.22;
+const GENERATIVE_AMBIENT_GAIN = 0.22;
+const CUSTOM_AMBIENT_GAIN = 0.115;
 const SFX_BASE_GAIN = 0.42;
 
-// Warm Spanish-inspired maj9 / add9 chord voicings (Hz) for the cozy generative ambient pad.
+// Warm Spanish-inspired maj9 / add9 chord voicings (Hz) for the fallback generative ambient pad.
 const AMBIENT_CHORDS: readonly (readonly number[])[] = [
   [196.0, 246.94, 293.66, 329.63, 392.0], // Gmaj9 / Em9 warmth
   [164.81, 220.0, 246.94, 329.63, 392.0], // Em9
@@ -31,15 +31,12 @@ function loadPreferences(): SoundPreferences {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      return { muted: false, ambientEnabled: true };
+      return { muted: false };
     }
     const parsed = JSON.parse(raw) as Partial<SoundPreferences>;
-    return {
-      muted: Boolean(parsed.muted),
-      ambientEnabled: parsed.ambientEnabled ?? true,
-    };
+    return { muted: Boolean(parsed.muted) };
   } catch {
-    return { muted: false, ambientEnabled: true };
+    return { muted: false };
   }
 }
 
@@ -63,7 +60,9 @@ class AdaptiveSoundEngine {
   private loadingPromises = new Map<string, Promise<AudioBuffer | 'missing'>>();
 
   private ambientActive = false;
-  private ambientBufferSource: AudioBufferSourceNode | null = null;
+  private usingCustomAmbient = false;
+  private activeAmbientSources = new Set<AudioBufferSourceNode>();
+  private customLoopTimerId: number | null = null;
   private generativeIntervalId: number | null = null;
   private generativeChordIndex = 0;
 
@@ -125,13 +124,13 @@ class AdaptiveSoundEngine {
     if (!ctx) {
       return;
     }
-    if (this.prefs.ambientEnabled && !this.ambientActive) {
+    if (!this.ambientActive) {
       void this.startAmbient();
     }
   }
 
   toggleMute(): void {
-    this.prefs = { ...this.prefs, muted: !this.prefs.muted };
+    this.prefs = { muted: !this.prefs.muted };
     savePreferences(this.prefs);
 
     if (this.prefs.muted) {
@@ -141,28 +140,7 @@ class AdaptiveSoundEngine {
       this.ensureContext();
       this.updateGains(false);
       void this.playSfx('goal');
-      if (this.prefs.ambientEnabled) {
-        void this.startAmbient();
-      }
-    }
-
-    this.emit();
-  }
-
-  toggleAmbient(): void {
-    const nextAmbient = !this.prefs.ambientEnabled;
-    this.prefs = {
-      muted: nextAmbient ? false : this.prefs.muted,
-      ambientEnabled: nextAmbient,
-    };
-    savePreferences(this.prefs);
-
-    if (nextAmbient && !this.prefs.muted) {
-      this.ensureContext();
-      this.updateGains(false);
       void this.startAmbient();
-    } else {
-      this.stopAmbient();
     }
 
     this.emit();
@@ -200,7 +178,7 @@ class AdaptiveSoundEngine {
   }
 
   private async startAmbient(): Promise<void> {
-    if (this.ambientActive || this.prefs.muted || !this.prefs.ambientEnabled) {
+    if (this.ambientActive || this.prefs.muted) {
       return;
     }
 
@@ -212,19 +190,16 @@ class AdaptiveSoundEngine {
     this.ambientActive = true;
     const customAmbient = await this.loadAudioAsset('ambient', ctx);
 
-    // Bail out if user muted while asset check was in flight.
-    if (!this.ambientActive || this.prefs.muted || !this.prefs.ambientEnabled) {
+    // Bail out if user muted while asset check/decoding was in flight.
+    if (!this.ambientActive || this.prefs.muted) {
       return;
     }
 
     if (customAmbient !== 'missing') {
-      const source = ctx.createBufferSource();
-      source.buffer = customAmbient;
-      source.loop = true;
-      source.connect(this.ambientGain);
-      source.start();
-      this.ambientBufferSource = source;
+      this.usingCustomAmbient = true;
+      this.scheduleCustomAmbientCycle(ctx, customAmbient, ctx.currentTime + 0.05);
     } else {
+      this.usingCustomAmbient = false;
       this.triggerGenerativeChord(ctx, this.ambientGain);
       this.generativeIntervalId = window.setInterval(() => {
         if (this.ctx && this.ambientGain && this.ambientActive && !this.prefs.muted) {
@@ -236,23 +211,82 @@ class AdaptiveSoundEngine {
     this.updateGains(false);
   }
 
+  // Plays custom ambient.mp3 in an infinite loop with smooth fade-in, fade-out, and gentle boundary crossfade.
+  private scheduleCustomAmbientCycle(ctx: AudioContext, buffer: AudioBuffer, plannedStart: number): void {
+    if (!this.ambientActive || this.prefs.muted || !this.ambientGain) {
+      return;
+    }
+
+    const duration = buffer.duration;
+    if (!Number.isFinite(duration) || duration <= 0.2) {
+      return;
+    }
+
+    const startTime = Math.max(ctx.currentTime + 0.04, plannedStart);
+    const fadeSec = Math.min(4.0, Math.max(0.8, duration * 0.14));
+    const overlapSec = Math.min(1.6, fadeSec * 0.45);
+    const fadeOutStart = Math.max(startTime + fadeSec, startTime + duration - fadeSec);
+    const endTime = startTime + duration;
+    const nextCycleStart = Math.max(startTime + 0.5, endTime - overlapSec);
+
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+
+    const cycleGain = ctx.createGain();
+    cycleGain.gain.setValueAtTime(0.0001, startTime);
+    cycleGain.gain.linearRampToValueAtTime(1.0, startTime + fadeSec);
+    cycleGain.gain.setValueAtTime(1.0, fadeOutStart);
+    cycleGain.gain.linearRampToValueAtTime(0.0001, endTime);
+
+    source.connect(cycleGain);
+    cycleGain.connect(this.ambientGain);
+
+    this.activeAmbientSources.add(source);
+    source.onended = () => {
+      this.activeAmbientSources.delete(source);
+      try {
+        source.disconnect();
+        cycleGain.disconnect();
+      } catch {
+        // Ignore cleanup errors on already disconnected nodes.
+      }
+    };
+
+    source.start(startTime);
+    source.stop(endTime + 0.05);
+
+    const scheduleLeadMs = Math.max(250, (nextCycleStart - ctx.currentTime - 2.0) * 1000);
+    this.customLoopTimerId = window.setTimeout(() => {
+      this.customLoopTimerId = null;
+      if (this.ctx && this.ambientActive && !this.prefs.muted) {
+        this.scheduleCustomAmbientCycle(this.ctx, buffer, nextCycleStart);
+      }
+    }, scheduleLeadMs);
+  }
+
   private stopAmbient(): void {
     this.ambientActive = false;
+
+    if (this.customLoopTimerId !== null) {
+      window.clearTimeout(this.customLoopTimerId);
+      this.customLoopTimerId = null;
+    }
 
     if (this.generativeIntervalId !== null) {
       window.clearInterval(this.generativeIntervalId);
       this.generativeIntervalId = null;
     }
 
-    if (this.ambientBufferSource) {
+    this.activeAmbientSources.forEach((source) => {
       try {
-        this.ambientBufferSource.stop();
-        this.ambientBufferSource.disconnect();
+        source.onended = null;
+        source.stop();
+        source.disconnect();
       } catch {
         // Ignore stop errors on already stopped buffer nodes.
       }
-      this.ambientBufferSource = null;
-    }
+    });
+    this.activeAmbientSources.clear();
 
     this.updateGains(true);
   }
@@ -267,17 +301,18 @@ class AdaptiveSoundEngine {
     this.sfxGain.gain.cancelScheduledValues(now);
     this.sfxGain.gain.setTargetAtTime(targetSfx, now, 0.04);
 
+    const baseAmbientGain = this.usingCustomAmbient ? CUSTOM_AMBIENT_GAIN : GENERATIVE_AMBIENT_GAIN;
     let targetAmbient = 0;
-    if (!this.prefs.muted && this.prefs.ambientEnabled && this.ambientActive) {
+    if (!this.prefs.muted && this.ambientActive) {
       targetAmbient =
         this.voiceActivity === 'recording'
           ? 0
           : this.voiceActivity === 'speaking'
-            ? AMBIENT_BASE_GAIN * 0.22
-            : AMBIENT_BASE_GAIN;
+            ? baseAmbientGain * 0.22
+            : baseAmbientGain;
     }
 
-    const rampConstant = immediate ? 0.03 : this.voiceActivity === 'recording' ? 0.05 : 0.25;
+    const rampConstant = immediate ? 0.04 : this.voiceActivity === 'recording' ? 0.05 : 0.35;
     this.ambientGain.gain.cancelScheduledValues(now);
     this.ambientGain.gain.setTargetAtTime(targetAmbient, now, rampConstant);
   }
@@ -295,15 +330,21 @@ class AdaptiveSoundEngine {
 
     const promise = (async (): Promise<AudioBuffer | 'missing'> => {
       try {
-        const response = await fetch(`/audio/${name}.mp3`, { cache: 'force-cache' });
+        // Use no-cache so browser always revalidates freshly added/replaced MP3 files instead of serving a stale SPA fallback.
+        const response = await fetch(`/audio/${name}.mp3`, { cache: 'no-cache' });
         const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
-        // Guard against SPA HTML fallback returning 200 text/html for nonexistent audio files.
-        if (!response.ok || !contentType.startsWith('audio/')) {
+        // Reject SPA index.html fallback responses while still permitting audio/* or generic binary MIME types.
+        if (!response.ok || contentType.includes('text/html')) {
           this.bufferCache.set(name, 'missing');
           return 'missing';
         }
 
         const arrayBuffer = await response.arrayBuffer();
+        if (arrayBuffer.byteLength < 64) {
+          this.bufferCache.set(name, 'missing');
+          return 'missing';
+        }
+
         const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
         this.bufferCache.set(name, decoded);
         return decoded;

@@ -23,7 +23,7 @@ const STATE_LABELS: Record<MascotState, string> = {
 const missingMascotAssets = new Set<string>();
 let preloadedOnce = false;
 
-// Renders the transparent Elvira WebP (exact 96/128px divisors, untransformed <img>) floating directly over a Vice glow.
+// Renders the transparent Lucia WebP (exact 96/128px divisors, untransformed <img>) floating directly over a Vice glow.
 export function MascotAvatar({
   state,
   audioLevel = 0,
@@ -75,10 +75,10 @@ export function MascotAvatar({
       {/* Outer wrapper owns integer-pixel vertical float and Vice glow behind transparent WebP; <img> stays untransformed */}
       <div
         className={`relative flex items-center justify-center ${sizeClass} ${
-          state === 'idle' ? 'animate-mascot-float' : ''
+          state === 'idle' || state === 'thinking' ? 'animate-mascot-float' : ''
         }`}
       >
-        {/* Layered Vice sunset glow radiating directly behind Elvira with no white circular mask */}
+        {/* Layered Vice sunset glow radiating directly behind Lucia with no white circular mask */}
         <div
           className={`pointer-events-none absolute inset-1 rounded-full vice-gradient-bg blur-xl transition-transform duration-100 ${
             state === 'thinking' ? 'animate-vice-pulse' : ''
@@ -104,7 +104,7 @@ export function MascotAvatar({
                   src={src}
                   width={128}
                   height={128}
-                  alt={isActive ? `Elvira — ${STATE_LABELS[layerState]}` : ''}
+                  alt={isActive ? `Lucia — ${STATE_LABELS[layerState]}` : ''}
                   aria-hidden={!isActive}
                   draggable={false}
                   onError={() => handleImageError(src)}
@@ -118,7 +118,7 @@ export function MascotAvatar({
         ) : (
           <div
             className="relative z-10 flex h-full w-full items-center justify-center rounded-full bg-white shadow-sm"
-            aria-label={`Elvira — ${STATE_LABELS[state]}`}
+            aria-label={`Lucia — ${STATE_LABELS[state]}`}
           >
             <div
               className={`absolute inset-0 rounded-full p-[2px] vice-gradient-bg ${

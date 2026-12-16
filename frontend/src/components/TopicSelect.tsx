@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Search, Shuffle, X } from 'lucide-react';
 import type { TopicDto } from '../types/api';
 
@@ -19,13 +20,22 @@ interface SelectOption {
   isRandom?: boolean;
 }
 
-// Custom DOM dropdown replacing native <select> with studio styling, search filter, keyboard navigation, and full cursor compatibility.
+interface MenuPosition {
+  top: number;
+  left: number;
+  width: number;
+}
+
+// Custom portaled DOM dropdown replacing native <select> with studio styling, search filter, and stacking-safe z-index layering.
 export function TopicSelect({ id, topics, value, onChange, disabled = false }: TopicSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [highlightedIndex, setHighlightedIndex] = useState(0);
+  const [menuPos, setMenuPos] = useState<MenuPosition | null>(null);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const allOptions = useMemo<SelectOption[]>(() => {
@@ -69,13 +79,36 @@ export function TopicSelect({ id, topics, value, onChange, disabled = false }: T
     [allOptions, value],
   );
 
+  const updateMenuPosition = useCallback(() => {
+    const trigger = triggerRef.current;
+    if (!trigger) {
+      return;
+    }
+    const rect = trigger.getBoundingClientRect();
+    setMenuPos({
+      top: rect.bottom + 6,
+      left: rect.left,
+      width: rect.width,
+    });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      return;
+    }
+    updateMenuPosition();
+  }, [open, updateMenuPosition]);
+
   useEffect(() => {
     if (!open) {
       return;
     }
 
     const handleOutsideClick = (event: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      const inTrigger = rootRef.current?.contains(target) ?? false;
+      const inMenu = menuRef.current?.contains(target) ?? false;
+      if (!inTrigger && !inMenu) {
         setOpen(false);
       }
     };
@@ -86,21 +119,29 @@ export function TopicSelect({ id, topics, value, onChange, disabled = false }: T
       }
     };
 
+    const handleReposition = () => {
+      updateMenuPosition();
+    };
+
     document.addEventListener('mousedown', handleOutsideClick);
     window.addEventListener('keydown', handleGlobalKey);
+    window.addEventListener('scroll', handleReposition, true);
+    window.addEventListener('resize', handleReposition);
     return () => {
       document.removeEventListener('mousedown', handleOutsideClick);
       window.removeEventListener('keydown', handleGlobalKey);
+      window.removeEventListener('scroll', handleReposition, true);
+      window.removeEventListener('resize', handleReposition);
     };
-  }, [open]);
+  }, [open, updateMenuPosition]);
 
   useEffect(() => {
     if (open && topics.length > 8) {
-      window.setTimeout(() => searchInputRef.current?.focus(), 20);
+      window.setTimeout(() => searchInputRef.current?.focus(), 30);
     }
   }, [open, topics.length]);
 
-  const openDropdown = () => {
+  const toggleDropdown = () => {
     if (disabled) {
       return;
     }
@@ -120,7 +161,7 @@ export function TopicSelect({ id, topics, value, onChange, disabled = false }: T
     if (!open) {
       if (event.key === 'Enter' || event.key === 'ArrowDown' || event.key === ' ') {
         event.preventDefault();
-        openDropdown();
+        toggleDropdown();
       }
       return;
     }
@@ -143,18 +184,141 @@ export function TopicSelect({ id, topics, value, onChange, disabled = false }: T
     }
   };
 
+  const dropdownPortal =
+    open && menuPos
+      ? createPortal(
+          <div
+            ref={menuRef}
+            className="studio-enter fixed z-[90] overflow-hidden rounded-2xl border border-[#D4D4D8] bg-white shadow-[0_24px_52px_-16px_rgba(9,9,11,0.34)]"
+            style={{
+              top: `${menuPos.top}px`,
+              left: `${menuPos.left}px`,
+              width: `${menuPos.width}px`,
+            }}
+            role="listbox"
+            aria-labelledby={id}
+          >
+            {topics.length > 8 && (
+              <div className="flex items-center gap-2 border-b border-[#F4F4F5] bg-[#FAFAFA] px-3 py-2">
+                <Search className="h-3.5 w-3.5 shrink-0 text-[#6B7280]" />
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  value={query}
+                  onChange={(event) => {
+                    setQuery(event.target.value);
+                    setHighlightedIndex(0);
+                  }}
+                  onKeyDown={handleKeyDown}
+                  placeholder="Szukaj tematu lub poziomu (np. A2, Podróże)..."
+                  className="w-full min-w-0 bg-transparent text-xs text-[#09090B] outline-none placeholder:text-[#9CA3AF]"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery('');
+                      setHighlightedIndex(0);
+                      searchInputRef.current?.focus();
+                    }}
+                    aria-label="Wyczyść wyszukiwanie"
+                    className="rounded p-0.5 text-[#6B7280] hover:text-[#09090B]"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+            )}
+
+            <div className="studio-scroll max-h-64 overflow-y-auto bg-white p-1.5">
+              {filteredOptions.length === 0 ? (
+                <div className="px-3 py-4 text-center text-xs text-[#6B7280]">Brak pasujących tematów</div>
+              ) : (
+                filteredOptions.map((option, idx) => {
+                  const isSelected = option.value === value;
+                  const isHighlighted = idx === highlightedIndex;
+
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      onMouseEnter={() => setHighlightedIndex(idx)}
+                      onClick={() => selectOption(option.value)}
+                      className={`flex w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-left text-xs transition-colors duration-200 ${
+                        isSelected
+                          ? 'bg-[#09090B] text-white'
+                          : isHighlighted
+                            ? 'bg-[#FAFAFA] text-[#09090B] shadow-[inset_2px_0_0_#EC4899]'
+                            : 'text-[#18181B] hover:bg-[#FAFAFA]'
+                      }`}
+                    >
+                      <span className="flex min-w-0 flex-1 items-center gap-2">
+                        {option.isRandom ? (
+                          <Shuffle className={`h-3.5 w-3.5 shrink-0 ${isSelected ? 'text-[#EC4899]' : 'text-[#6B7280]'}`} />
+                        ) : (
+                          <span
+                            className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                              isSelected
+                                ? 'bg-zinc-800 text-zinc-100'
+                                : 'border border-[#E4E4E7] bg-white text-[#18181B]'
+                            }`}
+                          >
+                            {option.level}
+                          </span>
+                        )}
+
+                        <span className="truncate font-medium">{option.label}</span>
+
+                        {option.isDemo && (
+                          <span
+                            className={`shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider ${
+                              isSelected
+                                ? 'bg-zinc-800 text-zinc-300'
+                                : 'border border-[#E4E4E7] bg-[#FAFAFA] text-[#6B7280]'
+                            }`}
+                          >
+                            Demo
+                          </span>
+                        )}
+                      </span>
+
+                      <span className="flex shrink-0 items-center gap-2">
+                        {option.vocabCount !== undefined && (
+                          <span
+                            className={`font-mono text-[10px] ${
+                              isSelected ? 'text-zinc-400' : 'text-[#9CA3AF]'
+                            }`}
+                          >
+                            {option.vocabCount}
+                          </span>
+                        )}
+                        {isSelected && <Check className="h-3.5 w-3.5 text-[#EC4899]" />}
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>,
+          document.body,
+        )
+      : null;
+
   return (
     <div ref={rootRef} className="relative w-full min-w-0">
       <button
+        ref={triggerRef}
         id={id}
         type="button"
         role="combobox"
         aria-expanded={open}
         aria-haspopup="listbox"
         disabled={disabled}
-        onClick={openDropdown}
+        onClick={toggleDropdown}
         onKeyDown={handleKeyDown}
-        className={`flex w-full min-w-0 items-center justify-between gap-2.5 rounded-xl border bg-white px-3.5 py-2.5 text-left text-sm transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
+        className={`flex w-full min-w-0 items-center justify-between gap-2.5 rounded-xl border bg-white px-3.5 py-2.5 text-left text-sm transition-all duration-300 outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
           open
             ? 'border-[#09090B] shadow-[0_0_0_3px_rgba(236,72,153,0.12)]'
             : 'border-[#E4E4E7] hover:border-[#A1A1AA]'
@@ -177,121 +341,11 @@ export function TopicSelect({ id, topics, value, onChange, disabled = false }: T
         </span>
 
         <ChevronDown
-          className={`h-4 w-4 shrink-0 text-[#52525B] transition-transform duration-200 ${open ? 'rotate-180 text-[#09090B]' : ''}`}
+          className={`h-4 w-4 shrink-0 text-[#52525B] transition-transform duration-300 ${open ? 'rotate-180 text-[#09090B]' : ''}`}
         />
       </button>
 
-      {open && (
-        <div
-          className="studio-enter absolute top-[calc(100%+6px)] right-0 left-0 z-50 overflow-hidden rounded-2xl border border-[#D4D4D8] bg-white shadow-[0_20px_44px_-18px_rgba(9,9,11,0.32)]"
-          role="listbox"
-          aria-labelledby={id}
-        >
-          {topics.length > 8 && (
-            <div className="flex items-center gap-2 border-b border-[#F4F4F5] bg-[#FAFAFA] px-3 py-2">
-              <Search className="h-3.5 w-3.5 shrink-0 text-[#6B7280]" />
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={query}
-                onChange={(event) => {
-                  setQuery(event.target.value);
-                  setHighlightedIndex(0);
-                }}
-                onKeyDown={handleKeyDown}
-                placeholder="Szukaj tematu lub poziomu (np. A2, Podróże)..."
-                className="w-full min-w-0 bg-transparent text-xs text-[#09090B] outline-none placeholder:text-[#9CA3AF]"
-              />
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuery('');
-                    setHighlightedIndex(0);
-                    searchInputRef.current?.focus();
-                  }}
-                  aria-label="Wyczyść wyszukiwanie"
-                  className="rounded p-0.5 text-[#6B7280] hover:text-[#09090B]"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              )}
-            </div>
-          )}
-
-          <div className="studio-scroll max-h-64 overflow-y-auto p-1.5">
-            {filteredOptions.length === 0 ? (
-              <div className="px-3 py-4 text-center text-xs text-[#6B7280]">Brak pasujących tematów</div>
-            ) : (
-              filteredOptions.map((option, idx) => {
-                const isSelected = option.value === value;
-                const isHighlighted = idx === highlightedIndex;
-
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    role="option"
-                    aria-selected={isSelected}
-                    onMouseEnter={() => setHighlightedIndex(idx)}
-                    onClick={() => selectOption(option.value)}
-                    className={`flex w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-left text-xs transition-colors ${
-                      isSelected
-                        ? 'bg-[#09090B] text-white'
-                        : isHighlighted
-                          ? 'bg-[#FAFAFA] text-[#09090B] shadow-[inset_2px_0_0_#EC4899]'
-                          : 'text-[#18181B] hover:bg-[#FAFAFA]'
-                    }`}
-                  >
-                    <span className="flex min-w-0 flex-1 items-center gap-2">
-                      {option.isRandom ? (
-                        <Shuffle className={`h-3.5 w-3.5 shrink-0 ${isSelected ? 'text-[#EC4899]' : 'text-[#6B7280]'}`} />
-                      ) : (
-                        <span
-                          className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-                            isSelected
-                              ? 'bg-zinc-800 text-zinc-100'
-                              : 'border border-[#E4E4E7] bg-white text-[#18181B]'
-                          }`}
-                        >
-                          {option.level}
-                        </span>
-                      )}
-
-                      <span className="truncate font-medium">{option.label}</span>
-
-                      {option.isDemo && (
-                        <span
-                          className={`shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider ${
-                            isSelected
-                              ? 'bg-zinc-800 text-zinc-300'
-                              : 'border border-[#E4E4E7] bg-[#FAFAFA] text-[#6B7280]'
-                          }`}
-                        >
-                          Demo
-                        </span>
-                      )}
-                    </span>
-
-                    <span className="flex shrink-0 items-center gap-2">
-                      {option.vocabCount !== undefined && (
-                        <span
-                          className={`font-mono text-[10px] ${
-                            isSelected ? 'text-zinc-400' : 'text-[#9CA3AF]'
-                          }`}
-                        >
-                          {option.vocabCount}
-                        </span>
-                      )}
-                      {isSelected && <Check className="h-3.5 w-3.5 text-[#EC4899]" />}
-                    </span>
-                  </button>
-                );
-              })
-            )}
-          </div>
-        </div>
-      )}
+      {dropdownPortal}
     </div>
   );
 }

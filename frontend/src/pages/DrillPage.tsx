@@ -13,8 +13,10 @@ import { api, getFriendlyErrorMessage } from '../api/client';
 import { soundEngine } from '../api/soundEngine';
 import { AudioPlayer } from '../components/AudioPlayer';
 import { GrammarCard } from '../components/GrammarCard';
+import { LiquidInkBackdrop } from '../components/LiquidInkBackdrop';
 import { MascotAvatar } from '../components/MascotAvatar';
 import type { NotificationVariant } from '../components/NotificationDock';
+import { StudioMetaBadge } from '../components/StudioMetaBadge';
 import { TopicScopePreview } from '../components/TopicScopePreview';
 import { TopicSelect } from '../components/TopicSelect';
 import { VoiceRecorder } from '../components/VoiceRecorder';
@@ -93,7 +95,7 @@ function isEditableElement(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
 }
 
-// Full-width viewport-locked Voice Drill studio with pinned prompt/mascot header and scrollable evaluation pane.
+// Open-canvas Voice Drill studio with transparent page header, liquid-ink setup cards, pinned prompt stage, and full-page evaluation flow.
 export function DrillPage({
   topics,
   isActive,
@@ -364,139 +366,130 @@ export function DrillPage({
 
   if (items.length === 0) {
     return (
-      <div
-        key="drill-setup"
-        className="studio-frame studio-blur-reveal vice-hairline-top flex h-full min-h-0 w-full flex-col overflow-hidden"
-      >
-        {/* Pinned studio setup header */}
-        <header className="shrink-0 border-b border-[#E4E4E7] bg-white px-5 py-4 sm:px-7 sm:py-5">
+      <div key="drill-setup" className="studio-blur-reveal space-y-6">
+        {/* Open editorial header directly over static background pattern */}
+        <header className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]">
               VOICE DRILL
             </span>
-            <span className="rounded-full border border-[#E4E4E7] bg-[#FAFAFA] px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-[#52525B]">
-              SERIE 8–10 ZDAŃ
-            </span>
+            <StudioMetaBadge label="SERIA" value="8–10 ZDAŃ" />
           </div>
-          <h1 className="mt-1.5 font-display text-2xl font-bold tracking-tight text-[#09090B] sm:text-3xl">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-[#09090B] sm:text-3xl">
             Szybki trening tłumaczeń głosowych
           </h1>
+          <div className="h-[2px] w-16 rounded-full vice-gradient-flow" aria-hidden="true" />
         </header>
 
-        {/* Scrollable symmetrical studio launchpad */}
-        <div className="studio-scroll flex-1 min-h-0 overflow-y-auto p-5 sm:p-7">
-          <div className="flex min-h-full flex-col gap-5">
-            {/* Balanced top hero band + substantial bottom 3-card protocol strip */}
-            <div className="grid flex-[1.35] gap-5 lg:grid-cols-12 lg:items-stretch">
-              <div className="flex min-w-0 flex-col justify-between gap-4 rounded-2xl border border-[#E4E4E7] bg-[#FAFAFA] p-5 sm:p-6 lg:col-span-7">
-                <div className="space-y-4">
-                  <p className="text-sm leading-relaxed text-[#52525B]">
-                    Przetłumacz serię 8–10 polskich zdań na głos po hiszpańsku. Po każdej próbie otrzymasz natychmiastową
-                    ocenę, wzorcową wymowę lektora oraz zwięzłą kartę mikro-teorii.
-                  </p>
+        {/* Top equal-height hero cards floating over open canvas with liquid white-graphite suspension */}
+        <div className="grid gap-5 lg:grid-cols-12 lg:items-stretch">
+          <div className="studio-frame relative flex min-w-0 flex-col justify-between gap-4 p-5 sm:p-6 lg:col-span-7">
+            <LiquidInkBackdrop topAccent />
 
-                  <div className="space-y-2">
-                    <label
-                      htmlFor="drill-topic-select"
-                      className="block font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]"
-                    >
-                      WYBIERZ TEMAT SERII
-                    </label>
+            <div className="relative z-10 space-y-4">
+              <p className="text-sm leading-relaxed text-[#52525B]">
+                Przetłumacz serię 8–10 polskich zdań na głos po hiszpańsku. Po każdej próbie otrzymasz natychmiastową
+                ocenę, wzorcową wymowę lektora oraz zwięzłą kartę mikro-teorii.
+              </p>
 
-                    <TopicSelect
-                      id="drill-topic-select"
-                      topics={topics}
-                      value={selectedTopicId}
-                      onChange={setSelectedTopicId}
-                      disabled={starting}
-                    />
-                  </div>
+              <div className="space-y-2">
+                <label
+                  htmlFor="drill-topic-select"
+                  className="block font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]"
+                >
+                  WYBIERZ TEMAT SERII
+                </label>
 
-                  <TopicScopePreview
-                    topic={selectedTopic}
-                    emptyHint="Tryb losowy dobiera 8–10 zdań z Twoich tematów i automatycznie wplata aktywne słabe punkty."
-                  />
-                </div>
-
-                <div className="flex items-center justify-between gap-3 border-t border-[#E4E4E7] pt-4">
-                  <span className="hidden font-mono text-[10px] uppercase tracking-[0.14em] text-[#6B7280] sm:inline">
-                    {selectedTopic ? `POZIOM ${selectedTopic.level}` : 'TRYB LOSOWY A1–A2'}
-                  </span>
-
-                  <button
-                    type="button"
-                    onClick={() => void handleStart()}
-                    disabled={starting || (!isOwner && !sandboxAvailable)}
-                    className="studio-btn-primary inline-flex w-full items-center justify-center gap-2 px-6 py-2.5 text-sm sm:w-auto"
-                  >
-                    {starting ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : selectedTopicId === 'random' ? (
-                      <Shuffle className="h-4 w-4" />
-                    ) : (
-                      <Zap className="h-4 w-4" />
-                    )}
-                    <span>{starting ? 'Generuję serię...' : 'Rozpocznij trening'}</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="relative flex min-w-0 flex-col items-center justify-center overflow-hidden rounded-2xl border border-[#E4E4E7] bg-[#FAFAFA] p-6 text-center lg:col-span-5">
-                <div
-                  className="studio-ambient-orb pointer-events-none absolute top-1/2 left-1/2 h-56 w-56 -translate-x-1/2 -translate-y-1/2 rounded-full"
-                  aria-hidden="true"
+                <TopicSelect
+                  id="drill-topic-select"
+                  topics={topics}
+                  value={selectedTopicId}
+                  onChange={setSelectedTopicId}
+                  disabled={starting}
                 />
-                <div className="relative z-10 flex flex-col items-center">
-                  <MascotAvatar state={starting ? 'thinking' : 'idle'} />
-                  <div className="habla-wordmark mt-3 pr-1 text-2xl leading-none select-none">Elvira</div>
-                  <p className="mt-2 max-w-xs text-xs leading-relaxed text-[#52525B]">
-                    {starting
-                      ? 'Przygotowuję paczkę zdań i aktywne słabe punkty...'
-                      : hasFinePointer
-                        ? 'Po każdej ocenie wciśnij Enter, aby błyskawicznie przejść do kolejnego zdania.'
-                        : 'Dotknij mikrofon, przetłumacz zdanie na głos i odsłuchaj wzorcową wymowę.'}
-                  </p>
-                </div>
               </div>
+
+              <TopicScopePreview
+                topic={selectedTopic}
+                emptyHint="Tryb losowy dobiera 8–10 zdań z Twoich tematów i automatycznie wplata aktywne słabe punkty."
+              />
             </div>
 
-            {/* Substantial balanced 3-column protocol strip */}
-            <div className="grid flex-[0.75] gap-4 sm:grid-cols-3">
-              {[
-                {
-                  num: '01',
-                  title: 'Natychmiastowa Ocena',
-                  desc: 'Werdykt Świetnie, Prawie lub Do poprawy wraz z transkrypcją od razu po Twojej wypowiedzi.',
-                },
-                {
-                  num: '02',
-                  title: 'Wzorcowe Audio',
-                  desc: 'Odsłuch w naturalnym tempie oraz zwolnionym (0.8x) wyłącznie dla poprawnej formy hiszpańskiej.',
-                },
-                {
-                  num: '03',
-                  title: 'Karta Mikro-Teorii',
-                  desc: 'Zwięzła polska reguła gramatyczna i wzorzec odmiany dopasowany dokładnie pod bieżące zdanie.',
-                },
-              ].map((step) => (
-                <div
-                  key={step.num}
-                  className="studio-interactive-row flex flex-col justify-between rounded-2xl border border-[#E4E4E7] bg-white p-5 sm:p-6"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-semibold tracking-[0.16em] vice-gradient-text">
-                      {step.num}
-                    </span>
-                    <span className="h-px flex-1 bg-[#F4F4F5]" aria-hidden="true" />
-                  </div>
-                  <div className="mt-3">
-                    <div className="font-display text-base font-semibold text-[#09090B]">{step.title}</div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#52525B]">{step.desc}</p>
-                  </div>
-                </div>
-              ))}
+            <div className="relative z-10 flex items-center justify-between gap-3 border-t border-[#E4E4E7] pt-4">
+              <span className="hidden font-mono text-[10px] uppercase tracking-[0.14em] text-[#6B7280] sm:inline">
+                {selectedTopic ? `POZIOM ${selectedTopic.level}` : 'TRYB LOSOWY A1–A2'}
+              </span>
+
+              <button
+                type="button"
+                onClick={() => void handleStart()}
+                disabled={starting || (!isOwner && !sandboxAvailable)}
+                className="studio-btn-primary inline-flex w-full items-center justify-center gap-2 px-6 py-2.5 text-sm sm:w-auto"
+              >
+                {starting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : selectedTopicId === 'random' ? (
+                  <Shuffle className="h-4 w-4" />
+                ) : (
+                  <Zap className="h-4 w-4" />
+                )}
+                <span>{starting ? 'Generuję serię...' : 'Rozpocznij trening'}</span>
+              </button>
             </div>
           </div>
+
+          <div className="studio-frame relative flex min-w-0 flex-col items-center justify-center p-6 text-center lg:col-span-5">
+            <LiquidInkBackdrop topAccent />
+            <div className="relative z-10 flex flex-col items-center">
+              <MascotAvatar state={starting ? 'thinking' : 'idle'} />
+              <div className="habla-wordmark mt-3 pr-1 text-2xl leading-none select-none">Lucia</div>
+              <p className="mt-2 flex min-h-[38px] max-w-xs items-center justify-center text-xs leading-relaxed text-[#52525B]">
+                {starting
+                  ? 'Przygotowuję paczkę zdań i aktywne słabe punkty...'
+                  : hasFinePointer
+                    ? 'Po każdej ocenie wciśnij Enter, aby błyskawicznie przejść do kolejnego zdania.'
+                    : 'Dotknij mikrofon, przetłumacz zdanie na głos i odsłuchaj wzorcową wymowę.'}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Balanced 3-column protocol cards floating on the open canvas */}
+        <div className="grid gap-4 sm:grid-cols-3">
+          {[
+            {
+              num: '01',
+              title: 'Natychmiastowa Ocena',
+              desc: 'Werdykt Świetnie, Prawie lub Do poprawy wraz z transkrypcją od razu po Twojej wypowiedzi.',
+            },
+            {
+              num: '02',
+              title: 'Wzorcowe Audio',
+              desc: 'Odsłuch w naturalnym tempie oraz zwolnionym (0.8x) wyłącznie dla poprawnej formy hiszpańskiej.',
+            },
+            {
+              num: '03',
+              title: 'Karta Mikro-Teorii',
+              desc: 'Zwięzła polska reguła gramatyczna i wzorzec odmiany dopasowany dokładnie pod bieżące zdanie.',
+            },
+          ].map((step) => (
+            <div
+              key={step.num}
+              className="studio-frame studio-interactive-row relative flex flex-col justify-between p-5 sm:p-6"
+            >
+              <LiquidInkBackdrop subtle />
+              <div className="relative z-10 flex items-center justify-between gap-2">
+                <span className="font-mono text-xs font-semibold tracking-[0.16em] vice-gradient-text">
+                  {step.num}
+                </span>
+                <span className="h-px flex-1 bg-[#F4F4F5]" aria-hidden="true" />
+              </div>
+              <div className="relative z-10 mt-4">
+                <div className="font-display text-base font-semibold text-[#09090B]">{step.title}</div>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#52525B]">{step.desc}</p>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     );
@@ -504,60 +497,58 @@ export function DrillPage({
 
   if (completed) {
     return (
-      <div
-        key="drill-summary"
-        className="studio-frame studio-blur-reveal vice-hairline-top flex h-full min-h-0 w-full flex-col overflow-hidden"
-      >
-        <header className="shrink-0 border-b border-[#E4E4E7] bg-white px-5 py-4 sm:px-7">
+      <div key="drill-summary" className="studio-blur-reveal space-y-6">
+        <header className="space-y-2">
           <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]">
             SERIA UKOŃCZONA / {activeTopicTitle}
           </div>
-          <h2 className="mt-1 font-display text-2xl font-bold text-[#09090B]">Podsumowanie treningu</h2>
+          <h2 className="font-display text-2xl font-bold tracking-tight text-[#09090B] sm:text-3xl">
+            Podsumowanie treningu
+          </h2>
+          <div className="h-[2px] w-16 rounded-full vice-gradient-flow" aria-hidden="true" />
         </header>
 
-        <div className="studio-scroll flex flex-1 min-h-0 flex-col items-center justify-center overflow-y-auto p-6 text-center">
-          <div className="relative mb-5">
-            <div
-              className="studio-ambient-orb pointer-events-none absolute top-1/2 left-1/2 h-44 w-44 -translate-x-1/2 -translate-y-1/2 rounded-full"
-              aria-hidden="true"
-            />
-            <div className="relative z-10">
+        <div className="studio-frame relative flex flex-col items-center justify-center px-6 py-10 text-center sm:py-12">
+          <LiquidInkBackdrop topAccent />
+
+          <div className="relative z-10 flex w-full flex-col items-center">
+            <div className="mb-5">
               <MascotAvatar state="happy" />
             </div>
-          </div>
 
-          <div className="grid w-full max-w-xl grid-cols-3 gap-3">
-            <div className="studio-interactive-row rounded-xl border border-[#09090B] bg-[#09090B] p-4 text-white">
-              <div className="font-mono text-2xl font-bold vice-gradient-text">{score.perfect}</div>
-              <div className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-zinc-300">Świetnie</div>
+            <div className="grid w-full max-w-xl grid-cols-3 gap-3">
+              <div className="studio-interactive-row rounded-xl border border-[#09090B] bg-[#09090B] p-4 text-white">
+                <div className="font-mono text-2xl font-bold vice-gradient-text">{score.perfect}</div>
+                <div className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-zinc-300">Świetnie</div>
+              </div>
+              <div className="studio-interactive-row rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] p-4">
+                <div className="font-mono text-2xl font-bold text-[#09090B]">{score.almost}</div>
+                <div className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-[#52525B]">Prawie</div>
+              </div>
+              <div className="studio-interactive-row rounded-xl border border-[#E4E4E7] bg-white p-4">
+                <div className="font-mono text-2xl font-bold text-[#52525B]">{score.incorrect}</div>
+                <div className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-[#6B7280]">Do poprawy</div>
+              </div>
             </div>
-            <div className="studio-interactive-row rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] p-4">
-              <div className="font-mono text-2xl font-bold text-[#09090B]">{score.almost}</div>
-              <div className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-[#52525B]">Prawie</div>
-            </div>
-            <div className="studio-interactive-row rounded-xl border border-[#E4E4E7] bg-white p-4">
-              <div className="font-mono text-2xl font-bold text-[#52525B]">{score.incorrect}</div>
-              <div className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-[#6B7280]">Do poprawy</div>
-            </div>
-          </div>
 
-          <div className="mt-7 flex flex-wrap justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => void handleStart()}
-              className="studio-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-sm"
-            >
-              <Zap className="h-4 w-4" />
-              <span>Nowa seria</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleReset}
-              className="studio-btn-secondary inline-flex items-center gap-2 px-4 py-2.5 text-sm"
-            >
-              <RotateCcw className="h-4 w-4" />
-              <span>Zmień temat</span>
-            </button>
+            <div className="mt-7 flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => void handleStart()}
+                className="studio-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-sm"
+              >
+                <Zap className="h-4 w-4" />
+                <span>Nowa seria</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleReset}
+                className="studio-btn-secondary inline-flex items-center gap-2 px-4 py-2.5 text-sm"
+              >
+                <RotateCcw className="h-4 w-4" />
+                <span>Zmień temat</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -567,18 +558,15 @@ export function DrillPage({
   const progressPercent = ((currentIndex + (evaluation ? 1 : 0)) / items.length) * 100;
 
   return (
-    <div
-      key="drill-active"
-      className="studio-frame studio-blur-reveal vice-hairline-top flex h-full min-h-0 w-full flex-col overflow-hidden"
-    >
-      {/* Pinned top Drill studio stage: telemetry, progress bar, animated mascot, and Polish prompt */}
-      <header className="relative shrink-0 overflow-hidden border-b border-[#E4E4E7] bg-white">
+    <div key="drill-active" className="studio-blur-reveal space-y-5">
+      {/* Standalone pinned top Drill stage: telemetry, progress bar, animated Lucia, and Polish prompt */}
+      <header className="studio-frame vice-hairline-top overflow-hidden md:sticky md:top-[65px] md:z-20">
         <div
           className="studio-ambient-orb pointer-events-none absolute -top-12 -left-10 h-44 w-44 rounded-full"
           aria-hidden="true"
         />
 
-        {/* Telemetry bar */}
+        {/* Telemetry bar with optically centered score indicator dots/ring */}
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-b border-[#F4F4F5] px-4 py-2.5 sm:px-6">
           <div className="flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B7280]">
             <span>VOICE DRILL</span>
@@ -588,24 +576,24 @@ export function DrillPage({
 
           <div className="flex items-center gap-3">
             <div
-              className="hidden items-center divide-x divide-[#E4E4E7] rounded-full border border-[#E4E4E7] bg-[#FAFAFA] py-0.5 font-mono text-[10px] sm:inline-flex"
+              className="hidden h-7 items-center divide-x divide-[#E4E4E7] rounded-full border border-[#E4E4E7] bg-[#FAFAFA] font-mono text-[11px] leading-none sm:inline-flex"
               aria-label={`Wynik: Świetnie ${score.perfect}, Prawie ${score.almost}, Do poprawy ${score.incorrect}`}
             >
-              <span className="inline-flex items-center gap-1.5 px-2.5 text-[#09090B]" title="Świetnie">
-                <span className="h-1.5 w-1.5 rounded-full vice-gradient-bg" aria-hidden="true" />
-                <strong className="font-semibold">{score.perfect}</strong>
+              <span className="inline-flex h-full items-center gap-1.5 px-2.5 leading-none text-[#09090B]" title="Świetnie">
+                <span className="block h-2 w-2 shrink-0 rounded-full vice-gradient-bg" aria-hidden="true" />
+                <strong className="leading-none font-semibold tabular-nums">{score.perfect}</strong>
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 text-[#52525B]" title="Prawie">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#71717A]" aria-hidden="true" />
-                <span>{score.almost}</span>
+              <span className="inline-flex h-full items-center gap-1.5 px-2.5 leading-none text-[#52525B]" title="Prawie">
+                <span className="block h-2 w-2 shrink-0 rounded-full bg-[#71717A]" aria-hidden="true" />
+                <span className="leading-none tabular-nums">{score.almost}</span>
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 text-[#52525B]" title="Do poprawy">
-                <span className="h-1.5 w-1.5 rounded-full border border-[#18181B]" aria-hidden="true" />
-                <span>{score.incorrect}</span>
+              <span className="inline-flex h-full items-center gap-1.5 px-2.5 leading-none text-[#52525B]" title="Do poprawy">
+                <span className="block h-2 w-2 shrink-0 rounded-full border-[1.5px] border-[#18181B]" aria-hidden="true" />
+                <span className="leading-none tabular-nums">{score.incorrect}</span>
               </span>
             </div>
 
-            <span className="font-mono text-xs font-semibold text-[#09090B]">
+            <span className="font-mono text-xs font-semibold tabular-nums text-[#09090B]">
               {currentIndex + 1} / {items.length}
             </span>
 
@@ -624,7 +612,7 @@ export function DrillPage({
           <div className="h-full vice-gradient-flow transition-all duration-300" style={{ width: `${progressPercent}%` }} />
         </div>
 
-        {/* Anchored Mascot + Polish Prompt */}
+        {/* Anchored Lucia + Polish Prompt */}
         {currentItem && (
           <div className="relative z-10 flex flex-col items-center gap-4 px-4 py-4 sm:flex-row sm:items-center sm:px-6 sm:py-5">
             <div className="shrink-0">
@@ -645,7 +633,7 @@ export function DrillPage({
                     type="button"
                     onClick={() => setShowHint((prev) => !prev)}
                     aria-expanded={showHint}
-                    className={`studio-btn-secondary inline-flex max-w-full items-center overflow-hidden rounded-full text-left transition-all duration-300 ${
+                    className={`studio-btn-secondary inline-flex max-w-full items-center overflow-hidden rounded-full text-left transition-all duration-700 ${
                       showHint
                         ? '!border-[#18181B] !bg-white shadow-[0_6px_18px_-12px_rgba(236,72,153,0.35)]'
                         : '!bg-[#FAFAFA]'
@@ -657,14 +645,14 @@ export function DrillPage({
                       />
                       <span>Podpowiedź</span>
                       <ChevronRight
-                        className={`h-3.5 w-3.5 text-[#6B7280] transition-transform duration-300 ${
+                        className={`h-3.5 w-3.5 text-[#6B7280] transition-transform duration-700 ${
                           showHint ? 'rotate-180 text-[#09090B]' : ''
                         }`}
                       />
                     </span>
 
                     <span
-                      className={`grid transition-[grid-template-columns,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      className={`grid transition-[grid-template-columns,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                         showHint ? 'grid-cols-[1fr] opacity-100' : 'grid-cols-[0fr] opacity-0'
                       }`}
                     >
@@ -682,10 +670,10 @@ export function DrillPage({
         )}
       </header>
 
-      {/* Independently scrollable evaluation / feedback stage */}
-      <section className="studio-scroll flex-1 min-h-0 overflow-y-auto bg-[#FAFAFA]/60 px-4 py-4 sm:px-6 sm:py-5">
+      {/* Open-canvas evaluation / feedback cards flowing naturally on the page */}
+      <section className="min-h-[28vh] py-1">
         {!evaluation ? (
-          <div className="flex h-full min-h-[140px] flex-col items-center justify-center text-center">
+          <div className="studio-frame flex min-h-[160px] flex-col items-center justify-center p-6 text-center">
             {evaluating ? (
               <div className="studio-enter flex flex-col items-center gap-2.5 text-xs text-[#52525B]">
                 <Loader2 className="h-6 w-6 animate-spin text-[#EC4899]" />
@@ -706,7 +694,7 @@ export function DrillPage({
         ) : (
           <div className="studio-enter space-y-4">
             {/* Verdict + Audio Controls */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E4E4E7] bg-white px-4 py-3">
+            <div className="studio-frame flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
               <div>
                 {evaluation.verdict === 'perfect' && (
                   <span className="font-display text-lg font-bold vice-gradient-text">Świetnie</span>
@@ -737,8 +725,8 @@ export function DrillPage({
             </div>
 
             {/* Side-by-side comparison */}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="studio-interactive-row rounded-xl border border-[#E4E4E7] bg-white p-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="studio-frame studio-interactive-row p-4 sm:p-5">
                 <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B7280]">
                   POWIEDZIAŁEŚ
                 </div>
@@ -747,7 +735,7 @@ export function DrillPage({
                 </p>
               </div>
 
-              <div className="studio-interactive-row rounded-xl border border-[#8B5CF6]/35 bg-[#8B5CF6]/[0.06] p-4">
+              <div className="studio-frame studio-interactive-row border-[#8B5CF6]/35 bg-[#8B5CF6]/[0.04] p-4 sm:p-5">
                 <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6D28D9]">
                   OPTYMALNA FORMA
                 </div>
@@ -755,7 +743,7 @@ export function DrillPage({
               </div>
             </div>
 
-            <div className="rounded-xl border border-[#E4E4E7] bg-white px-4 py-3 text-sm leading-relaxed text-[#27272A]">
+            <div className="studio-frame px-5 py-3.5 text-sm leading-relaxed text-[#27272A]">
               {evaluation.feedbackPl}
             </div>
 
@@ -764,8 +752,8 @@ export function DrillPage({
         )}
       </section>
 
-      {/* Pinned bottom action console */}
-      <footer className="shrink-0 border-t border-[#E4E4E7] bg-white px-4 py-3 sm:px-6 sm:py-3.5">
+      {/* Sticky floating bottom action console */}
+      <footer className="studio-frame sticky bottom-4 z-20 px-4 py-3 sm:px-6 sm:py-3.5">
         {!evaluation ? (
           <VoiceRecorder
             disabled={evaluating || (!isOwner && !sandboxAvailable)}

@@ -11,7 +11,7 @@ interface SegmentedControlProps<T extends string> {
   onChange: (nextValue: T) => void;
 }
 
-// Universal segmented tab switcher with a smoothly gliding obsidian active indicator pill.
+// Universal segmented tab switcher with a gliding obsidian pill that preserves its exact coordinates across hidden-tab toggles.
 export function SegmentedControl<T extends string>({
   options,
   value,
@@ -19,33 +19,56 @@ export function SegmentedControl<T extends string>({
 }: SegmentedControlProps<T>) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const buttonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const [indicator, setIndicator] = useState<{ left: number; width: number; ready: boolean }>({
+  const lastMeasuredValueRef = useRef<T | null>(null);
+  const [indicator, setIndicator] = useState<{
+    left: number;
+    width: number;
+    ready: boolean;
+    animate: boolean;
+  }>({
     left: 0,
     width: 0,
     ready: false,
+    animate: false,
   });
 
-  const measure = useCallback(() => {
-    const activeButton = buttonRefs.current[value];
-    if (!activeButton) {
-      return;
-    }
-    setIndicator({
-      left: activeButton.offsetLeft,
-      width: activeButton.offsetWidth,
-      ready: true,
-    });
-  }, [value]);
+  const measure = useCallback(
+    (allowAnimate: boolean) => {
+      const activeButton = buttonRefs.current[value];
+      // Ignore zero-width measurements while a parent tab wrapper is display:none so the pill never resets to index 0.
+      if (!activeButton || activeButton.offsetWidth === 0) {
+        return;
+      }
+
+      const valueChanged = lastMeasuredValueRef.current !== null && lastMeasuredValueRef.current !== value;
+      lastMeasuredValueRef.current = value;
+
+      setIndicator((prev) => {
+        const nextLeft = activeButton.offsetLeft;
+        const nextWidth = activeButton.offsetWidth;
+        if (prev.ready && prev.left === nextLeft && prev.width === nextWidth) {
+          return prev;
+        }
+        return {
+          left: nextLeft,
+          width: nextWidth,
+          ready: true,
+          animate: allowAnimate && prev.ready && valueChanged,
+        };
+      });
+    },
+    [value],
+  );
 
   useLayoutEffect(() => {
-    measure();
+    measure(true);
 
     const container = containerRef.current;
     if (!container || typeof ResizeObserver === 'undefined') {
       return;
     }
 
-    const observer = new ResizeObserver(() => measure());
+    const observer = new ResizeObserver(() => measure(false));
     observer.observe(container);
     return () => observer.disconnect();
   }, [measure, options]);
@@ -59,9 +82,11 @@ export function SegmentedControl<T extends string>({
       <span
         aria-hidden="true"
         className={`pointer-events-none absolute top-1 bottom-1 left-0 rounded-lg bg-[#09090B] shadow-sm ${
-          indicator.ready
-            ? 'opacity-100 transition-[transform,width] duration-300 ease-[cubic-bezier(0.34,1.3,0.64,1)]'
-            : 'opacity-0'
+          !indicator.ready
+            ? 'opacity-0'
+            : indicator.animate
+              ? 'opacity-100 transition-[transform,width] duration-[640ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
+              : 'opacity-100'
         }`}
         style={{
           width: `${indicator.width}px`,
@@ -81,7 +106,7 @@ export function SegmentedControl<T extends string>({
             role="tab"
             aria-selected={isActive}
             onClick={() => onChange(option.value)}
-            className={`relative z-10 rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors duration-200 ${
+            className={`relative z-10 rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors duration-300 ${
               isActive ? 'text-white' : 'text-[#52525B] hover:text-[#09090B]'
             }`}
           >

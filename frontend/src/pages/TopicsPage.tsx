@@ -11,8 +11,10 @@ import {
 } from 'lucide-react';
 import { api, getFriendlyErrorMessage } from '../api/client';
 import { CollapsibleSection } from '../components/CollapsibleSection';
+import { LiquidInkBackdrop } from '../components/LiquidInkBackdrop';
 import type { NotificationVariant } from '../components/NotificationDock';
 import { PaginationBar } from '../components/PaginationBar';
+import { StudioMetaBadge } from '../components/StudioMetaBadge';
 import type { PdfImportJobStatusDto, TopicDto } from '../types/api';
 
 interface TopicsPageProps {
@@ -35,7 +37,7 @@ const MAX_PDF_BYTES = 15 * 1024 * 1024;
 const ACTIVE_JOB_STORAGE_KEY = 'habla_active_pdf_job_v1';
 const TOPICS_PER_PAGE = 10;
 
-// Full-width viewport-locked curriculum manager with pinned PDF dropzone, smooth accordions, and per-group pagination.
+// Open-canvas curriculum manager with transparent page header, liquid-ink PDF dropzone card, smooth accordions, and per-group pagination.
 export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: TopicsPageProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -287,25 +289,35 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
   );
 
   return (
-    <div className="studio-frame vice-hairline-top flex h-full min-h-0 w-full flex-col overflow-hidden">
-      {/* Pinned top curriculum header + compact PDF dropzone & live progress */}
-      <header className="shrink-0 border-b border-[#E4E4E7] bg-white px-4 py-4 sm:px-6 sm:py-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <div className="flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]">
-              <span>MATERIAŁY WŁAŚCICIELA</span>
-              <span className="text-[#D4D4D8]">/</span>
-              <span className="text-[#09090B]">{topics.length} TEMATÓW</span>
+    <div className="space-y-6">
+      {/* Open editorial header directly over static background pattern */}
+      <header className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]">
+            MATERIAŁY WŁAŚCICIELA
+          </span>
+          <StudioMetaBadge label="KATALOG" value={`${topics.length} TEMATÓW`} />
+        </div>
+        <h1 className="font-display text-2xl font-bold tracking-tight text-[#09090B] sm:text-3xl">
+          Import i katalog notatek PDF
+        </h1>
+        <div className="h-[2px] w-16 rounded-full vice-gradient-flow" aria-hidden="true" />
+      </header>
+
+      {/* Standalone liquid-ink PDF dropzone & live background import progress card */}
+      <section className="studio-frame relative p-5 sm:p-6">
+        <LiquidInkBackdrop topAccent />
+
+        <div className="relative z-10 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="max-w-lg space-y-1">
+            <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]">
+              IMPORT NOWEGO MATERIAŁU
             </div>
-            <h1 className="mt-1 font-display text-xl font-bold tracking-tight text-[#09090B] sm:text-2xl">
-              Import i katalog notatek PDF
-            </h1>
-            <p className="mt-0.5 text-xs leading-relaxed text-[#52525B]">
+            <p className="text-sm leading-relaxed text-[#52525B]">
               Wgraj plik PDF (do 15 MB). Zapis przyrostowy, korekta językowa i idempotentne wznawianie działają w tle.
             </p>
           </div>
 
-          {/* Compact horizontal drag & drop upload bar */}
           <div
             onDragOver={(event) => {
               event.preventDefault();
@@ -316,7 +328,7 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
             className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-dashed px-4 py-3 transition-colors lg:min-w-[380px] ${
               isDragging
                 ? 'border-[#EC4899] bg-[#EC4899]/5'
-                : 'border-[#E4E4E7] bg-[#FAFAFA] hover:border-[#D4D4D8]'
+                : 'border-[#E4E4E7] bg-white/85 hover:border-[#D4D4D8]'
             }`}
           >
             <div className="flex items-center gap-2.5">
@@ -347,9 +359,9 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
           </div>
         </div>
 
-        {/* Live background job progress strip inside pinned header */}
+        {/* Live background job progress strip */}
         {activeJob && (
-          <div className="studio-enter mt-3.5 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-4 py-3">
+          <div className="studio-enter relative z-10 mt-4 rounded-xl border border-[#E4E4E7] bg-white/95 px-4 py-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="inline-flex items-center gap-2 font-medium text-[#09090B]">
                 {isJobRunning && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#EC4899]" />}
@@ -382,257 +394,246 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
             </div>
           </div>
         )}
-      </header>
+      </section>
 
-      {/* Independently scrollable grouped topics list with subtle bottom Vice fade edge */}
-      <div className="relative flex flex-1 min-h-0 flex-col overflow-hidden">
-        <section className="studio-scroll flex-1 min-h-0 overflow-y-auto bg-[#FAFAFA]/60 px-4 py-4 pb-8 sm:px-6 sm:py-5 sm:pb-8">
-          <div className="space-y-3">
-            {sourceGroups.map((group) => {
-              const expanded = isGroupExpanded(group);
-              const isConfirmingGroup = confirmDeleteSource === group.sourceName;
-              const isDeletingGroup = deletingSource === group.sourceName;
-              const totalPages = Math.max(1, Math.ceil(group.topics.length / TOPICS_PER_PAGE));
-              const currentPage = Math.min(groupPages[group.key] ?? 1, totalPages);
-              const pageStart = (currentPage - 1) * TOPICS_PER_PAGE;
-              const visibleTopics = group.topics.slice(pageStart, pageStart + TOPICS_PER_PAGE);
+      {/* Open-canvas grouped topics cards flowing naturally on full-page scroll */}
+      <section className="space-y-3.5">
+        {sourceGroups.map((group) => {
+          const expanded = isGroupExpanded(group);
+          const isConfirmingGroup = confirmDeleteSource === group.sourceName;
+          const isDeletingGroup = deletingSource === group.sourceName;
+          const totalPages = Math.max(1, Math.ceil(group.topics.length / TOPICS_PER_PAGE));
+          const currentPage = Math.min(groupPages[group.key] ?? 1, totalPages);
+          const pageStart = (currentPage - 1) * TOPICS_PER_PAGE;
+          const visibleTopics = group.topics.slice(pageStart, pageStart + TOPICS_PER_PAGE);
 
-              return (
-                <div
-                  key={group.key}
-                  className="overflow-hidden rounded-2xl border border-[#E4E4E7] bg-white shadow-[0_2px_10px_-6px_rgba(9,9,11,0.1)]"
+          return (
+            <div key={group.key} className="studio-frame overflow-hidden">
+              <div className="studio-interactive-row relative flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                <LiquidInkBackdrop subtle />
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group)}
+                  className="relative z-10 flex flex-1 items-center gap-3 text-left"
                 >
-                  <div className="studio-interactive-row flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-                    <button
-                      type="button"
-                      onClick={() => toggleGroup(group)}
-                      className="flex flex-1 items-center gap-3 text-left"
-                    >
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] text-[#09090B]">
-                        <FolderOpen className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-display text-sm font-bold text-[#09090B]">{group.sourceName}</span>
-                          {group.levels.map((level) => (
-                            <span
-                              key={level}
-                              className="rounded border border-[#E4E4E7] bg-[#FAFAFA] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#09090B]"
-                            >
-                              {level}
-                            </span>
-                          ))}
-                          {!group.isDemoSeed && (
-                            <span className="rounded-full bg-[#09090B] px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-white">
-                              Właściciel
-                            </span>
-                          )}
-                        </div>
-                        <div className="mt-0.5 font-mono text-[11px] text-[#6B7280]">
-                          {group.topics.length} tematów · {group.totalVocabulary} zwrotów łącznie
-                        </div>
-                      </div>
-                    </button>
-
-                    <div className="flex items-center gap-1.5">
-                      {!group.isDemoSeed &&
-                        (isConfirmingGroup ? (
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => void handleConfirmDeleteSource(group.sourceName)}
-                              disabled={isDeletingGroup}
-                              className="inline-flex items-center gap-1 rounded-xl bg-[#EC4899] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#DB2777] disabled:opacity-45"
-                            >
-                              {isDeletingGroup && <Loader2 className="h-3 w-3 animate-spin" />}
-                              <span>Potwierdź ({group.topics.length})</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteSource(null)}
-                              className="studio-btn-secondary px-3 py-1.5 text-xs"
-                            >
-                              Anuluj
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setConfirmDeleteId(null);
-                              setConfirmDeleteSource(group.sourceName);
-                            }}
-                            disabled={isDeletingGroup || isJobRunning}
-                            aria-label={`Usuń wszystkie tematy z pliku ${group.sourceName}`}
-                            className="studio-btn-danger inline-flex items-center gap-1 px-3 py-1.5 text-xs"
-                          >
-                            {isDeletingGroup ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <Trash2 className="h-3.5 w-3.5" />
-                            )}
-                            <span>Usuń grupę</span>
-                          </button>
-                        ))}
-
-                      <button
-                        type="button"
-                        onClick={() => toggleGroup(group)}
-                        aria-label={expanded ? 'Zwiń grupę tematów' : 'Rozwiń grupę tematów'}
-                        className="studio-btn-secondary p-1.5"
-                      >
-                        <ChevronDown
-                          className={`h-4 w-4 transition-transform duration-300 ${expanded ? 'rotate-180' : ''}`}
-                        />
-                      </button>
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] text-[#09090B]">
+                    <FolderOpen className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-display text-sm font-bold text-[#09090B]">{group.sourceName}</span>
+                      {group.levels.map((level) => (
+                        <span
+                          key={level}
+                          className="rounded border border-[#E4E4E7] bg-[#FAFAFA] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#09090B]"
+                        >
+                          {level}
+                        </span>
+                      ))}
+                      {!group.isDemoSeed && (
+                        <span className="rounded-full bg-[#09090B] px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-white">
+                          Właściciel
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 font-mono text-[11px] text-[#6B7280]">
+                      {group.topics.length} tematów · {group.totalVocabulary} zwrotów łącznie
                     </div>
                   </div>
+                </button>
 
-                  <CollapsibleSection isOpen={expanded} showBottomFade>
-                    <div className="divide-y divide-[#F4F4F5] border-t border-[#E4E4E7] bg-[#FAFAFA]/40">
-                      {visibleTopics.map((topic) => {
-                        const isTopicExpanded = expandedTopicId === topic.id;
-                        const isConfirming = confirmDeleteId === topic.id;
+                <div className="relative z-10 flex items-center gap-1.5">
+                  {!group.isDemoSeed &&
+                    (isConfirmingGroup ? (
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void handleConfirmDeleteSource(group.sourceName)}
+                          disabled={isDeletingGroup}
+                          className="inline-flex items-center gap-1 rounded-xl bg-[#EC4899] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#DB2777] disabled:opacity-45"
+                        >
+                          {isDeletingGroup && <Loader2 className="h-3 w-3 animate-spin" />}
+                          <span>Potwierdź ({group.topics.length})</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteSource(null)}
+                          className="studio-btn-secondary px-3 py-1.5 text-xs"
+                        >
+                          Anuluj
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmDeleteId(null);
+                          setConfirmDeleteSource(group.sourceName);
+                        }}
+                        disabled={isDeletingGroup || isJobRunning}
+                        aria-label={`Usuń wszystkie tematy z pliku ${group.sourceName}`}
+                        className="studio-btn-danger inline-flex items-center gap-1 px-3 py-1.5 text-xs"
+                      >
+                        {isDeletingGroup ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-3.5 w-3.5" />
+                        )}
+                        <span>Usuń grupę</span>
+                      </button>
+                    ))}
 
-                        return (
-                          <div key={topic.id} className="bg-white/95">
-                            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-[#FAFAFA]">
-                              <button
-                                type="button"
-                                onClick={() => setExpandedTopicId(isTopicExpanded ? null : topic.id)}
-                                className="flex flex-1 items-center gap-3 text-left"
-                              >
-                                <span className="rounded border border-[#E4E4E7] bg-[#FAFAFA] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#18181B]">
-                                  {topic.level}
-                                </span>
-                                <div>
-                                  <div className="text-sm font-medium text-[#09090B]">{topic.title}</div>
-                                  <div className="mt-0.5 font-mono text-[11px] text-[#6B7280]">
-                                    {topic.grammarFocus.length} gramatyka · {topic.vocabulary.length} zwrotów
-                                  </div>
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group)}
+                    aria-label={expanded ? 'Zwiń grupę tematów' : 'Rozwiń grupę tematów'}
+                    className="studio-btn-secondary p-1.5"
+                  >
+                    <ChevronDown
+                      className={`h-4 w-4 transition-transform duration-700 ${expanded ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+                </div>
+              </div>
+
+              <CollapsibleSection isOpen={expanded} showBottomFade>
+                <div className="divide-y divide-[#F4F4F5] border-t border-[#E4E4E7] bg-[#FAFAFA]/40">
+                  {visibleTopics.map((topic) => {
+                    const isTopicExpanded = expandedTopicId === topic.id;
+                    const isConfirming = confirmDeleteId === topic.id;
+
+                    return (
+                      <div key={topic.id} className="bg-white/95">
+                        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-[#FAFAFA]">
+                          <button
+                            type="button"
+                            onClick={() => setExpandedTopicId(isTopicExpanded ? null : topic.id)}
+                            className="flex flex-1 items-center gap-3 text-left"
+                          >
+                            <span className="rounded border border-[#E4E4E7] bg-[#FAFAFA] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#18181B]">
+                              {topic.level}
+                            </span>
+                            <div>
+                              <div className="text-sm font-medium text-[#09090B]">{topic.title}</div>
+                              <div className="mt-0.5 font-mono text-[11px] text-[#6B7280]">
+                                {topic.grammarFocus.length} gramatyka · {topic.vocabulary.length} zwrotów
+                              </div>
+                            </div>
+                          </button>
+
+                          <div className="flex items-center gap-1.5">
+                            {!topic.isDemoSeed &&
+                              (isConfirming ? (
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleConfirmDeleteTopic(topic)}
+                                    disabled={deletingId === topic.id}
+                                    className="inline-flex items-center gap-1 rounded-xl bg-[#EC4899] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#DB2777] disabled:opacity-45"
+                                  >
+                                    {deletingId === topic.id && <Loader2 className="h-3 w-3 animate-spin" />}
+                                    <span>Potwierdź</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteId(null)}
+                                    className="studio-btn-secondary px-3 py-1.5 text-xs"
+                                  >
+                                    Anuluj
+                                  </button>
                                 </div>
-                              </button>
-
-                              <div className="flex items-center gap-1.5">
-                                {!topic.isDemoSeed &&
-                                  (isConfirming ? (
-                                    <div className="inline-flex items-center gap-1.5">
-                                      <button
-                                        type="button"
-                                        onClick={() => void handleConfirmDeleteTopic(topic)}
-                                        disabled={deletingId === topic.id}
-                                        className="inline-flex items-center gap-1 rounded-xl bg-[#EC4899] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#DB2777] disabled:opacity-45"
-                                      >
-                                        {deletingId === topic.id && <Loader2 className="h-3 w-3 animate-spin" />}
-                                        <span>Potwierdź</span>
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => setConfirmDeleteId(null)}
-                                        className="studio-btn-secondary px-3 py-1.5 text-xs"
-                                      >
-                                        Anuluj
-                                      </button>
-                                    </div>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setConfirmDeleteSource(null);
-                                        setConfirmDeleteId(topic.id);
-                                      }}
-                                      disabled={deletingId === topic.id}
-                                      aria-label={`Usuń temat ${topic.title}`}
-                                      className="studio-btn-danger inline-flex items-center gap-1 px-3 py-1.5 text-xs"
-                                    >
-                                      {deletingId === topic.id ? (
-                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                      ) : (
-                                        <Trash2 className="h-3.5 w-3.5" />
-                                      )}
-                                      <span>Usuń</span>
-                                    </button>
-                                  ))}
-
+                              ) : (
                                 <button
                                   type="button"
-                                  onClick={() => setExpandedTopicId(isTopicExpanded ? null : topic.id)}
-                                  aria-label="Rozwiń szczegóły tematu"
-                                  className="studio-btn-secondary p-1.5"
+                                  onClick={() => {
+                                    setConfirmDeleteSource(null);
+                                    setConfirmDeleteId(topic.id);
+                                  }}
+                                  disabled={deletingId === topic.id}
+                                  aria-label={`Usuń temat ${topic.title}`}
+                                  className="studio-btn-danger inline-flex items-center gap-1 px-3 py-1.5 text-xs"
                                 >
-                                  <ChevronDown
-                                    className={`h-4 w-4 transition-transform duration-300 ${
-                                      isTopicExpanded ? 'rotate-180' : ''
-                                    }`}
-                                  />
+                                  {deletingId === topic.id ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  )}
+                                  <span>Usuń</span>
                                 </button>
+                              ))}
+
+                            <button
+                              type="button"
+                              onClick={() => setExpandedTopicId(isTopicExpanded ? null : topic.id)}
+                              aria-label="Rozwiń szczegóły tematu"
+                              className="studio-btn-secondary p-1.5"
+                            >
+                              <ChevronDown
+                                className={`h-4 w-4 transition-transform duration-700 ${
+                                  isTopicExpanded ? 'rotate-180' : ''
+                                }`}
+                              />
+                            </button>
+                          </div>
+                        </div>
+
+                        <CollapsibleSection isOpen={isTopicExpanded} showBottomFade>
+                          <div className="space-y-4 border-t border-[#E4E4E7] bg-[#FAFAFA] px-5 py-4 pb-5">
+                            <div>
+                              <div className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B7280]">
+                                ZAKRES GRAMATYCZNY
+                              </div>
+                              <div className="flex flex-wrap gap-1.5">
+                                {topic.grammarFocus.map((grammar, idx) => (
+                                  <span
+                                    key={idx}
+                                    className="rounded-lg border border-[#E4E4E7] bg-white px-2.5 py-1 text-xs font-medium text-[#09090B]"
+                                  >
+                                    {grammar}
+                                  </span>
+                                ))}
                               </div>
                             </div>
 
-                            <CollapsibleSection isOpen={isTopicExpanded} showBottomFade>
-                              <div className="space-y-4 border-t border-[#E4E4E7] bg-[#FAFAFA] px-5 py-4 pb-5">
-                                <div>
-                                  <div className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B7280]">
-                                    ZAKRES GRAMATYCZNY
-                                  </div>
-                                  <div className="flex flex-wrap gap-1.5">
-                                    {topic.grammarFocus.map((grammar, idx) => (
-                                      <span
-                                        key={idx}
-                                        className="rounded-lg border border-[#E4E4E7] bg-white px-2.5 py-1 text-xs font-medium text-[#09090B]"
-                                      >
-                                        {grammar}
-                                      </span>
-                                    ))}
-                                  </div>
-                                </div>
-
-                                <div>
-                                  <div className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B7280]">
-                                    SŁOWNICTWO I ZWROTY ({topic.vocabulary.length})
-                                  </div>
-                                  <div className="grid gap-1.5 sm:grid-cols-2">
-                                    {topic.vocabulary.map((item, idx) => (
-                                      <div
-                                        key={idx}
-                                        className="flex items-center justify-between gap-2 rounded-lg border border-[#E4E4E7] bg-white px-3 py-2 text-xs"
-                                      >
-                                        <span className="font-medium text-[#09090B]">{item.es}</span>
-                                        <span className="text-right text-[#6B7280]">{item.pl}</span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                </div>
+                            <div>
+                              <div className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B7280]">
+                                SŁOWNICTWO I ZWROTY ({topic.vocabulary.length})
                               </div>
-                            </CollapsibleSection>
+                              <div className="grid gap-1.5 sm:grid-cols-2">
+                                {topic.vocabulary.map((item, idx) => (
+                                  <div
+                                    key={idx}
+                                    className="flex items-center justify-between gap-2 rounded-lg border border-[#E4E4E7] bg-white px-3 py-2 text-xs"
+                                  >
+                                    <span className="font-medium text-[#09090B]">{item.es}</span>
+                                    <span className="text-right text-[#6B7280]">{item.pl}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
                           </div>
-                        );
-                      })}
+                        </CollapsibleSection>
+                      </div>
+                    );
+                  })}
 
-                      {group.topics.length > TOPICS_PER_PAGE && (
-                        <div className="bg-white">
-                          <PaginationBar
-                            currentPage={currentPage}
-                            totalItems={group.topics.length}
-                            pageSize={TOPICS_PER_PAGE}
-                            onPageChange={(page) => setGroupPage(group.key, page)}
-                            compact
-                          />
-                        </div>
-                      )}
+                  {group.topics.length > TOPICS_PER_PAGE && (
+                    <div className="bg-white">
+                      <PaginationBar
+                        currentPage={currentPage}
+                        totalItems={group.topics.length}
+                        pageSize={TOPICS_PER_PAGE}
+                        onPageChange={(page) => setGroupPage(group.key, page)}
+                        compact
+                      />
                     </div>
-                  </CollapsibleSection>
+                  )}
                 </div>
-              );
-            })}
-          </div>
-        </section>
-
-        <div
-          className="studio-scroll-fade-bottom pointer-events-none absolute right-0 bottom-0 left-0 h-7"
-          aria-hidden="true"
-        />
-      </div>
+              </CollapsibleSection>
+            </div>
+          );
+        })}
+      </section>
     </div>
   );
 }
