@@ -15,18 +15,42 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
-// Handle standalone CLI password hashing before initializing host, env vars, or SQLite.
-if (args.Length > 0 && string.Equals(args[0], "--hash-password", StringComparison.Ordinal))
+// Handle standalone CLI utilities (--hash-password, --healthcheck) before initializing host or SQLite.
+if (args.Length > 0)
 {
-    if (args.Length < 2 || string.IsNullOrWhiteSpace(args[1]))
+    switch (args[0])
     {
-        Console.Error.WriteLine("Usage: dotnet run -- --hash-password \"<plainPassword>\"");
-        return 1;
-    }
+        case "--hash-password":
+        {
+            if (args.Length < 2 || string.IsNullOrWhiteSpace(args[1]))
+            {
+                Console.Error.WriteLine("Usage: dotnet run -- --hash-password \"<plainPassword>\"");
+                return 1;
+            }
 
-    var cliHasher = new PasswordHasher<object>();
-    Console.WriteLine(cliHasher.HashPassword(new object(), args[1]));
-    return 0;
+            var cliHasher = new PasswordHasher<object>();
+            Console.WriteLine(cliHasher.HashPassword(new object(), args[1]));
+            return 0;
+        }
+        case "--healthcheck":
+        {
+            try
+            {
+                var rawPorts = Environment.GetEnvironmentVariable("ASPNETCORE_HTTP_PORTS");
+                var port = string.IsNullOrWhiteSpace(rawPorts)
+                    ? "8080"
+                    : rawPorts.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)[0];
+                using var client = new HttpClient();
+                client.Timeout = TimeSpan.FromSeconds(5);
+                using var response = await client.GetAsync($"http://127.0.0.1:{port}/health");
+                return response.IsSuccessStatusCode ? 0 : 1;
+            }
+            catch
+            {
+                return 1;
+            }
+        }
+    }
 }
 
 var builder = WebApplication.CreateBuilder(args);
@@ -49,13 +73,15 @@ builder.Services.Configure<FormOptions>(options =>
 });
 
 // Configure persistent SQLite database path and EF Core context.
-var connectionString = builder.Configuration.GetConnectionString("Default") ?? "Data Source=../data/habla.db";
+var connectionString = StripSurroundingQuotes(
+    builder.Configuration.GetConnectionString("Default") ?? "Data Source=../data/habla.db");
 EnsureSqliteDirectoryExists(connectionString);
 builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlite(connectionString));
 
 // Persist ASP.NET Core DataProtection keys alongside SQLite so Owner cookies survive container rebuilds.
-var keysPath = builder.Configuration.GetValue<string>($"{DataProtectionStorageOptions.SectionName}:KeysPath")
-    ?? (builder.Environment.IsDevelopment() ? "../data/keys" : "/app/data/keys");
+var keysPath = StripSurroundingQuotes(
+    builder.Configuration.GetValue<string>($"{DataProtectionStorageOptions.SectionName}:KeysPath")
+    ?? (builder.Environment.IsDevelopment() ? "../data/keys" : "/app/data/keys"));
 Directory.CreateDirectory(keysPath);
 builder.Services.AddDataProtection()
     .SetApplicationName("Habla")
@@ -211,6 +237,9 @@ app.UseExceptionHandler(exceptionApp =>
     });
 });
 
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
@@ -232,8 +261,24 @@ app.MapDrillEndpoints();
 app.MapWeakSpotEndpoints();
 app.MapTtsEndpoints();
 
+// Return 404 JSON for unknown /api paths before falling back to the React SPA index.html.
+app.Map("/api/{**path}", (string? path) =>
+{
+    var unknownPath = string.IsNullOrWhiteSpace(path) ? "/api" : $"/api/{path}";
+    return Results.NotFound(new { error = "API endpoint not found.", path = unknownPath });
+});
+app.MapFallbackToFile("index.html");
+
 await app.RunAsync();
 return 0;
+
+static string StripSurroundingQuotes(string value)
+{
+    var trimmed = value.Trim();
+    return trimmed is ['"', .., '"'] or ['\'', .., '\'']
+        ? trimmed[1..^1]
+        : trimmed;
+}
 
 static void EnsureSqliteDirectoryExists(string connectionString)
 {

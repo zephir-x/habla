@@ -1,0 +1,29 @@
+services:
+  habla:
+    image: ghcr.io/zephir-x/habla:latest
+    build: .
+    container_name: habla_app
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DOTNET_gcServer: "0"
+    volumes:
+      - ./data:/app/data
+    labels:
+      com.centurylinklabs.watchtower.enable: "true"
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - web-proxy
+
+networks:
+  web-proxy:
+    external: true
