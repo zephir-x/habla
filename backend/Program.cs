@@ -168,10 +168,23 @@ builder.Services.AddScoped<ISessionService, SessionService>();
 builder.Services.AddHttpClient<IGeminiService, GeminiService>(client =>
 {
     client.Timeout = TimeSpan.FromMinutes(3);
+    client.DefaultRequestVersion = HttpVersion.Version20;
+    client.DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrLower;
+}).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+{
+    PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+    EnableMultipleHttp2Connections = true,
+    AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
 });
 builder.Services.AddHttpClient<ITtsService, AzureTtsService>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(30);
+    client.DefaultRequestVersion = HttpVersion.Version20;
+    client.DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrLower;
+}).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+{
+    PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+    EnableMultipleHttp2Connections = true
 });
 builder.Services.AddSingleton<IPdfIngestionService, PdfIngestionService>();
 

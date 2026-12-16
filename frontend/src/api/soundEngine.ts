@@ -12,6 +12,7 @@ export type VoiceActivityState = 'idle' | 'recording' | 'speaking';
 
 export interface SoundPreferences {
   muted: boolean;
+  isActive: boolean;
 }
 
 const STORAGE_KEY = 'habla_sound_prefs_v1';
@@ -27,35 +28,37 @@ const AMBIENT_CHORDS: readonly (readonly number[])[] = [
   [196.0, 246.94, 293.66, 329.63, 440.0], // G6/9
 ];
 
-function loadPreferences(): SoundPreferences {
+function loadPreferences(): { muted: boolean } {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
       return { muted: false };
     }
-    const parsed = JSON.parse(raw) as Partial<SoundPreferences>;
+    const parsed = JSON.parse(raw) as Partial<{ muted: boolean }>;
     return { muted: Boolean(parsed.muted) };
   } catch {
     return { muted: false };
   }
 }
 
-function savePreferences(prefs: SoundPreferences): void {
+function savePreferences(prefs: { muted: boolean }): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ muted: prefs.muted }));
   } catch {
     // Ignore storage write errors cleanly.
   }
 }
 
 class AdaptiveSoundEngine {
-  private prefs: SoundPreferences = loadPreferences();
+  private prefs: { muted: boolean } = loadPreferences();
   private listeners = new Set<(prefs: SoundPreferences) => void>();
   private ctx: AudioContext | null = null;
   private ambientGain: GainNode | null = null;
   private sfxGain: GainNode | null = null;
   private voiceActivity: VoiceActivityState = 'idle';
 
+  private rawAssetCache = new Map<string, ArrayBuffer | 'missing'>();
+  private rawLoadingPromises = new Map<string, Promise<ArrayBuffer | 'missing'>>();
   private bufferCache = new Map<string, AudioBuffer | 'missing'>();
   private loadingPromises = new Map<string, Promise<AudioBuffer | 'missing'>>();
 
@@ -63,11 +66,19 @@ class AdaptiveSoundEngine {
   private usingCustomAmbient = false;
   private activeAmbientSources = new Set<AudioBufferSourceNode>();
   private customLoopTimerId: number | null = null;
+  private customTrackOffsetSec = 0;
+  private customTrackDurationSec = 0;
+  private customCycleStartCtxTime = 0;
+  private customCycleBaseOffsetSec = 0;
   private generativeIntervalId: number | null = null;
   private generativeChordIndex = 0;
 
   getPreferences(): SoundPreferences {
-    return { ...this.prefs };
+    const isRunning = this.ctx?.state === 'running';
+    return {
+      muted: this.prefs.muted,
+      isActive: !this.prefs.muted && Boolean(isRunning) && this.ambientActive,
+    };
   }
 
   subscribe(listener: (prefs: SoundPreferences) => void): () => void {
@@ -115,21 +126,66 @@ class AdaptiveSoundEngine {
     return this.ctx;
   }
 
-  // Called once on first user gesture so cozy ambient begins gently without browser autoplay warnings.
-  unlockFromGesture(): void {
-    if (this.prefs.muted) {
-      return;
-    }
-    const ctx = this.ensureContext();
-    if (!ctx) {
-      return;
-    }
-    if (!this.ambientActive) {
-      void this.startAmbient();
+  // Pre-fetches ambient.mp3 bytes before any user gesture so playback begins instantly on first click.
+  prefetchAmbient(): void {
+    if (!this.prefs.muted) {
+      void this.fetchRawAudioBytes('ambient');
     }
   }
 
+  // Called on user gestures until AudioContext is genuinely running (browser autoplay policies block audio before activation).
+  unlockFromGesture(): boolean {
+    if (this.prefs.muted) {
+      return true;
+    }
+
+    const ctx = this.ensureContext();
+    if (!ctx) {
+      return false;
+    }
+
+    const startIfReady = () => {
+      if (this.prefs.muted || ctx.state !== 'running') {
+        return;
+      }
+      if (!this.ambientActive) {
+        void this.startAmbient();
+      } else {
+        this.updateGains(false);
+        this.emit();
+      }
+    };
+
+    if (ctx.state === 'running') {
+      startIfReady();
+      return true;
+    }
+
+    void ctx.resume().then(startIfReady).catch(() => {});
+    return false;
+  }
+
   toggleMute(): void {
+    // If unmuted in preferences but browser autoplay kept AudioContext suspended/inactive, first click activates playback instead of muting.
+    if (!this.prefs.muted && (!this.ambientActive || this.ctx?.state !== 'running')) {
+      const ctx = this.ensureContext();
+      if (ctx) {
+        const activate = () => {
+          this.updateGains(false);
+          if (!this.ambientActive) {
+            void this.startAmbient();
+          }
+          this.emit();
+        };
+        if (ctx.state === 'running') {
+          activate();
+        } else {
+          void ctx.resume().then(activate).catch(() => {});
+        }
+      }
+      return;
+    }
+
     this.prefs = { muted: !this.prefs.muted };
     savePreferences(this.prefs);
 
@@ -137,10 +193,17 @@ class AdaptiveSoundEngine {
       this.stopAmbient();
       this.updateGains(true);
     } else {
-      this.ensureContext();
-      this.updateGains(false);
-      void this.playSfx('goal');
-      void this.startAmbient();
+      const ctx = this.ensureContext();
+      const activate = () => {
+        this.updateGains(false);
+        void this.playSfx('goal');
+        void this.startAmbient();
+      };
+      if (ctx?.state === 'running') {
+        activate();
+      } else if (ctx) {
+        void ctx.resume().then(activate).catch(() => {});
+      }
     }
 
     this.emit();
@@ -153,6 +216,7 @@ class AdaptiveSoundEngine {
     }
     this.voiceActivity = state;
     this.updateGains(false);
+    this.emit();
   }
 
   async playSfx(name: SoundEffectName): Promise<void> {
@@ -197,7 +261,7 @@ class AdaptiveSoundEngine {
 
     if (customAmbient !== 'missing') {
       this.usingCustomAmbient = true;
-      this.scheduleCustomAmbientCycle(ctx, customAmbient, ctx.currentTime + 0.05);
+      this.scheduleCustomAmbientCycle(ctx, customAmbient, ctx.currentTime + 0.05, this.customTrackOffsetSec);
     } else {
       this.usingCustomAmbient = false;
       this.triggerGenerativeChord(ctx, this.ambientGain);
@@ -209,10 +273,16 @@ class AdaptiveSoundEngine {
     }
 
     this.updateGains(false);
+    this.emit();
   }
 
-  // Plays custom ambient.mp3 in an infinite loop with smooth fade-in, fade-out, and gentle boundary crossfade.
-  private scheduleCustomAmbientCycle(ctx: AudioContext, buffer: AudioBuffer, plannedStart: number): void {
+  // Plays custom ambient.mp3 in an infinite crossfade loop, resuming from the exact paused offset after mute/unmute.
+  private scheduleCustomAmbientCycle(
+    ctx: AudioContext,
+    buffer: AudioBuffer,
+    plannedStart: number,
+    offsetSec: number,
+  ): void {
     if (!this.ambientActive || this.prefs.muted || !this.ambientGain) {
       return;
     }
@@ -222,19 +292,29 @@ class AdaptiveSoundEngine {
       return;
     }
 
+    const safeOffset = offsetSec >= duration - 1.5 ? 0 : Math.max(0, offsetSec);
+    const remaining = duration - safeOffset;
     const startTime = Math.max(ctx.currentTime + 0.04, plannedStart);
-    const fadeSec = Math.min(4.0, Math.max(0.8, duration * 0.14));
-    const overlapSec = Math.min(1.6, fadeSec * 0.45);
-    const fadeOutStart = Math.max(startTime + fadeSec, startTime + duration - fadeSec);
-    const endTime = startTime + duration;
+    const fadeInSec =
+      safeOffset > 0
+        ? Math.min(1.2, remaining * 0.25)
+        : Math.min(4.0, Math.max(0.8, duration * 0.14));
+    const fadeOutSec = Math.min(4.0, Math.max(0.8, remaining * 0.25));
+    const overlapSec = Math.min(1.6, fadeOutSec * 0.45);
+    const endTime = startTime + remaining;
+    const fadeOutStart = Math.max(startTime + fadeInSec, endTime - fadeOutSec);
     const nextCycleStart = Math.max(startTime + 0.5, endTime - overlapSec);
+
+    this.customTrackDurationSec = duration;
+    this.customCycleStartCtxTime = startTime;
+    this.customCycleBaseOffsetSec = safeOffset;
 
     const source = ctx.createBufferSource();
     source.buffer = buffer;
 
     const cycleGain = ctx.createGain();
     cycleGain.gain.setValueAtTime(0.0001, startTime);
-    cycleGain.gain.linearRampToValueAtTime(1.0, startTime + fadeSec);
+    cycleGain.gain.linearRampToValueAtTime(1.0, startTime + fadeInSec);
     cycleGain.gain.setValueAtTime(1.0, fadeOutStart);
     cycleGain.gain.linearRampToValueAtTime(0.0001, endTime);
 
@@ -252,19 +332,25 @@ class AdaptiveSoundEngine {
       }
     };
 
-    source.start(startTime);
+    source.start(startTime, safeOffset);
     source.stop(endTime + 0.05);
 
     const scheduleLeadMs = Math.max(250, (nextCycleStart - ctx.currentTime - 2.0) * 1000);
     this.customLoopTimerId = window.setTimeout(() => {
       this.customLoopTimerId = null;
       if (this.ctx && this.ambientActive && !this.prefs.muted) {
-        this.scheduleCustomAmbientCycle(this.ctx, buffer, nextCycleStart);
+        this.scheduleCustomAmbientCycle(this.ctx, buffer, nextCycleStart, 0);
       }
     }, scheduleLeadMs);
   }
 
   private stopAmbient(): void {
+    if (this.usingCustomAmbient && this.ctx && this.customTrackDurationSec > 0 && this.customCycleStartCtxTime > 0) {
+      const elapsed = Math.max(0, this.ctx.currentTime - this.customCycleStartCtxTime);
+      this.customTrackOffsetSec = (this.customCycleBaseOffsetSec + elapsed) % this.customTrackDurationSec;
+      this.customCycleStartCtxTime = 0;
+    }
+
     this.ambientActive = false;
 
     if (this.customLoopTimerId !== null) {
@@ -317,6 +403,48 @@ class AdaptiveSoundEngine {
     this.ambientGain.gain.setTargetAtTime(targetAmbient, now, rampConstant);
   }
 
+  private async fetchRawAudioBytes(name: string): Promise<ArrayBuffer | 'missing'> {
+    const cached = this.rawAssetCache.get(name);
+    if (cached !== undefined) {
+      return cached;
+    }
+
+    const inflight = this.rawLoadingPromises.get(name);
+    if (inflight) {
+      return inflight;
+    }
+
+    const promise = (async (): Promise<ArrayBuffer | 'missing'> => {
+      try {
+        // Use no-cache so browser always revalidates freshly added/replaced MP3 files instead of serving a stale SPA fallback.
+        const response = await fetch(`/audio/${name}.mp3`, { cache: 'no-cache' });
+        const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
+        // Reject SPA index.html fallback responses while still permitting audio/* or generic binary MIME types.
+        if (!response.ok || contentType.includes('text/html')) {
+          this.rawAssetCache.set(name, 'missing');
+          return 'missing';
+        }
+
+        const arrayBuffer = await response.arrayBuffer();
+        if (arrayBuffer.byteLength < 64) {
+          this.rawAssetCache.set(name, 'missing');
+          return 'missing';
+        }
+
+        this.rawAssetCache.set(name, arrayBuffer);
+        return arrayBuffer;
+      } catch {
+        this.rawAssetCache.set(name, 'missing');
+        return 'missing';
+      } finally {
+        this.rawLoadingPromises.delete(name);
+      }
+    })();
+
+    this.rawLoadingPromises.set(name, promise);
+    return promise;
+  }
+
   private async loadAudioAsset(name: string, ctx: AudioContext): Promise<AudioBuffer | 'missing'> {
     const cached = this.bufferCache.get(name);
     if (cached !== undefined) {
@@ -330,22 +458,13 @@ class AdaptiveSoundEngine {
 
     const promise = (async (): Promise<AudioBuffer | 'missing'> => {
       try {
-        // Use no-cache so browser always revalidates freshly added/replaced MP3 files instead of serving a stale SPA fallback.
-        const response = await fetch(`/audio/${name}.mp3`, { cache: 'no-cache' });
-        const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
-        // Reject SPA index.html fallback responses while still permitting audio/* or generic binary MIME types.
-        if (!response.ok || contentType.includes('text/html')) {
+        const rawBytes = await this.fetchRawAudioBytes(name);
+        if (rawBytes === 'missing') {
           this.bufferCache.set(name, 'missing');
           return 'missing';
         }
 
-        const arrayBuffer = await response.arrayBuffer();
-        if (arrayBuffer.byteLength < 64) {
-          this.bufferCache.set(name, 'missing');
-          return 'missing';
-        }
-
-        const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
+        const decoded = await ctx.decodeAudioData(rawBytes.slice(0));
         this.bufferCache.set(name, decoded);
         return decoded;
       } catch {

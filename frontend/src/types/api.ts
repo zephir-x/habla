@@ -172,7 +172,7 @@ export interface WeakSpotNoteDto {
 
 export interface DrillEvaluateResponse {
   userTranscript: string;
-  verdict: 'perfect' | 'almost' | 'incorrect';
+  verdict: 'perfect' | 'almost' | 'incorrect' | 'no_speech';
   optimalSpanish: string;
   audioBase64: string;
   feedbackPl: string;

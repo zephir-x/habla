@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using Habla.Api.Data;
@@ -8,17 +9,18 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Habla.Api.Services;
 
-// Implements Roleplay (Dual-Loop) and Voice Drill pipelines with strict Owner/Sandbox data isolation.
+// Implements Roleplay (Dual-Loop) and Voice Drill pipelines with SSE speculative TTS, compact prompts, and Owner/Sandbox isolation.
 public sealed class SessionService(
     AppDbContext db,
     IGeminiService geminiService,
     ITtsService ttsService,
-    IQuotaService quotaService) : ISessionService
+    IQuotaService quotaService,
+    ILogger<SessionService> logger) : ISessionService
 {
-    private const int MaxRoleplayContextMessages = 8;
-    private const int MaxTopicVocabularyInPrompt = 20;
+    private const int MaxRoleplayContextMessages = 6;
+    private const int MaxTopicVocabularyInPrompt = 12;
     private const int MaxActiveWeakSpotsInPrompt = 3;
-    private const int MaxAllowedGrammarInPrompt = 24;
+    private const int MaxAllowedGrammarInPrompt = 12;
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -31,6 +33,7 @@ public sealed class SessionService(
         string clientIp,
         CancellationToken ct = default)
     {
+        var totalSw = Stopwatch.StartNew();
         if (!isOwner)
         {
             await EnsureSandboxAvailableAsync(clientIp, ct);
@@ -45,12 +48,34 @@ public sealed class SessionService(
             .ToList();
 
         var systemInstruction = BuildRoleplayStartPrompt(topic, maxLevel, allowedGrammar, topicVocab, activeWeakSpots);
-        var scenario = await geminiService.GenerateStructuredAsync<RoleplayScenarioDto>(
+
+        // Start Azure TTS speculatively as soon as openingLineEs closes in the Gemini SSE stream.
+        Task<byte[]>? speculativeTtsTask = null;
+        string? speculativeTtsText = null;
+        var geminiSw = Stopwatch.StartNew();
+        var scenario = await geminiService.GenerateStructuredStreamingAsync<RoleplayScenarioDto>(
             GeminiTaskProfile.HeavyPlanning,
             systemInstruction,
             [new GeminiContentTurn("user", [GeminiInputPart.FromText("Generate the Spanish roleplay scenario card now.")])],
             GeminiSchemas.RoleplayScenarioSchema,
+            partialJson =>
+            {
+                if (speculativeTtsTask is not null
+                    || !TryExtractCompletedJsonStringField(partialJson, "openingLineEs", out var extractedOpening)
+                    || string.IsNullOrWhiteSpace(extractedOpening))
+                {
+                    return;
+                }
+
+                speculativeTtsText = extractedOpening.Trim();
+                speculativeTtsTask = ttsService.SynthesizeMp3Async(
+                    speculativeTtsText,
+                    slow: false,
+                    isOwner: isOwner,
+                    ct);
+            },
             ct);
+        geminiSw.Stop();
 
         var normalizedGoals = scenario.GoalsPl
             .Select(g => g.Trim())
@@ -66,11 +91,24 @@ public sealed class SessionService(
             scenario.OpeningLineEs.Trim(),
             string.IsNullOrWhiteSpace(scenario.OpeningLinePl) ? string.Empty : scenario.OpeningLinePl.Trim());
 
-        var openingAudio = await ttsService.SynthesizeMp3Async(
+        var ttsWaitSw = Stopwatch.StartNew();
+        var (openingAudio, usedSpeculativeTts) = await ResolveSpeculativeAudioAsync(
+            speculativeTtsTask,
+            speculativeTtsText,
             normalizedScenario.OpeningLineEs,
-            slow: false,
-            isOwner: isOwner,
+            isOwner,
             ct);
+        ttsWaitSw.Stop();
+
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation(
+                "RoleplayStart pipeline: geminiMs={GeminiMs}, ttsWaitMs={TtsWaitMs}, speculativeTts={Speculative}, totalMs={TotalMs}",
+                geminiSw.ElapsedMilliseconds,
+                ttsWaitSw.ElapsedMilliseconds,
+                usedSpeculativeTts,
+                totalSw.ElapsedMilliseconds);
+        }
 
         if (!isOwner)
         {
@@ -196,6 +234,7 @@ public sealed class SessionService(
             }
         }
 
+        var totalSw = Stopwatch.StartNew();
         var (maxLevel, rawAllowedGrammar) = await GetGrammarGuardrailsAsync(isOwner, ct);
         var allowedGrammar = CompactAllowedGrammar(topic, rawAllowedGrammar);
         var activeWeakSpots = await GetActiveWeakSpotsAsync(isOwner, ct);
@@ -212,28 +251,90 @@ public sealed class SessionService(
             activeWeakSpots);
 
         var contents = BuildRoleplayTurnContents(recentHistory, audioPart);
-        var turnOutput = await geminiService.GenerateStructuredAsync<RoleplayTurnModelOutput>(
+
+        // Trigger Azure TTS in parallel the millisecond userTranscript is non-empty and assistantReplyEs completes in SSE.
+        Task<byte[]>? speculativeTtsTask = null;
+        string? speculativeTtsText = null;
+        var geminiSw = Stopwatch.StartNew();
+        var turnOutput = await geminiService.GenerateStructuredStreamingAsync<RoleplayTurnModelOutput>(
             GeminiTaskProfile.FastTurn,
             systemInstruction,
             contents,
             GeminiSchemas.RoleplayTurnSchema,
+            partialJson =>
+            {
+                if (speculativeTtsTask is not null
+                    || !TryExtractCompletedJsonStringField(partialJson, "userTranscript", out var rawTranscript)
+                    || string.IsNullOrWhiteSpace(SanitizeUserTranscript(rawTranscript))
+                    || !TryExtractCompletedJsonStringField(partialJson, "assistantReplyEs", out var extractedReply)
+                    || string.IsNullOrWhiteSpace(extractedReply))
+                {
+                    return;
+                }
+
+                speculativeTtsText = extractedReply.Trim();
+                speculativeTtsTask = ttsService.SynthesizeMp3Async(
+                    speculativeTtsText,
+                    slow: false,
+                    isOwner: isOwner,
+                    ct);
+            },
             ct);
+        geminiSw.Stop();
 
         var assistantReplyEs = turnOutput.AssistantReplyEs.Trim();
         var assistantReplyPl = string.IsNullOrWhiteSpace(turnOutput.AssistantReplyPl)
             ? string.Empty
             : turnOutput.AssistantReplyPl.Trim();
         var userTranscript = SanitizeUserTranscript(turnOutput.UserTranscript);
+
+        // If no intelligible speech was detected, ask learner to retry without recording mistakes or burning TTS quota.
+        if (string.IsNullOrWhiteSpace(userTranscript))
+        {
+            ObserveFaultedTask(speculativeTtsTask);
+            if (logger.IsEnabled(LogLevel.Information))
+            {
+                logger.LogInformation(
+                    "RoleplayTurn no_speech: audioBytes={AudioBytes}, geminiMs={GeminiMs}, totalMs={TotalMs}",
+                    input.AudioBytes.Length,
+                    geminiSw.ElapsedMilliseconds,
+                    totalSw.ElapsedMilliseconds);
+            }
+
+            return new RoleplayTurnResponse(
+                string.Empty,
+                string.Empty,
+                string.Empty,
+                string.Empty,
+                [],
+                false,
+                new SilentAuditNoteDto(false));
+        }
+
         var validNewGoals = turnOutput.NewlyCompletedGoalIndexes
             .Where(idx => idx >= 0 && idx < scenario.GoalsPl.Count && !completedGoalIndexes.Contains(idx))
             .Distinct()
             .ToList();
 
-        var audioBytes = await ttsService.SynthesizeMp3Async(
+        var ttsWaitSw = Stopwatch.StartNew();
+        var (audioBytes, usedSpeculativeTts) = await ResolveSpeculativeAudioAsync(
+            speculativeTtsTask,
+            speculativeTtsText,
             assistantReplyEs,
-            slow: false,
-            isOwner: isOwner,
+            isOwner,
             ct);
+        ttsWaitSw.Stop();
+
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation(
+                "RoleplayTurn pipeline: audioBytes={AudioBytes}, geminiMs={GeminiMs}, ttsWaitMs={TtsWaitMs}, speculativeTts={Speculative}, totalMs={TotalMs}",
+                input.AudioBytes.Length,
+                geminiSw.ElapsedMilliseconds,
+                ttsWaitSw.ElapsedMilliseconds,
+                usedSpeculativeTts,
+                totalSw.ElapsedMilliseconds);
+        }
 
         var auditNote = NormalizeSilentAuditNote(turnOutput.SilentAuditNote);
 
@@ -382,11 +483,12 @@ public sealed class SessionService(
             .ToList();
 
         var systemInstruction = BuildDrillStartPrompt(topic, maxLevel, allowedGrammar, topicVocab, activeWeakSpots);
-        var batch = await geminiService.GenerateStructuredAsync<DrillBatchModelOutput>(
+        var batch = await geminiService.GenerateStructuredStreamingAsync<DrillBatchModelOutput>(
             GeminiTaskProfile.HeavyPlanning,
             systemInstruction,
             [new GeminiContentTurn("user", [GeminiInputPart.FromText("Generate 8-10 Polish-to-Spanish spoken translation drill items.")])],
             GeminiSchemas.DrillBatchSchema,
+            onPartialJsonUpdated: null,
             ct);
 
         var validWeakSpotIds = activeWeakSpots.Select(w => w.Id).ToHashSet();
@@ -460,29 +562,92 @@ public sealed class SessionService(
             }
         }
 
+        var totalSw = Stopwatch.StartNew();
         var systemInstruction = BuildDrillEvaluatePrompt();
         var userPrompt =
-            $"Polish prompt to translate: \"{input.PolishPrompt.Trim()}\"\nReference European Spanish answer: \"{input.ReferenceSpanish.Trim()}\"\nEvaluate the learner's spoken Spanish audio clip strictly and return JSON.";
+            $"PL: \"{input.PolishPrompt.Trim()}\"\nREF_ES: \"{input.ReferenceSpanish.Trim()}\"\nEvaluate learner audio strictly in JSON.";
 
-        var evaluation = await geminiService.GenerateStructuredAsync<DrillEvaluationModelOutput>(
+        // Trigger Azure TTS in parallel the millisecond userTranscript is non-empty and optimalSpanish closes in SSE.
+        Task<byte[]>? speculativeTtsTask = null;
+        string? speculativeTtsText = null;
+        var geminiSw = Stopwatch.StartNew();
+        var evaluation = await geminiService.GenerateStructuredStreamingAsync<DrillEvaluationModelOutput>(
             GeminiTaskProfile.FastEvaluation,
             systemInstruction,
             [new GeminiContentTurn("user", [GeminiInputPart.FromText(userPrompt), audioPart])],
             GeminiSchemas.DrillEvaluationSchema,
+            partialJson =>
+            {
+                if (speculativeTtsTask is not null
+                    || !TryExtractCompletedJsonStringField(partialJson, "userTranscript", out var rawTranscript)
+                    || string.IsNullOrWhiteSpace(SanitizeUserTranscript(rawTranscript))
+                    || !TryExtractCompletedJsonStringField(partialJson, "optimalSpanish", out var extractedOptimal)
+                    || string.IsNullOrWhiteSpace(extractedOptimal))
+                {
+                    return;
+                }
+
+                speculativeTtsText = extractedOptimal.Trim();
+                speculativeTtsTask = ttsService.SynthesizeMp3Async(
+                    speculativeTtsText,
+                    slow: false,
+                    isOwner: isOwner,
+                    ct);
+            },
             ct);
+        geminiSw.Stop();
+
+        var userTranscript = SanitizeUserTranscript(evaluation.UserTranscript);
+
+        // If the audio contained silence or no intelligible speech, prompt for a clean retry without penalizing score or WeakSpots.
+        if (string.IsNullOrWhiteSpace(userTranscript))
+        {
+            ObserveFaultedTask(speculativeTtsTask);
+            if (logger.IsEnabled(LogLevel.Information))
+            {
+                logger.LogInformation(
+                    "DrillEvaluate no_speech: audioBytes={AudioBytes}, geminiMs={GeminiMs}, totalMs={TotalMs}",
+                    input.AudioBytes.Length,
+                    geminiSw.ElapsedMilliseconds,
+                    totalSw.ElapsedMilliseconds);
+            }
+
+            return new DrillEvaluateResponse(
+                string.Empty,
+                "no_speech",
+                string.Empty,
+                string.Empty,
+                "Nie usłyszałam Twojej wypowiedzi. Spróbuj nagrać to zdanie ponownie.",
+                new GrammarCardDto(string.Empty, string.Empty),
+                null);
+        }
 
         var optimalSpanish = evaluation.OptimalSpanish.Trim();
-        var audioBytes = await ttsService.SynthesizeMp3Async(
+        var ttsWaitSw = Stopwatch.StartNew();
+        var (audioBytes, usedSpeculativeTts) = await ResolveSpeculativeAudioAsync(
+            speculativeTtsTask,
+            speculativeTtsText,
             optimalSpanish,
-            slow: false,
-            isOwner: isOwner,
+            isOwner,
             ct);
+        ttsWaitSw.Stop();
+
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation(
+                "DrillEvaluate pipeline: audioBytes={AudioBytes}, geminiMs={GeminiMs}, ttsWaitMs={TtsWaitMs}, speculativeTts={Speculative}, totalMs={TotalMs}",
+                input.AudioBytes.Length,
+                geminiSw.ElapsedMilliseconds,
+                ttsWaitSw.ElapsedMilliseconds,
+                usedSpeculativeTts,
+                totalSw.ElapsedMilliseconds);
+        }
 
         var normalizedVerdict = evaluation.Verdict.Trim().ToLowerInvariant();
         var normalizedWeakSpot = NormalizeWeakSpotNote(evaluation.WeakSpot);
 
         var response = new DrillEvaluateResponse(
-            evaluation.UserTranscript.Trim(),
+            userTranscript,
             normalizedVerdict,
             optimalSpanish,
             Convert.ToBase64String(audioBytes),
@@ -771,30 +936,24 @@ public sealed class SessionService(
         List<WeakSpot> weakSpots)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("You are roleplaying a live spoken European Spanish (es-ES) conversation with a Polish learner.");
-        sb.AppendLine($"PERSONA (aiRole): {scenario.AiRole}");
-        sb.AppendLine($"SCENARIO: {scenario.ScenarioTitlePl} - {scenario.SettingPl}");
-        sb.AppendLine($"MAX_LEVEL: {maxLevel}");
-        sb.AppendLine($"ALLOWED_GRAMMAR: {string.Join(", ", allowedGrammar)}");
-        sb.AppendLine("FORBIDDEN: NEVER use vocabulary or grammar above level A2. Do NOT use Pluscuamperfecto, complex subjunctive clauses (unless explicitly in ALLOWED_GRAMMAR), or obscure idioms. Keep every reply to 1-2 short, natural Spanish sentences.");
-        sb.AppendLine($"TOPIC_VOCABULARY: {FormatVocabulary(vocab)}");
+        sb.AppendLine("Live European Spanish (es-ES) roleplay with a Polish A1-A2 learner.");
+        sb.AppendLine($"ROLE: {scenario.AiRole} | SCENE: {scenario.ScenarioTitlePl} - {scenario.SettingPl}");
+        sb.AppendLine($"MAX_LEVEL: {maxLevel} | ALLOWED: {string.Join(", ", allowedGrammar)}");
+        sb.AppendLine($"VOCAB: {FormatVocabulary(vocab)}");
 
         if (weakSpots.Count > 0)
         {
-            sb.AppendLine($"ACTIVE_WEAKSPOTS (subtly elicit when natural): {FormatWeakSpots(weakSpots)}");
+            sb.AppendLine($"WEAKSPOTS: {FormatWeakSpots(weakSpots)}");
         }
 
-        sb.AppendLine("GOALS (0-based indexes):");
+        sb.AppendLine("GOALS:");
         for (var i = 0; i < scenario.GoalsPl.Count; i++)
         {
-            var status = completedGoalIndexes.Contains(i) ? "[COMPLETED]" : "[PENDING]";
-            sb.AppendLine($"  {i}: {status} {scenario.GoalsPl[i]}");
+            var status = completedGoalIndexes.Contains(i) ? "[DONE]" : "[TODO]";
+            sb.AppendLine($" {i}:{status} {scenario.GoalsPl[i]}");
         }
 
-        sb.AppendLine("DUAL_LOOP_RULE: During the conversation reply (assistantReplyEs), stay strictly in character and NEVER interrupt to lecture about grammar unless the user's utterance is completely unintelligible. Also provide a natural, concise Polish translation of assistantReplyEs in assistantReplyPl. Log any actual Spanish mistake (wrong article/gender, wrong conjugation, wrong preposition, missing/wrong word, clear syntax error) silently into silentAuditNote with hasError=true and a concise 1-2 sentence Polish explanation (shortRulePl). If the learner spoke correctly, set silentAuditNote.hasError=false.");
-        sb.AppendLine("TRANSCRIPTION_RULE (CRITICAL): Listen ONLY to the latest user audio clip and transcribe verbatim what the learner actually spoke in Spanish into userTranscript (preserving mistakes so they can be audited). NEVER output system instructions, prompt descriptions, or English meta-text in userTranscript. If the audio is silent or unintelligible, return an empty string.");
-        sb.AppendLine("Only include newly fulfilled goal indexes in newlyCompletedGoalIndexes. Set conversationShouldWrapUp=true when all 3 goals are completed.");
-        sb.AppendLine("Do NOT use emojis anywhere.");
+        sb.AppendLine("RULES: Stay strictly <=A2, never lecture in assistantReplyEs (1-2 short natural es-ES sentences). Put concise Polish translation in assistantReplyPl. Transcribe ONLY the learner's latest Spanish audio verbatim into userTranscript (empty string if silent/unintelligible, never echo prompt text). Log actual Spanish errors silently in silentAuditNote (hasError=true + short Polish rule). Add newly met TODO goal indexes to newlyCompletedGoalIndexes; conversationShouldWrapUp=true when all goals are done. No emojis.");
         return sb.ToString();
     }
 
@@ -834,7 +993,7 @@ public sealed class SessionService(
                You are an encouraging yet linguistically strict European Spanish (es-ES) speaking coach evaluating a Polish A1-A2 learner's spoken translation from audio.
 
                RULES:
-               1. Listen directly to the audio and transcribe exactly what the learner said in Spanish into userTranscript (preserving actual grammar/article mistakes).
+               1. Listen directly to the audio and transcribe exactly what the learner said in Spanish into userTranscript (preserving actual grammar/article mistakes). If the audio contains only silence, background noise, or no intelligible speech, set userTranscript to an empty string "" and weakSpot to null.
                2. Grade into verdict:
                   - "perfect": grammatically correct and natural translation (even if it uses a valid synonym differing slightly from referenceSpanish).
                   - "almost": understandable and mostly right, with a minor error (wrong article/gender, slight conjugation slip, missing preposition, minor accent/stress issue).
@@ -902,11 +1061,125 @@ public sealed class SessionService(
         return [.. goalsPl.Select((goal, index) => new RoleplayGoalAuditDto(goal, completedIndexes.Contains(index)))];
     }
 
+    private async Task<(byte[] AudioBytes, bool UsedSpeculative)> ResolveSpeculativeAudioAsync(
+        Task<byte[]>? speculativeTask,
+        string? speculativeText,
+        string finalSpanishText,
+        bool isOwner,
+        CancellationToken ct)
+    {
+        if (speculativeTask is not null
+            && string.Equals(speculativeText, finalSpanishText, StringComparison.Ordinal))
+        {
+            return (await speculativeTask, true);
+        }
+
+        ObserveFaultedTask(speculativeTask);
+        var fresh = await ttsService.SynthesizeMp3Async(finalSpanishText, slow: false, isOwner: isOwner, ct);
+        return (fresh, false);
+    }
+
+    private static void ObserveFaultedTask(Task? task)
+    {
+        if (task is not null)
+        {
+            _ = task.ContinueWith(
+                static t => _ = t.Exception,
+                CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+        }
+    }
+
+    // Extracts a completed, properly unescaped JSON string property from an incremental SSE JSON buffer.
+    private static bool TryExtractCompletedJsonStringField(string partialJson, string propertyName, out string value)
+    {
+        value = string.Empty;
+        var keyToken = $"\"{propertyName}\"";
+        var keyIndex = partialJson.IndexOf(keyToken, StringComparison.Ordinal);
+        if (keyIndex < 0)
+        {
+            return false;
+        }
+
+        var idx = keyIndex + keyToken.Length;
+        while (idx < partialJson.Length && char.IsWhiteSpace(partialJson[idx]))
+        {
+            idx++;
+        }
+
+        if (idx >= partialJson.Length || partialJson[idx] != ':')
+        {
+            return false;
+        }
+
+        idx++;
+        while (idx < partialJson.Length && char.IsWhiteSpace(partialJson[idx]))
+        {
+            idx++;
+        }
+
+        if (idx >= partialJson.Length || partialJson[idx] != '"')
+        {
+            return false;
+        }
+
+        var valueStart = idx;
+        idx++;
+        var escaped = false;
+        while (idx < partialJson.Length)
+        {
+            var ch = partialJson[idx];
+            if (escaped)
+            {
+                escaped = false;
+                idx++;
+                continue;
+            }
+
+            switch (ch)
+            {
+                case '\\':
+                    escaped = true;
+                    break;
+                case '"':
+                {
+                    var rawQuoted = partialJson[valueStart..(idx + 1)];
+                    try
+                    {
+                        value = JsonSerializer.Deserialize<string>(rawQuoted) ?? string.Empty;
+                        return true;
+                    }
+                    catch (JsonException)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            idx++;
+        }
+
+        return false;
+    }
+
     private static string SanitizeUserTranscript(string? transcript)
     {
         var trimmed = transcript?.Trim() ?? string.Empty;
-        if (trimmed.Contains("silentAuditNote", StringComparison.OrdinalIgnoreCase)
+        if (trimmed.Length == 0
+            || trimmed.Contains("silentAuditNote", StringComparison.OrdinalIgnoreCase)
             || trimmed.Contains("Respond in character", StringComparison.OrdinalIgnoreCase))
+        {
+            return string.Empty;
+        }
+
+        var normalized = trimmed.Trim('(', ')', '[', ']', '.', ' ', '!');
+        if (normalized.Equals("silence", StringComparison.OrdinalIgnoreCase)
+            || normalized.Equals("no speech", StringComparison.OrdinalIgnoreCase)
+            || normalized.Equals("inaudible", StringComparison.OrdinalIgnoreCase)
+            || normalized.Equals("unintelligible", StringComparison.OrdinalIgnoreCase)
+            || normalized.Equals("cisza", StringComparison.OrdinalIgnoreCase)
+            || normalized.Equals("brak mowy", StringComparison.OrdinalIgnoreCase))
         {
             return string.Empty;
         }

@@ -267,7 +267,7 @@ export function RoleplayPage({
       }
 
       triggerAutoPlay(response.audioBase64);
-      await onRefreshAuth();
+      void onRefreshAuth();
     } catch (err) {
       onNotify(getFriendlyErrorMessage(err), 'error');
     } finally {
@@ -305,10 +305,20 @@ export function RoleplayPage({
 
       const response = await api.sendRoleplayTurn(formData);
 
+      // If no speech was detected, ask the learner to repeat cleanly without adding empty bubbles or mistakes.
+      if (!response.userTranscript.trim()) {
+        onNotify(
+          'Nie usłyszałam Twojej wypowiedzi. Sprawdź mikrofon i spróbuj powiedzieć zdanie jeszcze raz.',
+          'warning',
+        );
+        void onRefreshAuth();
+        return;
+      }
+
       const userBubble: ChatMessageItem = {
         id: crypto.randomUUID(),
         role: 'User',
-        transcript: response.userTranscript || '(Nie rozpoznano wypowiedzi)',
+        transcript: response.userTranscript,
       };
       const assistantBubble: ChatMessageItem = {
         id: crypto.randomUUID(),
@@ -355,7 +365,7 @@ export function RoleplayPage({
       }
 
       triggerAutoPlay(response.audioBase64);
-      await onRefreshAuth();
+      void onRefreshAuth();
     } catch (err) {
       onNotify(getFriendlyErrorMessage(err), 'error');
     } finally {
@@ -478,16 +488,23 @@ export function RoleplayPage({
               />
             </div>
 
-            <div className="relative z-10 flex items-center justify-between gap-3 border-t border-[#E4E4E7] pt-4">
-              <span className="hidden font-mono text-[10px] uppercase tracking-[0.14em] text-[#6B7280] sm:inline">
-                {selectedTopic ? `POZIOM ${selectedTopic.level}` : 'TRYB LOSOWY A1–A2'}
-              </span>
+            <div className="relative z-10 flex flex-col items-center gap-3 border-t border-[#E4E4E7] pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-1 items-center justify-center">
+                <span className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.15em] text-[#52525B]">
+                  <span>{selectedTopic ? 'POZIOM' : 'TRYB LOSOWY'}</span>
+                  <span
+                    className="inline-block h-3.5 w-px rotate-[22deg] bg-gradient-to-b from-transparent via-[#A1A1AA] to-transparent"
+                    aria-hidden="true"
+                  />
+                  <span className="vice-gradient-text-flow">{selectedTopic ? selectedTopic.level : 'A1–A2'}</span>
+                </span>
+              </div>
 
               <button
                 type="button"
                 onClick={() => void handleStart()}
                 disabled={starting || (!isOwner && !sandboxAvailable)}
-                className="studio-btn-primary inline-flex w-full items-center justify-center gap-2 px-6 py-2.5 text-sm sm:w-auto"
+                className="studio-btn-primary inline-flex w-full shrink-0 items-center justify-center gap-2 px-6 py-2.5 text-sm sm:w-auto"
               >
                 {starting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -575,8 +592,8 @@ export function RoleplayPage({
         onFinish={() => void handleFinish()}
       />
 
-      {/* Open-canvas conversation feed & post-session audit report flowing on full-page scroll */}
-      <section className="min-h-[38vh] space-y-4 py-1">
+      {/* Open-canvas conversation feed & post-session audit report with clear non-overlapping spacing */}
+      <section className="min-h-[38vh] space-y-4 pt-1 pb-6">
         {messages.map((message) => {
           if (message.role === 'User') {
             return (
@@ -787,6 +804,7 @@ export function RoleplayPage({
             onRecordingChange={setIsRecording}
             onAudioLevelChange={setAudioLevel}
             onAudioReady={(blob, mimeType) => void handleAudioReady(blob, mimeType)}
+            onNotice={(msg) => onNotify(msg, 'warning')}
             onError={(msg) => onNotify(msg, 'error')}
           />
         </footer>

@@ -2,52 +2,79 @@ import { useEffect, useState } from 'react';
 import { VolumeX } from 'lucide-react';
 import { soundEngine, type SoundPreferences } from '../api/soundEngine';
 
-// Unified floating bottom-right audio toggle capsule with animated Vice equalizer bars and uniform hover behavior.
+// Unified floating bottom-right audio toggle capsule with autoplay-aware equalizer state and instant gesture unlock.
 export function SoundDock() {
   const [prefs, setPrefs] = useState<SoundPreferences>(() => soundEngine.getPreferences());
 
   useEffect(() => {
+    soundEngine.prefetchAmbient();
     const unsubscribe = soundEngine.subscribe(setPrefs);
 
-    const handleFirstGesture = () => {
-      soundEngine.unlockFromGesture();
-      window.removeEventListener('pointerdown', handleFirstGesture);
-      window.removeEventListener('keydown', handleFirstGesture);
+    const handleUserGesture = () => {
+      if (soundEngine.unlockFromGesture()) {
+        window.removeEventListener('click', handleUserGesture);
+        window.removeEventListener('keydown', handleUserGesture);
+        window.removeEventListener('touchstart', handleUserGesture);
+      }
     };
 
-    window.addEventListener('pointerdown', handleFirstGesture, { passive: true });
-    window.addEventListener('keydown', handleFirstGesture, { passive: true });
+    window.addEventListener('click', handleUserGesture, { passive: true });
+    window.addEventListener('keydown', handleUserGesture, { passive: true });
+    window.addEventListener('touchstart', handleUserGesture, { passive: true });
 
     return () => {
       unsubscribe();
-      window.removeEventListener('pointerdown', handleFirstGesture);
-      window.removeEventListener('keydown', handleFirstGesture);
+      window.removeEventListener('click', handleUserGesture);
+      window.removeEventListener('keydown', handleUserGesture);
+      window.removeEventListener('touchstart', handleUserGesture);
     };
   }, []);
 
-  const isPlayingSound = !prefs.muted;
+  const isEnabled = !prefs.muted;
+  const isActivelyPlaying = prefs.isActive;
 
   return (
     <button
       type="button"
-      onClick={() => soundEngine.toggleMute()}
-      title={isPlayingSound ? 'Wycisz muzykę i efekty dźwiękowe' : 'Włącz muzykę i efekty dźwiękowe'}
-      aria-label={isPlayingSound ? 'Wycisz dźwięki aplikacji' : 'Włącz dźwięki aplikacji'}
-      aria-pressed={isPlayingSound}
+      onClick={(event) => {
+        event.stopPropagation();
+        soundEngine.toggleMute();
+      }}
+      title={
+        !isEnabled
+          ? 'Włącz muzykę i efekty dźwiękowe'
+          : isActivelyPlaying
+            ? 'Wycisz muzykę i efekty dźwiękowe'
+            : 'Kliknij, aby uruchomić dźwięk'
+      }
+      aria-label={isEnabled ? 'Wycisz dźwięki aplikacji' : 'Włącz dźwięki aplikacji'}
+      aria-pressed={isActivelyPlaying}
       className="studio-access-capsule fixed right-4 bottom-4 z-40 inline-flex w-fit items-center gap-2.5 rounded-full px-3.5 py-2 text-white shadow-[0_14px_30px_-14px_rgba(9,9,11,0.55)] sm:right-5 sm:bottom-5"
     >
-      {isPlayingSound ? (
+      {isEnabled ? (
         <span className="flex h-3.5 items-end gap-[2.5px]" aria-hidden="true">
-          <span className="sound-eq-bar sound-eq-bar-1 w-[2.5px] rounded-full vice-gradient-bg" />
-          <span className="sound-eq-bar sound-eq-bar-2 w-[2.5px] rounded-full vice-gradient-bg" />
-          <span className="sound-eq-bar sound-eq-bar-3 w-[2.5px] rounded-full vice-gradient-bg" />
+          <span
+            className={`w-[2.5px] rounded-full vice-gradient-bg ${
+              isActivelyPlaying ? 'sound-eq-bar sound-eq-bar-1' : 'h-[5px] opacity-55'
+            }`}
+          />
+          <span
+            className={`w-[2.5px] rounded-full vice-gradient-bg ${
+              isActivelyPlaying ? 'sound-eq-bar sound-eq-bar-2' : 'h-[9px] opacity-55'
+            }`}
+          />
+          <span
+            className={`w-[2.5px] rounded-full vice-gradient-bg ${
+              isActivelyPlaying ? 'sound-eq-bar sound-eq-bar-3' : 'h-[6px] opacity-55'
+            }`}
+          />
         </span>
       ) : (
         <VolumeX className="h-3.5 w-3.5 text-zinc-400" />
       )}
 
       <span className="font-mono text-[10px] font-medium uppercase tracking-wider">
-        {isPlayingSound ? 'Audio' : 'Cisza'}
+        {isEnabled ? 'Audio' : 'Cisza'}
       </span>
     </button>
   );

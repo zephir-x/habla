@@ -57,6 +57,7 @@ public static class GeminiSchemas
             "openingLineEs": { "type": "STRING" },
             "openingLinePl": { "type": "STRING" }
           },
+          "propertyOrdering": ["openingLineEs", "openingLinePl", "scenarioTitlePl", "settingPl", "aiRole", "goalsPl"],
           "required": ["scenarioTitlePl", "settingPl", "aiRole", "goalsPl", "openingLineEs", "openingLinePl"]
         }
         """);
@@ -90,6 +91,7 @@ public static class GeminiSchemas
               "required": ["hasError"]
             }
           },
+          "propertyOrdering": ["userTranscript", "assistantReplyEs", "assistantReplyPl", "newlyCompletedGoalIndexes", "conversationShouldWrapUp", "silentAuditNote"],
           "required": ["userTranscript", "assistantReplyEs", "assistantReplyPl", "newlyCompletedGoalIndexes", "conversationShouldWrapUp"]
         }
         """);
@@ -151,6 +153,7 @@ public static class GeminiSchemas
               "required": ["category", "userMistake", "correctForm", "shortRulePl"]
             }
           },
+          "propertyOrdering": ["userTranscript", "verdict", "optimalSpanish", "feedbackPl", "grammarCard", "weakSpot"],
           "required": ["userTranscript", "verdict", "optimalSpanish", "feedbackPl", "grammarCard"]
         }
         """);

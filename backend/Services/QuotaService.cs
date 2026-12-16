@@ -96,12 +96,20 @@ public sealed class QuotaService(
 
     public async Task<bool> IsSandboxTtsAvailableAsync(CancellationToken ct = default)
     {
-        var dateUtc = GetTodayUtc();
-        var dailyCounter = await db.DailyUsageCounters
-            .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.DateUtc == dateUtc, ct);
+        await WriteGate.WaitAsync(ct);
+        try
+        {
+            var dateUtc = GetTodayUtc();
+            var dailyCounter = await db.DailyUsageCounters
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.DateUtc == dateUtc, ct);
 
-        return (dailyCounter?.SandboxTtsChars ?? 0) < _options.MaxDailyTtsChars;
+            return (dailyCounter?.SandboxTtsChars ?? 0) < _options.MaxDailyTtsChars;
+        }
+        finally
+        {
+            WriteGate.Release();
+        }
     }
 
     public async Task RecordTtsUsageAsync(int charCount, bool isOwner, CancellationToken ct = default)

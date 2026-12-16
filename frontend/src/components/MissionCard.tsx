@@ -16,7 +16,7 @@ interface MissionCardProps {
   onFinish: () => void;
 }
 
-// Standalone open-canvas Roleplay stage keeping mascot, scenario details, actions, and 3 mission goals pinned while chat scrolls.
+// Standalone open-canvas Roleplay stage displaying mascot, scenario details, actions, and 3 mission goals above chat without overlap.
 export function MissionCard({
   scenario,
   topicTitle,
@@ -34,7 +34,7 @@ export function MissionCard({
   const totalGoals = scenario.goalsPl.length;
 
   return (
-    <section className="studio-frame vice-hairline-top overflow-hidden md:sticky md:top-[65px] md:z-20">
+    <section className="studio-frame vice-hairline-top overflow-hidden">
       {/* Subtle diffused Vice halo anchored softly behind the mascot zone */}
       <div
         className="studio-ambient-orb pointer-events-none absolute -top-12 -left-10 h-44 w-44 rounded-full"

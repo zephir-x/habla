@@ -10,11 +10,14 @@ interface VoiceRecorderProps {
   onRecordingChange?: (isRecording: boolean) => void;
   onAudioLevelChange?: (level: number) => void;
   onAudioReady: (blob: Blob, mimeType: string) => void;
+  onNotice?: (message: string) => void;
   onError?: (message: string) => void;
 }
 
 const MAX_RECORDING_SECONDS = 40;
 const MIN_RECORDING_MS = 350;
+const MIN_SPEECH_PEAK_LEVEL = 0.03;
+const SPEECH_AUDIO_BITRATE_BPS = 24000;
 const METER_BARS = [0.45, 0.72, 0.92, 1, 0.85, 0.95, 1, 0.88, 0.96, 0.8, 0.65, 0.45];
 
 function negotiateAudioMimeType(): string {
@@ -49,6 +52,7 @@ export function VoiceRecorder({
   onRecordingChange,
   onAudioLevelChange,
   onAudioReady,
+  onNotice,
   onError,
 }: VoiceRecorderProps) {
   const [isRecording, setIsRecording] = useState(false);
@@ -59,6 +63,8 @@ export function VoiceRecorder({
   const isRecordingRef = useRef(false);
   const startedBySpaceRef = useRef(false);
   const startTimestampRef = useRef(0);
+  const peakMicLevelRef = useRef(0);
+  const analyserReadyRef = useRef(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -133,17 +139,31 @@ export function VoiceRecorder({
     audioPlayback.unlock();
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          channelCount: 1,
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
       const negotiatedMime = negotiateAudioMimeType();
-      const recorder = negotiatedMime
-        ? new MediaRecorder(stream, { mimeType: negotiatedMime })
-        : new MediaRecorder(stream);
+      let recorder: MediaRecorder;
+      try {
+        recorder = negotiatedMime
+          ? new MediaRecorder(stream, { mimeType: negotiatedMime, audioBitsPerSecond: SPEECH_AUDIO_BITRATE_BPS })
+          : new MediaRecorder(stream, { audioBitsPerSecond: SPEECH_AUDIO_BITRATE_BPS });
+      } catch {
+        recorder = negotiatedMime ? new MediaRecorder(stream, { mimeType: negotiatedMime }) : new MediaRecorder(stream);
+      }
 
       mediaStreamRef.current = stream;
       mediaRecorderRef.current = recorder;
       chunksRef.current = [];
       mimeTypeRef.current = recorder.mimeType || negotiatedMime || 'audio/webm';
       startTimestampRef.current = Date.now();
+      peakMicLevelRef.current = 0;
+      analyserReadyRef.current = false;
       stopLockRef.current = false;
 
       recorder.ondataavailable = (event: BlobEvent) => {
@@ -156,20 +176,35 @@ export function VoiceRecorder({
         const elapsedMs = Date.now() - startTimestampRef.current;
         const detectedMime = mimeTypeRef.current;
         const recordedChunks = chunksRef.current;
+        const measuredPeak = peakMicLevelRef.current;
+        const analyserWasActive = analyserReadyRef.current;
         chunksRef.current = [];
         mediaRecorderRef.current = null;
 
         cleanupResources();
         stopLockRef.current = false;
 
+        const reportRetryNotice = (msg: string) => {
+          if (onNotice) {
+            onNotice(msg);
+          } else {
+            onError?.(msg);
+          }
+        };
+
         if (elapsedMs < MIN_RECORDING_MS || recordedChunks.length === 0) {
-          onError?.('Nagranie było zbyt krótkie. Przytrzymaj lub mów chwilę dłużej.');
+          reportRetryNotice('Nagranie było zbyt krótkie. Przytrzymaj chwilę dłużej i spróbuj ponownie.');
           return;
         }
 
         const blob = new Blob(recordedChunks, { type: detectedMime });
         if (blob.size === 0) {
-          onError?.('Nie udało się zarejestrować dźwięku. Sprawdź mikrofon.');
+          reportRetryNotice('Nie zarejestrowano dźwięku. Sprawdź mikrofon i spróbuj ponownie.');
+          return;
+        }
+
+        if (analyserWasActive && measuredPeak < MIN_SPEECH_PEAK_LEVEL) {
+          reportRetryNotice('Nie usłyszałam Twojego głosu. Sprawdź mikrofon i spróbuj nagrać ponownie.');
           return;
         }
 
@@ -189,6 +224,7 @@ export function VoiceRecorder({
           audioContextRef.current = ctx;
 
           const data = new Uint8Array(analyser.frequencyBinCount);
+          analyserReadyRef.current = true;
           const sampleLevel = () => {
             if (!isRecordingRef.current) {
               return;
@@ -201,6 +237,9 @@ export function VoiceRecorder({
             }
             const rms = Math.sqrt(sumSq / data.length);
             const level = Math.min(1, rms * 3.8);
+            if (level > peakMicLevelRef.current) {
+              peakMicLevelRef.current = level;
+            }
             setMicLevel(level);
             onAudioLevelChange?.(level);
             rafRef.current = requestAnimationFrame(sampleLevel);
@@ -236,7 +275,7 @@ export function VoiceRecorder({
         onError?.('Nie udało się uruchomić nagrywania mikrofonu.');
       }
     }
-  }, [cleanupResources, disabled, onAudioLevelChange, onAudioReady, onError, onRecordingChange, stopRecording]);
+  }, [cleanupResources, disabled, onAudioLevelChange, onAudioReady, onError, onNotice, onRecordingChange, stopRecording]);
 
   const cancelRecording = useCallback(() => {
     if (!isRecordingRef.current && !mediaRecorderRef.current && !mediaStreamRef.current) {
