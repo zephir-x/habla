@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Mic, Square } from 'lucide-react';
 import { audioPlayback } from '../api/audioPlayback';
+import { useHasFinePointer } from '../hooks/useHasFinePointer';
 
 interface VoiceRecorderProps {
   disabled?: boolean;
@@ -40,7 +41,7 @@ function isEditableElement(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
 }
 
-// Cross-device voice recorder supporting Spacebar PTT (desktop), Tap-to-Start/Stop (mobile), 40s cap, and stream teardown.
+// Cross-device voice recorder with liquid droplet trigger, Spacebar PTT, mobile tap mode, 40s cap, and stream teardown.
 export function VoiceRecorder({
   disabled = false,
   isActive = true,
@@ -53,6 +54,7 @@ export function VoiceRecorder({
   const [isRecording, setIsRecording] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [micLevel, setMicLevel] = useState(0);
+  const hasFinePointer = useHasFinePointer();
 
   const isRecordingRef = useRef(false);
   const startedBySpaceRef = useRef(false);
@@ -342,13 +344,13 @@ export function VoiceRecorder({
   const remainingSeconds = Math.max(0, Math.ceil(MAX_RECORDING_SECONDS - elapsedSeconds));
 
   return (
-    <div className="flex w-full flex-col items-center gap-3">
-      <div className="relative flex items-center justify-center">
+    <div className="flex w-full flex-col items-center gap-2.5 sm:flex-row sm:justify-between sm:gap-4">
+      <div className="relative flex shrink-0 items-center justify-center">
         {isRecording && (
-          <span
-            className="pointer-events-none absolute -inset-2 rounded-full vice-gradient-bg opacity-35 blur-md animate-vice-pulse"
-            aria-hidden="true"
-          />
+          <>
+            <span className="droplet-ripple" aria-hidden="true" />
+            <span className="droplet-ripple droplet-ripple-delayed" aria-hidden="true" />
+          </>
         )}
 
         <button
@@ -356,10 +358,8 @@ export function VoiceRecorder({
           onClick={handleToggleClick}
           onContextMenu={(event) => event.preventDefault()}
           disabled={disabled}
-          className={`relative z-10 inline-flex items-center gap-2.5 rounded-full px-6 py-3.5 text-sm font-medium shadow-sm transition-all select-none touch-manipulation disabled:cursor-not-allowed disabled:opacity-45 ${
-            isRecording
-              ? 'vice-gradient-bg text-white shadow-md'
-              : 'bg-[#09090B] text-white hover:bg-[#18181B] active:scale-[0.98]'
+          className={`studio-droplet-btn relative z-10 inline-flex items-center gap-2.5 rounded-full px-6 py-3 text-sm font-medium select-none touch-manipulation disabled:cursor-not-allowed disabled:opacity-45 ${
+            isRecording ? 'vice-gradient-flow text-white shadow-md' : 'bg-[#09090B] text-white'
           }`}
         >
           {isRecording ? <Square className="h-4 w-4 fill-current" /> : <Mic className="h-4 w-4" />}
@@ -367,36 +367,40 @@ export function VoiceRecorder({
         </button>
       </div>
 
-      {/* Live microphone level bars and 40s safety progress bar */}
+      {/* Live acoustic meter and 40s cap or subtle keyboard hint */}
       {isRecording ? (
-        <div className="flex w-full max-w-xs flex-col items-center gap-2">
-          <div className="flex h-7 items-center gap-1" aria-hidden="true">
-            {METER_BARS.map((weight, index) => {
-              const barHeight = Math.max(4, Math.round(4 + micLevel * weight * 22));
-              return (
-                <span
-                  key={index}
-                  className="w-1 rounded-full vice-gradient-bg transition-all duration-75"
-                  style={{ height: `${barHeight}px`, opacity: 0.4 + micLevel * 0.6 }}
-                />
-              );
-            })}
+        <div className="flex w-full flex-1 flex-col gap-1.5 sm:max-w-md">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex h-6 items-center gap-1" aria-hidden="true">
+              {METER_BARS.map((weight, index) => {
+                const barHeight = Math.max(4, Math.round(4 + micLevel * weight * 20));
+                return (
+                  <span
+                    key={index}
+                    className="w-1 rounded-full vice-gradient-bg transition-all duration-75"
+                    style={{ height: `${barHeight}px`, opacity: 0.4 + micLevel * 0.6 }}
+                  />
+                );
+              })}
+            </div>
+
+            <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#18181B]">
+              {remainingSeconds}S / {MAX_RECORDING_SECONDS}S
+            </span>
           </div>
 
-          <div className="w-full overflow-hidden rounded-full bg-[#E5E7EB] h-1.5">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E4E4E7]">
             <div
-              className="h-full vice-gradient-bg transition-all duration-100"
+              className="h-full vice-gradient-flow transition-all duration-100"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
-
-          <span className="font-mono text-[11px] uppercase tracking-wider text-[#6B7280]">
-            POZOSTAŁO {remainingSeconds}S / {MAX_RECORDING_SECONDS}S
-          </span>
         </div>
       ) : (
-        <p className="text-center font-mono text-[11px] uppercase tracking-wider text-[#6B7280]">
-          KLIKNIJ ABY NAGRAĆ LUB PRZYTRZYMAJ SPACJĘ (MAX {MAX_RECORDING_SECONDS}S)
+        <p className="text-center font-mono text-[11px] uppercase tracking-[0.12em] text-[#6B7280] sm:text-right">
+          {hasFinePointer
+            ? `KLIKNIJ LUB PRZYTRZYMAJ SPACJĘ (MAX ${MAX_RECORDING_SECONDS}S)`
+            : `DOTKNIJ, ABY NAGRAĆ · DOTKNIJ PONOWNIE, ABY WYSŁAĆ (MAX ${MAX_RECORDING_SECONDS}S)`}
         </p>
       )}
     </div>

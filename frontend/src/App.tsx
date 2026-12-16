@@ -1,17 +1,21 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import {
-  AlertCircle,
   BookOpen,
   Lock,
   LogOut,
   MessageSquare,
-  ShieldCheck,
   Target,
   Zap,
 } from 'lucide-react';
 import { audioPlayback } from './api/audioPlayback';
 import { api, getFriendlyErrorMessage } from './api/client';
+import {
+  NotificationDock,
+  type AppNotification,
+  type NotificationVariant,
+} from './components/NotificationDock';
 import { OwnerLoginModal } from './components/OwnerLoginModal';
+import { StudioCursor } from './components/StudioCursor';
 import { DrillPage } from './pages/DrillPage';
 import { RoleplayPage } from './pages/RoleplayPage';
 import { TopicsPage } from './pages/TopicsPage';
@@ -28,7 +32,7 @@ function clearEphemeralSessionStorage(): void {
   }
 }
 
-// Top-level application shell keeping tab views mounted with isActive guards and dynamic Demo quota limits.
+// Viewport-locked studio shell with signature wordmark, diagonal-slash navbar, obsidian access capsule, and floating notifications.
 export function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('roleplay');
   const [auth, setAuth] = useState<AuthMeResponse>({
@@ -40,8 +44,50 @@ export function App() {
   const [authRevision, setAuthRevision] = useState(0);
   const [topics, setTopics] = useState<TopicDto[]>([]);
   const [loadingBootstrap, setLoadingBootstrap] = useState(true);
-  const [bootstrapError, setBootstrapError] = useState<string | null>(null);
   const [loginModalOpen, setLoginModalOpen] = useState(false);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+
+  const toastTimersRef = useRef<Map<string, number>>(new Map());
+
+  const dismissNotification = useCallback((id: string) => {
+    const timer = toastTimersRef.current.get(id);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      toastTimersRef.current.delete(id);
+    }
+    setNotifications((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const notify = useCallback(
+    (message: string, variant: NotificationVariant = 'error') => {
+      const trimmed = message.trim();
+      if (!trimmed) {
+        return;
+      }
+
+      const durationMs = variant === 'error' || variant === 'warning' ? 8000 : 5000;
+      const id = crypto.randomUUID();
+
+      setNotifications((prev) => {
+        const deduplicated = prev.filter((existing) => existing.message !== trimmed);
+        return [...deduplicated.slice(-2), { id, variant, message: trimmed, durationMs }];
+      });
+
+      const timer = window.setTimeout(() => {
+        dismissNotification(id);
+      }, durationMs);
+      toastTimersRef.current.set(id, timer);
+    },
+    [dismissNotification],
+  );
+
+  useEffect(() => {
+    const timers = toastTimersRef.current;
+    return () => {
+      timers.forEach((timerId) => window.clearTimeout(timerId));
+      timers.clear();
+    };
+  }, []);
 
   const refreshAuth = useCallback(async () => {
     const me = await api.getAuthMe();
@@ -54,17 +100,16 @@ export function App() {
   }, []);
 
   const bootstrap = useCallback(async () => {
-    setBootstrapError(null);
     try {
       const [me, topicList] = await Promise.all([api.getAuthMe(), api.getTopics()]);
       setAuth(me);
       setTopics(topicList);
     } catch (err) {
-      setBootstrapError(getFriendlyErrorMessage(err));
+      notify(getFriendlyErrorMessage(err), 'error');
     } finally {
       setLoadingBootstrap(false);
     }
-  }, []);
+  }, [notify]);
 
   useEffect(() => {
     void bootstrap();
@@ -79,6 +124,7 @@ export function App() {
     clearEphemeralSessionStorage();
     await bootstrap();
     setAuthRevision((prev) => prev + 1);
+    notify('Tryb Właściciela został odblokowany.', 'success');
   };
 
   const handleLogout = async () => {
@@ -90,8 +136,9 @@ export function App() {
       }
       await bootstrap();
       setAuthRevision((prev) => prev + 1);
+      notify('Wylogowano z Trybu Właściciela.', 'info');
     } catch (err) {
-      setBootstrapError(getFriendlyErrorMessage(err));
+      notify(getFriendlyErrorMessage(err), 'error');
     }
   };
 
@@ -105,47 +152,73 @@ export function App() {
   const visibleNavItems = navItems.filter((item) => !item.ownerOnly || auth.isOwner);
 
   return (
-    <div className="relative flex min-h-screen flex-col">
-      {/* Subtle fixed background texture fading smoothly into #FAFAFA from 60% viewport height */}
+    <div className="relative flex h-dvh flex-col overflow-hidden">
+      {/* Lightweight GPU ring cursor and subtle ambient background aura */}
+      <StudioCursor />
+
+      {/* Subtle fixed background texture fading smoothly into #FAFAFA */}
       <div
         className="pointer-events-none fixed inset-0 -z-10 bg-cover bg-top bg-no-repeat bg-pattern-fade"
         style={{ backgroundImage: "url('/bg-pattern.webp')" }}
         aria-hidden="true"
       />
 
-      {/* Clean editorial top navigation header */}
-      <header className="sticky top-0 z-30 border-b border-[#E5E7EB] bg-white/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          {/* Brand with crisp custom logo */}
-          <div className="flex items-center gap-2.5">
+      {/* Pinned editorial studio navbar with handwritten brand wordmark and diagonal-slash tab dividers */}
+      <header className="relative z-30 shrink-0 border-b border-[#E4E4E7] bg-white">
+        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+          {/* Brand lockup */}
+          <div className="flex shrink-0 items-center gap-2.5">
             <img
               src="/logo.webp"
               alt="Logo Habla"
-              width={36}
-              height={36}
-              className="h-9 w-9 shrink-0 object-contain"
+              width={34}
+              height={34}
+              className="h-8 w-8 shrink-0 object-contain sm:h-9 sm:w-9"
             />
-            <span className="text-base font-bold tracking-tight text-[#09090B]">Habla</span>
-            <span className="hidden rounded-md border border-[#E5E7EB] bg-[#FAFAFA] px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-[#6B7280] sm:inline">
-              ES-ES
+            <span className="habla-wordmark pr-1 text-2xl leading-none tracking-normal select-none sm:text-[26px]">
+              Habla
             </span>
           </div>
 
-          {/* Right control: access mode status pill */}
-          <div className="flex items-center gap-2">
+          {/* Desktop diagonal-slash navigation */}
+          <nav className="hidden items-center gap-1 md:flex" aria-label="Tryby aplikacji">
+            {visibleNavItems.map((item, idx) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <Fragment key={item.id}>
+                  {idx > 0 && <span className="studio-nav-slash mx-1.5" aria-hidden="true" />}
+                  <button
+                    type="button"
+                    data-active={isActive}
+                    onClick={() => handleTabChange(item.id)}
+                    className="studio-nav-tab inline-flex shrink-0 items-center gap-1.5 px-3 py-2 text-[13px] font-medium text-[#6B7280]"
+                  >
+                    <Icon className={`h-3.5 w-3.5 ${isActive ? 'text-[#EC4899]' : ''}`} />
+                    <span>{item.label}</span>
+                  </button>
+                </Fragment>
+              );
+            })}
+          </nav>
+
+          {/* Right control: unified obsidian access capsule */}
+          <div className="flex shrink-0 items-center">
             {auth.isOwner ? (
-              <div className="inline-flex items-center gap-1.5">
-                <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-mono text-[11px] font-medium text-[#09090B] vice-pill-border">
-                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                  <span className="hidden sm:inline">Tryb Właściciela</span>
-                  <span className="sm:hidden">Właściciel</span>
-                </span>
+              <div className="studio-access-capsule inline-flex items-center overflow-hidden rounded-full">
+                <div className="inline-flex items-center gap-2 py-1.5 pr-2.5 pl-3.5">
+                  <span className="h-1.5 w-1.5 rounded-full vice-gradient-flow" aria-hidden="true" />
+                  <span className="font-mono text-[11px] font-medium tracking-wider uppercase text-white">
+                    Właściciel
+                  </span>
+                </div>
+                <span className="h-4 w-px bg-zinc-700/80" aria-hidden="true" />
                 <button
                   type="button"
                   onClick={() => void handleLogout()}
                   title="Wyloguj z Trybu Właściciela"
                   aria-label="Wyloguj z Trybu Właściciela"
-                  className="rounded-xl border border-[#E5E7EB] bg-white p-1.5 text-[#52525B] transition-colors hover:border-[#D4D4D8] hover:text-[#09090B]"
+                  className="inline-flex items-center justify-center px-2.5 py-1.5 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                 </button>
@@ -154,62 +227,59 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setLoginModalOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-mono text-[11px] font-medium text-[#09090B] transition-opacity hover:opacity-90 vice-pill-border"
+                className="studio-access-capsule inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 font-mono text-[11px] font-medium tracking-wide"
                 title="Odblokuj Tryb Właściciela"
               >
-                <Lock className="h-3 w-3 text-[#6B7280]" />
+                <Lock className="h-3 w-3 text-[#EC4899]" />
                 <span>
                   {auth.sandboxAvailable
-                    ? `Tryb Demo: ${auth.sandboxRemainingTurns}/${auth.sandboxMaxTurns} tur`
-                    : 'Demo: limit wyczerpany'}
+                    ? `Demo · ${auth.sandboxRemainingTurns}/${auth.sandboxMaxTurns}`
+                    : 'Demo · limit'}
                 </span>
               </button>
             )}
           </div>
         </div>
 
-        {/* Mode switcher tabs */}
-        <nav className="mx-auto flex max-w-5xl items-center gap-1 overflow-x-auto px-4 sm:px-6" aria-label="Tryby aplikacji">
-          {visibleNavItems.map((item) => {
+        {/* Mobile diagonal-slash navigation row */}
+        <nav
+          className="mx-auto flex w-full max-w-5xl items-center gap-0.5 overflow-x-auto border-t border-[#F4F4F5] px-4 md:hidden"
+          aria-label="Tryby aplikacji (mobile)"
+        >
+          {visibleNavItems.map((item, idx) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleTabChange(item.id)}
-                className={`relative inline-flex shrink-0 items-center gap-1.5 px-3 py-2.5 text-xs font-medium transition-colors sm:text-sm ${
-                  isActive ? 'text-[#09090B]' : 'text-[#6B7280] hover:text-[#18181B]'
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                <span>{item.label}</span>
-                {isActive && (
-                  <span className="absolute right-1 bottom-0 left-1 h-0.5 rounded-full vice-gradient-bg" />
-                )}
-              </button>
+              <Fragment key={item.id}>
+                {idx > 0 && <span className="studio-nav-slash mx-1" aria-hidden="true" />}
+                <button
+                  type="button"
+                  data-active={isActive}
+                  onClick={() => handleTabChange(item.id)}
+                  className="studio-nav-tab inline-flex shrink-0 items-center gap-1.5 px-2.5 py-2 text-xs font-medium text-[#6B7280]"
+                >
+                  <Icon className={`h-3.5 w-3.5 ${isActive ? 'text-[#EC4899]' : ''}`} />
+                  <span>{item.label}</span>
+                </button>
+              </Fragment>
             );
           })}
         </nav>
       </header>
 
-      {/* Main content area — tabs remain mounted in DOM to preserve active sessions and PDF polling */}
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
-        {bootstrapError && (
-          <div className="mx-auto mb-6 flex max-w-2xl items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{bootstrapError}</span>
-          </div>
-        )}
+      {/* Global centered floating notification dock (zero layout shift) */}
+      <NotificationDock notifications={notifications} onDismiss={dismissNotification} />
 
+      {/* Unified full-width viewport-locked workspace */}
+      <main className="mx-auto flex w-full max-w-5xl flex-1 min-h-0 flex-col px-4 py-3 sm:px-6 sm:py-5">
         {loadingBootstrap ? (
-          <div className="flex flex-col items-center justify-center gap-3 py-20 text-xs text-[#6B7280]">
-            <span className="h-8 w-8 animate-spin rounded-full border-2 border-[#E5E7EB] border-t-[#EC4899]" />
-            <span className="font-mono uppercase tracking-[0.14em]">ŁADOWANIE HABLA...</span>
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 text-xs text-[#6B7280]">
+            <span className="h-9 w-9 animate-spin rounded-full border-2 border-[#E4E4E7] border-t-[#EC4899]" />
+            <span className="font-mono uppercase tracking-[0.16em]">ŁADOWANIE HABLA...</span>
           </div>
         ) : (
           <>
-            <div className={activeTab === 'roleplay' ? 'block' : 'hidden'}>
+            <div className={activeTab === 'roleplay' ? 'flex h-full min-h-0 flex-col' : 'hidden'}>
               <RoleplayPage
                 key={`roleplay-${authRevision}`}
                 topics={topics}
@@ -218,10 +288,11 @@ export function App() {
                 sandboxAvailable={auth.sandboxAvailable}
                 isModalOpen={loginModalOpen}
                 onRefreshAuth={refreshAuth}
+                onNotify={notify}
               />
             </div>
 
-            <div className={activeTab === 'drill' ? 'block' : 'hidden'}>
+            <div className={activeTab === 'drill' ? 'flex h-full min-h-0 flex-col' : 'hidden'}>
               <DrillPage
                 key={`drill-${authRevision}`}
                 topics={topics}
@@ -230,21 +301,23 @@ export function App() {
                 sandboxAvailable={auth.sandboxAvailable}
                 isModalOpen={loginModalOpen}
                 onRefreshAuth={refreshAuth}
+                onNotify={notify}
               />
             </div>
 
             {auth.isOwner && (
               <>
-                <div className={activeTab === 'topics' ? 'block' : 'hidden'}>
+                <div className={activeTab === 'topics' ? 'flex h-full min-h-0 flex-col' : 'hidden'}>
                   <TopicsPage
                     topics={topics}
                     isActive={activeTab === 'topics'}
                     onRefreshTopics={refreshTopics}
+                    onNotify={notify}
                   />
                 </div>
 
-                <div className={activeTab === 'weakspots' ? 'block' : 'hidden'}>
-                  <WeakSpotsPage isActive={activeTab === 'weakspots'} />
+                <div className={activeTab === 'weakspots' ? 'flex h-full min-h-0 flex-col' : 'hidden'}>
+                  <WeakSpotsPage isActive={activeTab === 'weakspots'} onNotify={notify} />
                 </div>
               </>
             )}

@@ -1,10 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertCircle,
   CheckCircle2,
   Eye,
   EyeOff,
-  Flag,
   Loader2,
   MessageSquare,
   RotateCcw,
@@ -13,8 +11,12 @@ import {
 import { audioPlayback } from '../api/audioPlayback';
 import { api, getFriendlyErrorMessage } from '../api/client';
 import { AudioPlayer } from '../components/AudioPlayer';
+import { MascotAvatar } from '../components/MascotAvatar';
 import { MissionCard } from '../components/MissionCard';
+import type { NotificationVariant } from '../components/NotificationDock';
+import { TopicSelect } from '../components/TopicSelect';
 import { VoiceRecorder } from '../components/VoiceRecorder';
+import { useHasFinePointer } from '../hooks/useHasFinePointer';
 import type {
   MascotState,
   RoleplayHistoryMessageDto,
@@ -32,6 +34,7 @@ interface RoleplayPageProps {
   sandboxAvailable: boolean;
   isModalOpen: boolean;
   onRefreshAuth: () => Promise<void>;
+  onNotify: (message: string, variant?: NotificationVariant) => void;
 }
 
 interface ChatMessageItem {
@@ -96,7 +99,7 @@ function saveSandboxSession(state: StoredSandboxRoleplay | null): void {
   }
 }
 
-// Roleplay Dual-Loop conversation screen with blurred audio-first assistant bubbles and silent audit report.
+// Full-width viewport-locked Roleplay studio with pinned mission/mascot header and scrollable audio-first chat.
 export function RoleplayPage({
   topics,
   isActive,
@@ -104,6 +107,7 @@ export function RoleplayPage({
   sandboxAvailable,
   isModalOpen,
   onRefreshAuth,
+  onNotify,
 }: RoleplayPageProps) {
   const [selectedTopicId, setSelectedTopicId] = useState<string>('random');
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -114,7 +118,6 @@ export function RoleplayPage({
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [auditNotes, setAuditNotes] = useState<SilentAuditNoteDto[]>([]);
   const [summary, setSummary] = useState<RoleplaySummaryDto | null>(null);
-  const [shouldWrapUp, setShouldWrapUp] = useState(false);
 
   const [starting, setStarting] = useState(false);
   const [sendingTurn, setSendingTurn] = useState(false);
@@ -123,9 +126,17 @@ export function RoleplayPage({
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
   const [audioLevel, setAudioLevel] = useState(0);
-  const [error, setError] = useState<string | null>(null);
 
   const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const wrapUpNotifiedRef = useRef(false);
+  const hasFinePointer = useHasFinePointer();
+
+  const selectedTopic = useMemo(() => {
+    if (selectedTopicId === 'random') {
+      return null;
+    }
+    return topics.find((t) => String(t.id) === selectedTopicId) ?? null;
+  }, [selectedTopicId, topics]);
 
   // Restore active Sandbox session from sessionStorage on initial mount when not Owner.
   useEffect(() => {
@@ -182,7 +193,7 @@ export function RoleplayPage({
       },
       onAutoplayBlocked: () => {
         setIsSpeaking(false);
-        setError('Przeglądarka zablokowała autoodtwarzanie. Kliknij „Odtwórz” przy wiadomości asystentki.');
+        onNotify('Przeglądarka zablokowała autoodtwarzanie. Kliknij „Odtwórz” przy wiadomości Elviry.', 'warning');
       },
     });
   };
@@ -192,16 +203,15 @@ export function RoleplayPage({
       return;
     }
     if (!isOwner && !sandboxAvailable) {
-      setError('Dzienny limit trybu Demo został wyczerpany. Wróć po północy UTC lub odblokuj Tryb Właściciela.');
+      onNotify('Dzienny limit trybu Demo został wyczerpany. Wróć po północy UTC lub odblokuj Tryb Właściciela.', 'warning');
       return;
     }
 
     audioPlayback.unlock();
     setStarting(true);
-    setError(null);
     setSummary(null);
-    setShouldWrapUp(false);
     setCelebrating(false);
+    wrapUpNotifiedRef.current = false;
 
     try {
       const topicId = selectedTopicId === 'random' ? null : Number(selectedTopicId);
@@ -236,7 +246,7 @@ export function RoleplayPage({
       triggerAutoPlay(response.audioBase64);
       await onRefreshAuth();
     } catch (err) {
-      setError(getFriendlyErrorMessage(err));
+      onNotify(getFriendlyErrorMessage(err), 'error');
     } finally {
       setStarting(false);
     }
@@ -248,7 +258,6 @@ export function RoleplayPage({
     }
 
     setSendingTurn(true);
-    setError(null);
 
     try {
       const formData = new FormData();
@@ -296,7 +305,12 @@ export function RoleplayPage({
       setMessages(nextMessages);
       setCompletedGoals(nextGoals);
       setAuditNotes(nextAuditNotes);
-      setShouldWrapUp(response.conversationShouldWrapUp || nextGoals.length >= scenario.goalsPl.length);
+
+      const goalsDone = response.conversationShouldWrapUp || nextGoals.length >= scenario.goalsPl.length;
+      if (goalsDone && !wrapUpNotifiedRef.current) {
+        wrapUpNotifiedRef.current = true;
+        onNotify('Cele misji zostały zrealizowane — możesz zakończyć rozmowę i sprawdzić raport błędów.', 'success');
+      }
 
       if (response.newlyCompletedGoalIndexes.length > 0) {
         setCelebrating(true);
@@ -317,7 +331,7 @@ export function RoleplayPage({
       triggerAutoPlay(response.audioBase64);
       await onRefreshAuth();
     } catch (err) {
-      setError(getFriendlyErrorMessage(err));
+      onNotify(getFriendlyErrorMessage(err), 'error');
     } finally {
       setSendingTurn(false);
     }
@@ -330,7 +344,6 @@ export function RoleplayPage({
 
     audioPlayback.stop();
     setFinishing(true);
-    setError(null);
 
     try {
       const result = await api.finishRoleplay({
@@ -345,7 +358,7 @@ export function RoleplayPage({
         setCelebrating(true);
       }
     } catch (err) {
-      setError(getFriendlyErrorMessage(err));
+      onNotify(getFriendlyErrorMessage(err), 'error');
     } finally {
       setFinishing(false);
     }
@@ -361,9 +374,8 @@ export function RoleplayPage({
     setMessages([]);
     setAuditNotes([]);
     setSummary(null);
-    setShouldWrapUp(false);
     setCelebrating(false);
-    setError(null);
+    wrapUpNotifiedRef.current = false;
     saveSandboxSession(null);
   };
 
@@ -377,97 +389,186 @@ export function RoleplayPage({
 
   if (!scenario) {
     return (
-      <div className="mx-auto max-w-2xl space-y-6">
-        <div className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-sm vice-hairline-top sm:p-8">
-          <div className="mb-2 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#6B7280]">
-            TRYB 01 / ROLEPLAY
+      <div className="studio-frame studio-enter vice-hairline-top flex h-full min-h-0 w-full flex-col overflow-hidden">
+        {/* Pinned studio setup header */}
+        <header className="shrink-0 border-b border-[#E4E4E7] bg-white px-5 py-4 sm:px-7 sm:py-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]">
+              TRYB 01 / ROLEPLAY SYTUACYJNY
+            </span>
+            <span className="rounded-full border border-[#E4E4E7] bg-[#FAFAFA] px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-[#52525B]">
+              DOSTĘPNYCH TEMATÓW: {topics.length}
+            </span>
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#09090B]">
+          <h1 className="mt-1.5 font-display text-2xl font-bold tracking-tight text-[#09090B] sm:text-3xl">
             Rozmowa sytuacyjna po hiszpańsku
           </h1>
-          <p className="mt-2 text-sm leading-relaxed text-[#52525B]">
-            Rozmawiaj na żywo głosem w realistycznych sytuacjach na poziomie A1–A2. Asystentka trzyma się Twojego
-            zakresu gramatyki i cicho zapisuje błędy do raportu końcowego, nie przerywając rozmowy.
-          </p>
+        </header>
 
-          <div className="mt-6 space-y-3">
-            <label
-              htmlFor="roleplay-topic-select"
-              className="block font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#6B7280]"
-            >
-              WYBIERZ TEMAT
-            </label>
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <select
-                id="roleplay-topic-select"
-                value={selectedTopicId}
-                onChange={(event) => setSelectedTopicId(event.target.value)}
-                className="flex-1 rounded-xl border border-[#E5E7EB] bg-[#FAFAFA] px-3.5 py-2.5 text-sm text-[#09090B] outline-none transition-colors focus:border-[#18181B] focus:bg-white"
-              >
-                <option value="random">Losuj temat</option>
-                {topics.map((topic) => (
-                  <option key={topic.id} value={String(topic.id)}>
-                    [{topic.level}] {topic.title}
-                    {topic.isDemoSeed ? ' (Demo)' : ''}
-                  </option>
-                ))}
-              </select>
+        {/* Scrollable symmetrical studio launchpad */}
+        <div className="studio-scroll flex-1 min-h-0 overflow-y-auto p-5 sm:p-7">
+          <div className="flex min-h-full flex-col justify-between gap-6">
+            {/* Top balanced hero band: equal-height control deck + Elvira stage */}
+            <div className="grid gap-5 lg:grid-cols-12 lg:items-stretch">
+              {/* Left control deck */}
+              <div className="flex min-w-0 flex-col justify-between gap-5 rounded-2xl border border-[#E4E4E7] bg-[#FAFAFA] p-5 sm:p-6 lg:col-span-7">
+                <div className="space-y-4">
+                  <p className="text-sm leading-relaxed text-[#52525B]">
+                    Rozmawiaj na żywo głosem w realistycznych sytuacjach na poziomie A1–A2. Elvira trzyma się ściśle
+                    Twojego zakresu gramatyki i cicho zapisuje błędy do raportu końcowego, nie przerywając płynności
+                    dialogu.
+                  </p>
 
-              <button
-                type="button"
-                onClick={() => void handleStart()}
-                disabled={starting || (!isOwner && !sandboxAvailable)}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#09090B] px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-[#18181B] disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                {starting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : selectedTopicId === 'random' ? (
-                  <Shuffle className="h-4 w-4" />
-                ) : (
-                  <MessageSquare className="h-4 w-4" />
-                )}
-                <span>{starting ? 'Przygotowuję...' : 'Rozpocznij rozmowę'}</span>
-              </button>
+                  <div className="space-y-2">
+                    <label
+                      htmlFor="roleplay-topic-select"
+                      className="block font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]"
+                    >
+                      WYBIERZ TEMAT SCENARIUSZA
+                    </label>
+
+                    <TopicSelect
+                      id="roleplay-topic-select"
+                      topics={topics}
+                      value={selectedTopicId}
+                      onChange={setSelectedTopicId}
+                      disabled={starting}
+                    />
+                  </div>
+
+                  {selectedTopic ? (
+                    <div className="space-y-2 rounded-xl border border-[#E4E4E7] bg-white px-3.5 py-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider text-[#6B7280]">
+                        <span>PODGLĄD TEMATU</span>
+                        <span>
+                          {selectedTopic.grammarFocus.length} GRAMATYKA · {selectedTopic.vocabulary.length} ZWROTÓW
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {selectedTopic.grammarFocus.slice(0, 5).map((item, idx) => (
+                          <span
+                            key={idx}
+                            className="rounded-md border border-[#E4E4E7] bg-[#FAFAFA] px-2 py-0.5 text-[11px] font-medium text-[#18181B]"
+                          >
+                            {item}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-dashed border-[#D4D4D8] bg-white/70 px-3.5 py-2.5 text-xs text-[#52525B]">
+                      Tryb losowy dobiera scenariusz z całego dostępnego materiału oraz aktywnych słabych punktów.
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between gap-3 border-t border-[#E4E4E7] pt-4">
+                  <span className="hidden font-mono text-[10px] uppercase tracking-[0.14em] text-[#6B7280] sm:inline">
+                    {selectedTopic ? `POZIOM ${selectedTopic.level}` : 'TRYB LOSOWY A1–A2'}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleStart()}
+                    disabled={starting || (!isOwner && !sandboxAvailable)}
+                    className="studio-droplet-btn inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#09090B] px-6 py-2.5 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
+                  >
+                    {starting ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : selectedTopicId === 'random' ? (
+                      <Shuffle className="h-4 w-4" />
+                    ) : (
+                      <MessageSquare className="h-4 w-4" />
+                    )}
+                    <span>{starting ? 'Przygotowuję...' : 'Rozpocznij rozmowę'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Right equal-height Elvira visual stage */}
+              <div className="relative flex min-w-0 flex-col items-center justify-center overflow-hidden rounded-2xl border border-[#E4E4E7] bg-[#FAFAFA] p-6 text-center lg:col-span-5">
+                <div
+                  className="studio-ambient-orb pointer-events-none absolute top-1/2 left-1/2 h-56 w-56 -translate-x-1/2 -translate-y-1/2 rounded-full"
+                  aria-hidden="true"
+                />
+                <div className="relative z-10 flex flex-col items-center">
+                  <MascotAvatar state={starting ? 'thinking' : 'idle'} />
+                  <div className="mt-4 font-display text-base font-semibold text-[#09090B]">Elvira</div>
+                  <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-[#52525B]">
+                    {starting
+                      ? 'Układam realistyczny scenariusz i cele misji...'
+                      : hasFinePointer
+                        ? 'Gotowa na rozmowę. Po starcie kliknij mikrofon lub przytrzymaj spację.'
+                        : 'Gotowa na rozmowę. Po starcie dotknij przycisk mikrofonu, aby mówić.'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom symmetrical full-width 3-column protocol strip */}
+            <div className="grid gap-3 sm:grid-cols-3">
+              {[
+                {
+                  num: '01',
+                  title: 'Audio-First',
+                  desc: 'Odpowiedzi Elviry są domyślnie rozmyte — trenujesz słuch i naturalną reakcję.',
+                },
+                {
+                  num: '02',
+                  title: '3 Cele Misji',
+                  desc: 'Każda scena ma trzy konkretne zadania odhaczające się na żywo w trakcie rozmowy.',
+                },
+                {
+                  num: '03',
+                  title: 'Cichy Audyt',
+                  desc: 'Błędy zbierane są w tle i prezentowane w czystej tabeli po zakończeniu sesji.',
+                },
+              ].map((step) => (
+                <div
+                  key={step.num}
+                  className="studio-interactive-row flex flex-col justify-between rounded-xl border border-[#E4E4E7] bg-white p-4"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="font-display text-sm font-semibold text-[#09090B]">{step.title}</div>
+                    <span className="font-mono text-[10px] font-semibold tracking-[0.14em] vice-gradient-text">
+                      {step.num}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#52525B]">{step.desc}</p>
+                </div>
+              ))}
             </div>
           </div>
-
-          {error && (
-            <div className="mt-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
         </div>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div className="studio-frame studio-enter vice-hairline-top flex h-full min-h-0 w-full flex-col overflow-hidden">
+      {/* Pinned top Roleplay studio stage (mascot, status, scenario, actions, 3 goals) */}
       <MissionCard
         scenario={scenario}
         topicTitle={activeTopicTitle}
         completedGoalIndexes={completedGoals}
         mascotState={mascotState}
         audioLevel={audioLevel}
+        hasSummary={Boolean(summary)}
+        finishing={finishing}
+        sendingTurn={sendingTurn}
+        onReset={handleReset}
+        onFinish={() => void handleFinish()}
       />
 
-      {error && (
-        <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {/* Audio-first conversation feed */}
-      <section className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm sm:p-5">
+      {/* Independently scrollable conversation feed & optional end-of-session audit report */}
+      <section className="studio-scroll flex-1 min-h-0 overflow-y-auto bg-[#FAFAFA]/60 px-4 py-4 sm:px-6 sm:py-5">
         <div className="space-y-4">
           {messages.map((message) => {
             if (message.role === 'User') {
               return (
-                <div key={message.id} className="flex justify-end">
-                  <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-[#18181B] px-4 py-3 text-sm text-white shadow-sm">
-                    <div className="mb-1 font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+                <div key={message.id} className="studio-enter flex justify-end">
+                  <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-[#09090B] px-4 py-3 text-sm text-white shadow-sm sm:max-w-[75%]">
+                    <div className="mb-1 font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-400">
                       TWOJA WYPOWIEDŹ
                     </div>
                     <p className="leading-relaxed">{message.transcript}</p>
@@ -477,11 +578,12 @@ export function RoleplayPage({
             }
 
             return (
-              <div key={message.id} className="flex justify-start">
-                <div className="max-w-[90%] space-y-2.5 rounded-2xl rounded-tl-sm border border-[#E5E7EB] bg-[#FAFAFA] px-4 py-3.5">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="font-mono text-[10px] font-medium uppercase tracking-wider text-[#6B7280]">
-                      ELVIRA (ASYSTENTKA)
+              <div key={message.id} className="studio-enter flex justify-start">
+                <div className="studio-interactive-row max-w-[92%] space-y-2.5 rounded-2xl rounded-tl-sm border border-[#E4E4E7] bg-white px-4 py-3.5 sm:max-w-[80%]">
+                  <div className="flex items-center gap-2">
+                    <span className="h-1.5 w-1.5 rounded-full vice-gradient-bg" />
+                    <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B7280]">
+                      ELVIRA
                     </span>
                   </div>
 
@@ -501,13 +603,13 @@ export function RoleplayPage({
                       onAudioLoaded={(loadedBase64) => attachAudioToMessage(message.id, loadedBase64)}
                       onSpeakingChange={setIsSpeaking}
                       onAudioLevelChange={setAudioLevel}
-                      onError={setError}
+                      onError={(msg) => onNotify(msg, 'error')}
                     />
 
                     <button
                       type="button"
                       onClick={() => toggleRevealMessage(message.id)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-xs font-medium text-[#52525B] transition-colors hover:border-[#D4D4D8] hover:text-[#09090B]"
+                      className="studio-ghost-btn inline-flex items-center gap-1.5 rounded-full border border-[#E4E4E7] bg-white px-3 py-1.5 text-xs font-medium text-[#52525B] hover:text-[#09090B]"
                     >
                       {message.revealed ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                       <span>{message.revealed ? 'Ukryj tekst' : 'Pokaż tekst'}</span>
@@ -519,121 +621,94 @@ export function RoleplayPage({
           })}
 
           {sendingTurn && (
-            <div className="flex justify-start">
-              <div className="inline-flex items-center gap-2 rounded-2xl border border-[#E5E7EB] bg-[#FAFAFA] px-4 py-3 text-xs text-[#6B7280]">
+            <div className="studio-enter flex justify-start">
+              <div className="inline-flex items-center gap-2 rounded-2xl border border-[#E4E4E7] bg-white px-4 py-3 text-xs font-medium text-[#52525B] shadow-sm">
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-[#EC4899]" />
                 <span>Przetwarzam Twoją wypowiedź...</span>
               </div>
             </div>
           )}
 
+          {summary && (
+            <div className="studio-enter mt-6 space-y-4 rounded-2xl border border-[#E4E4E7] bg-white p-5 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B7280]">
+                    RAPORT PO SESJI
+                  </div>
+                  <h3 className="mt-0.5 font-display text-lg font-bold text-[#09090B]">
+                    {summary.totalMistakes === 0 ? (
+                      <span className="vice-gradient-text">Świetnie — zero wykrytych błędów</span>
+                    ) : (
+                      `Wykryte uwagi językowe (${summary.totalMistakes})`
+                    )}
+                  </h3>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className="studio-droplet-btn inline-flex items-center gap-2 rounded-xl bg-[#09090B] px-4 py-2 text-xs font-medium text-white"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>Nowy scenariusz</span>
+                </button>
+              </div>
+
+              {summary.auditNotes.length > 0 ? (
+                <div className="overflow-x-auto rounded-xl border border-[#E4E4E7]">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-[#E4E4E7] bg-[#FAFAFA] font-mono text-[10px] uppercase tracking-wider text-[#6B7280]">
+                      <tr>
+                        <th className="px-3.5 py-2.5">Kategoria</th>
+                        <th className="px-3.5 py-2.5">Powiedziałeś</th>
+                        <th className="px-3.5 py-2.5">Poprawnie</th>
+                        <th className="px-3.5 py-2.5">Zasada</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E4E4E7] bg-white">
+                      {summary.auditNotes.map((note, idx) => (
+                        <tr key={idx}>
+                          <td className="whitespace-nowrap px-3.5 py-3 font-mono text-[11px] text-[#6B7280]">
+                            {CATEGORY_LABELS[note.category ?? ''] ?? note.category ?? 'Ogólne'}
+                          </td>
+                          <td className="px-3.5 py-3 text-rose-700 line-through decoration-rose-300">
+                            {note.userMistake || '—'}
+                          </td>
+                          <td className="px-3.5 py-3 font-medium text-emerald-700">{note.correctForm || '—'}</td>
+                          <td className="px-3.5 py-3 text-[#52525B]">{note.shortRulePl || '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-sm text-emerald-900">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  <span>Wszystkie Twoje wypowiedzi w tej rozmowie były poprawne gramatycznie i naturalne.</span>
+                </div>
+              )}
+            </div>
+          )}
+
           <div ref={chatEndRef} />
         </div>
-
-        {/* Bottom recorder bar or end-of-session report */}
-        {!summary ? (
-          <div className="mt-6 border-t border-[#E5E7EB] pt-5">
-            {shouldWrapUp && (
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900">
-                <span className="inline-flex items-center gap-1.5 font-medium">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                  Cele misji zostały zrealizowane — możesz zakończyć rozmowę i sprawdzić raport błędów.
-                </span>
-              </div>
-            )}
-
-            <VoiceRecorder
-              disabled={sendingTurn || finishing || (!isOwner && !sandboxAvailable)}
-              isActive={isActive}
-              isModalOpen={isModalOpen}
-              onRecordingChange={setIsRecording}
-              onAudioLevelChange={setAudioLevel}
-              onAudioReady={(blob, mimeType) => void handleAudioReady(blob, mimeType)}
-              onError={setError}
-            />
-
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E7EB] pt-4">
-              <button
-                type="button"
-                onClick={handleReset}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs font-medium text-[#52525B] transition-colors hover:bg-[#FAFAFA] hover:text-[#09090B]"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span>Zmień temat</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => void handleFinish()}
-                disabled={finishing || sendingTurn}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#18181B] bg-white px-4 py-2 text-xs font-medium text-[#09090B] transition-colors hover:bg-[#09090B] hover:text-white disabled:opacity-45"
-              >
-                {finishing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Flag className="h-3.5 w-3.5" />}
-                <span>Zakończ i pokaż raport</span>
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="mt-6 space-y-4 border-t border-[#E5E7EB] pt-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B7280]">
-                  RAPORT PO SESJI
-                </div>
-                <h3 className="mt-0.5 text-lg font-semibold text-[#09090B]">
-                  {summary.totalMistakes === 0 ? (
-                    <span className="vice-gradient-text">Świetnie — zero wykrytych błędów</span>
-                  ) : (
-                    `Wykryte uwagi językowe (${summary.totalMistakes})`
-                  )}
-                </h3>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleReset}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#09090B] px-4 py-2.5 text-xs font-medium text-white hover:bg-[#18181B]"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span>Nowy scenariusz</span>
-              </button>
-            </div>
-
-            {summary.auditNotes.length > 0 ? (
-              <div className="overflow-x-auto rounded-xl border border-[#E5E7EB]">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[#E5E7EB] bg-[#FAFAFA] font-mono text-[10px] uppercase tracking-wider text-[#6B7280]">
-                    <tr>
-                      <th className="px-3.5 py-2.5">Kategoria</th>
-                      <th className="px-3.5 py-2.5">Powiedziałeś</th>
-                      <th className="px-3.5 py-2.5">Poprawnie</th>
-                      <th className="px-3.5 py-2.5">Zasada</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E5E7EB] bg-white">
-                    {summary.auditNotes.map((note, idx) => (
-                      <tr key={idx}>
-                        <td className="whitespace-nowrap px-3.5 py-3 font-mono text-[11px] text-[#6B7280]">
-                          {CATEGORY_LABELS[note.category ?? ''] ?? note.category ?? 'Ogólne'}
-                        </td>
-                        <td className="px-3.5 py-3 text-rose-700 line-through decoration-rose-300">
-                          {note.userMistake || '—'}
-                        </td>
-                        <td className="px-3.5 py-3 font-medium text-emerald-700">{note.correctForm || '—'}</td>
-                        <td className="px-3.5 py-3 text-[#52525B]">{note.shortRulePl || '—'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-sm text-emerald-900">
-                Wszystkie Twoje wypowiedzi w tej rozmowie były poprawne gramatycznie i naturalne.
-              </p>
-            )}
-          </div>
-        )}
       </section>
+
+      {/* Pinned bottom Voice Console (only while conversation is active) */}
+      {!summary && (
+        <footer className="shrink-0 border-t border-[#E4E4E7] bg-white px-4 py-3 sm:px-6 sm:py-3.5">
+          <VoiceRecorder
+            disabled={sendingTurn || finishing || (!isOwner && !sandboxAvailable)}
+            isActive={isActive}
+            isModalOpen={isModalOpen}
+            onRecordingChange={setIsRecording}
+            onAudioLevelChange={setAudioLevel}
+            onAudioReady={(blob, mimeType) => void handleAudioReady(blob, mimeType)}
+            onError={(msg) => onNotify(msg, 'error')}
+          />
+        </footer>
+      )}
     </div>
   );
 }

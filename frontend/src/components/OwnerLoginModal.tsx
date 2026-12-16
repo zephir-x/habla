@@ -55,20 +55,22 @@ export function OwnerLoginModal({ isOpen, onClose, onUnlocked }: OwnerLoginModal
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 px-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#09090B]/45 px-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="owner-login-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-sm overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-xl vice-hairline-top"
+        className="studio-frame studio-enter vice-hairline-top w-full max-w-sm overflow-hidden"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[#E5E7EB] px-5 py-4">
+        <div className="flex items-center justify-between border-b border-[#E4E4E7] px-5 py-4">
           <div className="flex items-center gap-2">
-            <Lock className="h-4 w-4 text-[#18181B]" />
-            <h2 id="owner-login-title" className="text-sm font-semibold text-[#09090B]">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#09090B] text-white">
+              <Lock className="h-3.5 w-3.5" />
+            </span>
+            <h2 id="owner-login-title" className="font-display text-sm font-semibold text-[#09090B]">
               Odblokuj Tryb Właściciela
             </h2>
           </div>
@@ -76,7 +78,7 @@ export function OwnerLoginModal({ isOpen, onClose, onUnlocked }: OwnerLoginModal
             type="button"
             onClick={onClose}
             aria-label="Zamknij"
-            className="rounded-lg p-1 text-[#6B7280] transition-colors hover:bg-[#FAFAFA] hover:text-[#09090B]"
+            className="rounded-lg p-1 text-[#6B7280] transition-colors hover:bg-[#F4F4F5] hover:text-[#09090B]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -103,26 +105,28 @@ export function OwnerLoginModal({ isOpen, onClose, onUnlocked }: OwnerLoginModal
               autoFocus
               autoComplete="current-password"
               placeholder="Wpisz hasło..."
-              className="w-full rounded-xl border border-[#E5E7EB] bg-[#FAFAFA] px-3.5 py-2.5 text-sm text-[#09090B] outline-none transition-colors focus:border-[#18181B] focus:bg-white"
+              className="w-full rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-3.5 py-2.5 text-sm text-[#09090B] outline-none transition-colors focus:border-[#09090B] focus:bg-white"
             />
           </div>
 
           {error && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">{error}</div>
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
+              {error}
+            </div>
           )}
 
           <div className="flex items-center justify-end gap-2 pt-1">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-medium text-[#52525B] hover:bg-[#FAFAFA]"
+              className="studio-ghost-btn rounded-xl border border-[#E4E4E7] bg-white px-4 py-2 text-xs font-medium text-[#52525B] hover:text-[#09090B]"
             >
               Anuluj
             </button>
             <button
               type="submit"
               disabled={submitting || !password.trim()}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#09090B] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#18181B] disabled:opacity-45"
+              className="studio-droplet-btn inline-flex items-center gap-2 rounded-xl bg-[#09090B] px-4 py-2 text-xs font-medium text-white disabled:opacity-45"
             >
               {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               <span>Odblokuj</span>

@@ -11,12 +11,14 @@ import {
   UploadCloud,
 } from 'lucide-react';
 import { api, getFriendlyErrorMessage } from '../api/client';
+import type { NotificationVariant } from '../components/NotificationDock';
 import type { PdfImportJobStatusDto, TopicDto } from '../types/api';
 
 interface TopicsPageProps {
   topics: TopicDto[];
   isActive: boolean;
   onRefreshTopics: () => Promise<void>;
+  onNotify: (message: string, variant?: NotificationVariant) => void;
 }
 
 interface SourceTopicGroup {
@@ -31,8 +33,8 @@ interface SourceTopicGroup {
 const MAX_PDF_BYTES = 15 * 1024 * 1024;
 const ACTIVE_JOB_STORAGE_KEY = 'habla_active_pdf_job_v1';
 
-// Owner-only curriculum manager with live incremental PDF progress, source-file grouping, and 2-step delete controls.
-export function TopicsPage({ topics, isActive, onRefreshTopics }: TopicsPageProps) {
+// Full-width viewport-locked curriculum manager with pinned PDF dropzone/progress header and scrollable file groups.
+export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: TopicsPageProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [activeJob, setActiveJob] = useState<PdfImportJobStatusDto | null>(null);
@@ -42,7 +44,6 @@ export function TopicsPage({ topics, isActive, onRefreshTopics }: TopicsPageProp
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [confirmDeleteSource, setConfirmDeleteSource] = useState<string | null>(null);
   const [deletingSource, setDeletingSource] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const pollIntervalRef = useRef<number | null>(null);
@@ -108,10 +109,14 @@ export function TopicsPage({ topics, isActive, onRefreshTopics }: TopicsPageProp
             stopPolling();
             sessionStorage.removeItem(ACTIVE_JOB_STORAGE_KEY);
             await onRefreshTopics();
+            onNotify(
+              status.statusMessage || `Import zakończony — zapisano tematów: ${status.importedTopicsCount}.`,
+              'success',
+            );
           } else if (status.status === 'Failed') {
             stopPolling();
             sessionStorage.removeItem(ACTIVE_JOB_STORAGE_KEY);
-            setError(status.error || 'Import pliku PDF zakończył się błędem.');
+            onNotify(status.error || 'Import pliku PDF zakończył się błędem.', 'error');
             if (status.importedTopicsCount > 0) {
               await onRefreshTopics();
             }
@@ -119,7 +124,7 @@ export function TopicsPage({ topics, isActive, onRefreshTopics }: TopicsPageProp
         } catch (err) {
           stopPolling();
           sessionStorage.removeItem(ACTIVE_JOB_STORAGE_KEY);
-          setError(getFriendlyErrorMessage(err));
+          onNotify(getFriendlyErrorMessage(err), 'error');
         }
       };
 
@@ -128,7 +133,7 @@ export function TopicsPage({ topics, isActive, onRefreshTopics }: TopicsPageProp
         void pollOnce();
       }, 2000);
     },
-    [onRefreshTopics, stopPolling],
+    [onNotify, onRefreshTopics, stopPolling],
   );
 
   // Resume polling an in-progress PDF job if the page was reloaded.
@@ -160,14 +165,13 @@ export function TopicsPage({ topics, isActive, onRefreshTopics }: TopicsPageProp
       return;
     }
 
-    setError(null);
     if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
-      setError('Obsługiwane są wyłącznie pliki w formacie PDF.');
+      onNotify('Obsługiwane są wyłącznie pliki w formacie PDF.', 'warning');
       return;
     }
 
     if (file.size > MAX_PDF_BYTES) {
-      setError('Plik PDF przekracza maksymalny rozmiar 15 MB.');
+      onNotify('Plik PDF przekracza maksymalny rozmiar 15 MB.', 'warning');
       return;
     }
 
@@ -194,7 +198,7 @@ export function TopicsPage({ topics, isActive, onRefreshTopics }: TopicsPageProp
       });
       startPollingJob(accepted.jobId);
     } catch (err) {
-      setError(getFriendlyErrorMessage(err));
+      onNotify(getFriendlyErrorMessage(err), 'error');
     } finally {
       setUploading(false);
       if (fileInputRef.current) {
@@ -218,15 +222,15 @@ export function TopicsPage({ topics, isActive, onRefreshTopics }: TopicsPageProp
   const handleConfirmDeleteTopic = async (topic: TopicDto) => {
     setDeletingId(topic.id);
     setConfirmDeleteId(null);
-    setError(null);
     try {
       await api.deleteTopic(topic.id);
       if (expandedTopicId === topic.id) {
         setExpandedTopicId(null);
       }
       await onRefreshTopics();
+      onNotify(`Usunięto temat „${topic.title}”.`, 'info');
     } catch (err) {
-      setError(getFriendlyErrorMessage(err));
+      onNotify(getFriendlyErrorMessage(err), 'error');
     } finally {
       setDeletingId(null);
     }
@@ -235,13 +239,13 @@ export function TopicsPage({ topics, isActive, onRefreshTopics }: TopicsPageProp
   const handleConfirmDeleteSource = async (sourceName: string) => {
     setDeletingSource(sourceName);
     setConfirmDeleteSource(null);
-    setError(null);
     try {
-      await api.deleteTopicsBySource(sourceName);
+      const response = await api.deleteTopicsBySource(sourceName);
       setExpandedTopicId(null);
       await onRefreshTopics();
+      onNotify(`Usunięto grupę „${sourceName}” (${response.deletedCount} tematów).`, 'info');
     } catch (err) {
-      setError(getFriendlyErrorMessage(err));
+      onNotify(getFriendlyErrorMessage(err), 'error');
     } finally {
       setDeletingSource(null);
     }
@@ -272,80 +276,90 @@ export function TopicsPage({ topics, isActive, onRefreshTopics }: TopicsPageProp
   );
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      {/* Drag & drop PDF ingestion card */}
-      <section className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-sm vice-hairline-top">
-        <div className="mb-1 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#6B7280]">
-          MATERIAŁY WŁAŚCICIELA / SANITYZACJA PDF
-        </div>
-        <h1 className="text-xl font-semibold tracking-tight text-[#09090B]">Import notatek PDF</h1>
-        <p className="mt-1 text-sm text-[#52525B]">
-          Wgraj notatki z nauki (do 15 MB). Backend analizuje strukturę lekcji, dzieli treść na lekkie partie,
-          zapisuje tematy przyrostowo oraz koryguje akcenty, rodzajniki i gramatykę hiszpańską.
-        </p>
+    <div className="studio-frame studio-enter vice-hairline-top flex h-full min-h-0 w-full flex-col overflow-hidden">
+      {/* Pinned top curriculum header + compact PDF dropzone & live progress */}
+      <header className="shrink-0 border-b border-[#E4E4E7] bg-white px-4 py-4 sm:px-6 sm:py-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <div className="flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]">
+              <span>TRYB 03 / MATERIAŁY WŁAŚCICIELA</span>
+              <span className="text-[#D4D4D8]">/</span>
+              <span className="text-[#09090B]">{topics.length} TEMATÓW</span>
+            </div>
+            <h1 className="mt-1 font-display text-xl font-bold tracking-tight text-[#09090B] sm:text-2xl">
+              Import i katalog notatek PDF
+            </h1>
+            <p className="mt-0.5 text-xs leading-relaxed text-[#52525B]">
+              Wgraj plik PDF (do 15 MB). Zapis przyrostowy, korekta językowa i idempotentne wznawianie działają w tle.
+            </p>
+          </div>
 
-        <div
-          onDragOver={(event) => {
-            event.preventDefault();
-            setIsDragging(true);
-          }}
-          onDragLeave={() => setIsDragging(false)}
-          onDrop={handleDrop}
-          className={`mt-5 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-8 text-center transition-colors ${
-            isDragging
-              ? 'border-[#EC4899] bg-[#EC4899]/5'
-              : 'border-[#E5E7EB] bg-[#FAFAFA] hover:border-[#D4D4D8]'
-          }`}
-        >
-          <UploadCloud className="h-7 w-7 text-[#52525B]" />
-          <p className="mt-2.5 text-sm font-medium text-[#09090B]">Przeciągnij i upuść plik PDF tutaj</p>
-          <p className="mt-1 font-mono text-[11px] uppercase tracking-wider text-[#6B7280]">
-            MAKSYMALNIE 15 MB • ZAPIS PRZYROSTOWY I WZNAWIANIE W TLE
-          </p>
-
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".pdf,application/pdf"
-            onChange={handleFileChange}
-            className="hidden"
-          />
-
-          <button
-            type="button"
-            disabled={uploading || isJobRunning}
-            onClick={() => fileInputRef.current?.click()}
-            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#09090B] px-4 py-2 text-xs font-medium text-white hover:bg-[#18181B] disabled:opacity-45"
+          {/* Compact horizontal drag & drop upload bar */}
+          <div
+            onDragOver={(event) => {
+              event.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={handleDrop}
+            className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-dashed px-4 py-3 transition-colors lg:min-w-[380px] ${
+              isDragging
+                ? 'border-[#EC4899] bg-[#EC4899]/5'
+                : 'border-[#E4E4E7] bg-[#FAFAFA] hover:border-[#D4D4D8]'
+            }`}
           >
-            {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
-            <span>{uploading ? 'Wysyłanie...' : 'Wybierz plik PDF'}</span>
-          </button>
+            <div className="flex items-center gap-2.5">
+              <UploadCloud className="h-5 w-5 shrink-0 text-[#52525B]" />
+              <div>
+                <div className="text-xs font-semibold text-[#09090B]">Upuść plik PDF tutaj</div>
+                <div className="font-mono text-[10px] uppercase tracking-wider text-[#6B7280]">MAX 15 MB</div>
+              </div>
+            </div>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,application/pdf"
+              onChange={handleFileChange}
+              className="hidden"
+            />
+
+            <button
+              type="button"
+              disabled={uploading || isJobRunning}
+              onClick={() => fileInputRef.current?.click()}
+              className="studio-droplet-btn inline-flex items-center gap-1.5 rounded-lg bg-[#09090B] px-3.5 py-2 text-xs font-medium text-white disabled:opacity-45"
+            >
+              {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
+              <span>{uploading ? 'Wysyłanie...' : 'Wybierz PDF'}</span>
+            </button>
+          </div>
         </div>
 
-        {/* Live background job progress bar */}
+        {/* Live background job progress strip inside pinned header */}
         {activeJob && (
-          <div className="mt-4 rounded-xl border border-[#E5E7EB] bg-[#FAFAFA] p-4">
+          <div className="studio-enter mt-3.5 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-4 py-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="inline-flex items-center gap-2 font-medium text-[#09090B]">
-                {isJobRunning && <Loader2 className="h-4 w-4 animate-spin text-[#EC4899]" />}
-                {activeJob.status === 'Completed' && <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
-                {activeJob.status === 'Failed' && <AlertCircle className="h-4 w-4 text-rose-600" />}
+                {isJobRunning && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#EC4899]" />}
+                {activeJob.status === 'Completed' && <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />}
+                {activeJob.status === 'Failed' && <AlertCircle className="h-3.5 w-3.5 text-rose-600" />}
                 <span>{formatJobHeadline(activeJob)}</span>
               </div>
 
-              <span className="font-mono text-[11px] font-semibold text-[#18181B]">{progressPercent}%</span>
+              <span className="font-mono text-[11px] font-semibold text-[#09090B]">{progressPercent}%</span>
             </div>
 
-            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E5E7EB]">
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#E4E4E7]">
               <div
                 className={`h-full transition-all duration-500 ${
-                  activeJob.status === 'Failed' ? 'bg-rose-500' : 'vice-gradient-bg'
+                  activeJob.status === 'Failed' ? 'bg-rose-500' : 'vice-gradient-flow'
                 }`}
                 style={{ width: `${progressPercent}%` }}
               />
             </div>
 
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
               <span className={isRetryNotice ? 'font-medium text-amber-700' : 'text-[#52525B]'}>
                 {activeJob.statusMessage ??
                   (activeJob.currentItem ? `Bieżąca partia: ${activeJob.currentItem}` : 'Oczekiwanie na status...')}
@@ -357,23 +371,10 @@ export function TopicsPage({ topics, isActive, onRefreshTopics }: TopicsPageProp
             </div>
           </div>
         )}
+      </header>
 
-        {error && (
-          <div className="mt-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-      </section>
-
-      {/* Curriculum topic groups by source file */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#6B7280]">
-            DOSTĘPNE MATERIAŁY ({topics.length} TEMATÓW)
-          </h2>
-        </div>
-
+      {/* Independently scrollable grouped topics list */}
+      <section className="studio-scroll flex-1 min-h-0 overflow-y-auto bg-[#FAFAFA]/60 px-4 py-4 sm:px-6 sm:py-5">
         <div className="space-y-3">
           {sourceGroups.map((group) => {
             const expanded = isGroupExpanded(group);
@@ -381,29 +382,32 @@ export function TopicsPage({ topics, isActive, onRefreshTopics }: TopicsPageProp
             const isDeletingGroup = deletingSource === group.sourceName;
 
             return (
-              <div key={group.key} className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-sm">
-                <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+              <div
+                key={group.key}
+                className="overflow-hidden rounded-2xl border border-[#E4E4E7] bg-white shadow-[0_2px_10px_-6px_rgba(9,9,11,0.1)]"
+              >
+                <div className="studio-interactive-row flex flex-wrap items-center justify-between gap-3 px-5 py-4">
                   <button
                     type="button"
                     onClick={() => toggleGroup(group)}
                     className="flex flex-1 items-center gap-3 text-left"
                   >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E5E7EB] bg-[#FAFAFA] text-[#18181B]">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] text-[#09090B]">
                       <FolderOpen className="h-4 w-4" />
                     </div>
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-[#09090B]">{group.sourceName}</span>
+                        <span className="font-display text-sm font-bold text-[#09090B]">{group.sourceName}</span>
                         {group.levels.map((level) => (
                           <span
                             key={level}
-                            className="rounded-md border border-[#E5E7EB] bg-[#FAFAFA] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#18181B]"
+                            className="rounded border border-[#E4E4E7] bg-[#FAFAFA] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#09090B]"
                           >
                             {level}
                           </span>
                         ))}
                         {!group.isDemoSeed && (
-                          <span className="rounded-full px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider vice-pill-border text-[#09090B]">
+                          <span className="rounded-full bg-[#09090B] px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-white">
                             Właściciel
                           </span>
                         )}
@@ -430,7 +434,7 @@ export function TopicsPage({ topics, isActive, onRefreshTopics }: TopicsPageProp
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteSource(null)}
-                            className="rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-xs font-medium text-[#52525B] hover:bg-[#FAFAFA] hover:text-[#09090B]"
+                            className="studio-ghost-btn rounded-lg border border-[#E4E4E7] bg-white px-2.5 py-1.5 text-xs font-medium text-[#52525B] hover:text-[#09090B]"
                           >
                             Anuluj
                           </button>
@@ -444,7 +448,7 @@ export function TopicsPage({ topics, isActive, onRefreshTopics }: TopicsPageProp
                           }}
                           disabled={isDeletingGroup || isJobRunning}
                           aria-label={`Usuń wszystkie tematy z pliku ${group.sourceName}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-45"
+                          className="studio-ghost-btn inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:border-rose-300 hover:bg-rose-50 disabled:opacity-45"
                         >
                           {isDeletingGroup ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -459,7 +463,7 @@ export function TopicsPage({ topics, isActive, onRefreshTopics }: TopicsPageProp
                       type="button"
                       onClick={() => toggleGroup(group)}
                       aria-label={expanded ? 'Zwiń grupę tematów' : 'Rozwiń grupę tematów'}
-                      className="rounded-lg border border-[#E5E7EB] bg-[#FAFAFA] p-1.5 text-[#52525B] hover:text-[#09090B]"
+                      className="studio-ghost-btn rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] p-1.5 text-[#52525B] hover:text-[#09090B]"
                     >
                       {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                     </button>
@@ -467,26 +471,26 @@ export function TopicsPage({ topics, isActive, onRefreshTopics }: TopicsPageProp
                 </div>
 
                 {expanded && (
-                  <div className="divide-y divide-[#E5E7EB] border-t border-[#E5E7EB] bg-[#FAFAFA]/40">
+                  <div className="divide-y divide-[#F4F4F5] border-t border-[#E4E4E7] bg-[#FAFAFA]/40">
                     {group.topics.map((topic) => {
                       const isTopicExpanded = expandedTopicId === topic.id;
                       const isConfirming = confirmDeleteId === topic.id;
 
                       return (
-                        <div key={topic.id} className="bg-white/80">
-                          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+                        <div key={topic.id} className="bg-white/90">
+                          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-[#FAFAFA]">
                             <button
                               type="button"
                               onClick={() => setExpandedTopicId(isTopicExpanded ? null : topic.id)}
                               className="flex flex-1 items-center gap-3 text-left"
                             >
-                              <span className="rounded-md border border-[#E5E7EB] bg-[#FAFAFA] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#18181B]">
+                              <span className="rounded border border-[#E4E4E7] bg-[#FAFAFA] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#18181B]">
                                 {topic.level}
                               </span>
                               <div>
                                 <div className="text-sm font-medium text-[#09090B]">{topic.title}</div>
                                 <div className="mt-0.5 font-mono text-[11px] text-[#6B7280]">
-                                  {topic.grammarFocus.length} zagadnień gramatycznych • {topic.vocabulary.length} zwrotów
+                                  {topic.grammarFocus.length} gramatyka • {topic.vocabulary.length} zwrotów
                                 </div>
                               </div>
                             </button>
@@ -507,7 +511,7 @@ export function TopicsPage({ topics, isActive, onRefreshTopics }: TopicsPageProp
                                     <button
                                       type="button"
                                       onClick={() => setConfirmDeleteId(null)}
-                                      className="rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-xs font-medium text-[#52525B] hover:bg-[#FAFAFA] hover:text-[#09090B]"
+                                      className="studio-ghost-btn rounded-lg border border-[#E4E4E7] bg-white px-2.5 py-1.5 text-xs font-medium text-[#52525B] hover:text-[#09090B]"
                                     >
                                       Anuluj
                                     </button>
@@ -521,7 +525,7 @@ export function TopicsPage({ topics, isActive, onRefreshTopics }: TopicsPageProp
                                     }}
                                     disabled={deletingId === topic.id}
                                     aria-label={`Usuń temat ${topic.title}`}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-45"
+                                    className="studio-ghost-btn inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:border-rose-300 hover:bg-rose-50 disabled:opacity-45"
                                   >
                                     {deletingId === topic.id ? (
                                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -536,7 +540,7 @@ export function TopicsPage({ topics, isActive, onRefreshTopics }: TopicsPageProp
                                 type="button"
                                 onClick={() => setExpandedTopicId(isTopicExpanded ? null : topic.id)}
                                 aria-label="Rozwiń szczegóły tematu"
-                                className="rounded-lg border border-[#E5E7EB] bg-[#FAFAFA] p-1.5 text-[#52525B] hover:text-[#09090B]"
+                                className="studio-ghost-btn rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] p-1.5 text-[#52525B] hover:text-[#09090B]"
                               >
                                 {isTopicExpanded ? (
                                   <ChevronUp className="h-4 w-4" />
@@ -548,7 +552,7 @@ export function TopicsPage({ topics, isActive, onRefreshTopics }: TopicsPageProp
                           </div>
 
                           {isTopicExpanded && (
-                            <div className="space-y-4 border-t border-[#E5E7EB] bg-[#FAFAFA]/70 px-5 py-4">
+                            <div className="studio-enter space-y-4 border-t border-[#E4E4E7] bg-[#FAFAFA] px-5 py-4">
                               <div>
                                 <div className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B7280]">
                                   ZAKRES GRAMATYCZNY
@@ -557,7 +561,7 @@ export function TopicsPage({ topics, isActive, onRefreshTopics }: TopicsPageProp
                                   {topic.grammarFocus.map((grammar, idx) => (
                                     <span
                                       key={idx}
-                                      className="rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1 text-xs font-medium text-[#18181B]"
+                                      className="rounded-lg border border-[#E4E4E7] bg-white px-2.5 py-1 text-xs font-medium text-[#09090B]"
                                     >
                                       {grammar}
                                     </span>
@@ -573,7 +577,7 @@ export function TopicsPage({ topics, isActive, onRefreshTopics }: TopicsPageProp
                                   {topic.vocabulary.map((item, idx) => (
                                     <div
                                       key={idx}
-                                      className="flex items-center justify-between gap-2 rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-xs"
+                                      className="flex items-center justify-between gap-2 rounded-lg border border-[#E4E4E7] bg-white px-3 py-2 text-xs"
                                     >
                                       <span className="font-medium text-[#09090B]">{item.es}</span>
                                       <span className="text-right text-[#6B7280]">{item.pl}</span>

@@ -17,7 +17,7 @@ interface AudioPlayerProps {
 const normalReplayCache = new Map<string, string>();
 const slowReplayCache = new Map<string, string>();
 
-// Compact inline controls for normal and slow (0.8x) Spanish playback with lazy TTS hydration after reload.
+// Compact studio controls for normal and slow (0.8x) Spanish playback with lazy TTS hydration after reload.
 export function AudioPlayer({
   audioBase64,
   spanishText,
@@ -180,10 +180,10 @@ export function AudioPlayer({
         type="button"
         onClick={() => void handleNormalClick()}
         disabled={loadingNormal}
-        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
+        className={`studio-ghost-btn inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium disabled:opacity-50 ${
           activeMode === 'normal'
-            ? 'border-[#18181B] bg-[#18181B] text-white'
-            : 'border-[#E5E7EB] bg-white text-[#18181B] hover:border-[#D4D4D8] hover:bg-[#FAFAFA]'
+            ? 'border-[#09090B] bg-[#09090B] text-white'
+            : 'border-[#E4E4E7] bg-white text-[#09090B]'
         }`}
       >
         {loadingNormal ? (
@@ -200,10 +200,10 @@ export function AudioPlayer({
         type="button"
         onClick={() => void handleSlowClick()}
         disabled={loadingSlow}
-        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
+        className={`studio-ghost-btn inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium disabled:opacity-50 ${
           activeMode === 'slow'
-            ? 'border-[#18181B] bg-[#18181B] text-white'
-            : 'border-[#E5E7EB] bg-white text-[#52525B] hover:border-[#D4D4D8] hover:bg-[#FAFAFA] hover:text-[#09090B]'
+            ? 'border-[#09090B] bg-[#09090B] text-white'
+            : 'border-[#E4E4E7] bg-white text-[#52525B] hover:text-[#09090B]'
         }`}
       >
         {loadingSlow ? (
