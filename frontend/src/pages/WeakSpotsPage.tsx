@@ -1,7 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Loader2, RotateCcw } from 'lucide-react';
 import { api, getFriendlyErrorMessage } from '../api/client';
 import type { WeakSpotDto } from '../types/api';
+
+interface WeakSpotsPageProps {
+  isActive: boolean;
+}
 
 type FilterMode = 'active' | 'mastered' | 'all';
 
@@ -14,16 +18,19 @@ const CATEGORY_LABELS: Record<string, string> = {
   word_order: 'Szyk zdania',
 };
 
-// Owner-only tracker for recurring Spanish errors with active/mastered filtering and manual mastery toggle.
-export function WeakSpotsPage() {
+// Owner-only tracker for recurring Spanish errors with active/mastered filtering and silent refresh on tab return.
+export function WeakSpotsPage({ isActive }: WeakSpotsPageProps) {
   const [weakSpots, setWeakSpots] = useState<WeakSpotDto[]>([]);
   const [filter, setFilter] = useState<FilterMode>('active');
   const [loading, setLoading] = useState(true);
   const [togglingId, setTogglingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const wasActiveRef = useRef(isActive);
 
-  const loadWeakSpots = useCallback(async () => {
-    setLoading(true);
+  const loadWeakSpots = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+    }
     setError(null);
     try {
       const data = await api.getWeakSpots();
@@ -31,13 +38,22 @@ export function WeakSpotsPage() {
     } catch (err) {
       setError(getFriendlyErrorMessage(err));
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    void loadWeakSpots();
+    void loadWeakSpots(false);
   }, [loadWeakSpots]);
+
+  useEffect(() => {
+    if (isActive && !wasActiveRef.current) {
+      void loadWeakSpots(true);
+    }
+    wasActiveRef.current = isActive;
+  }, [isActive, loadWeakSpots]);
 
   const handleToggleMaster = async (item: WeakSpotDto) => {
     setTogglingId(item.id);

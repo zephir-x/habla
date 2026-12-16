@@ -4,6 +4,7 @@ import { audioPlayback } from '../api/audioPlayback';
 
 interface VoiceRecorderProps {
   disabled?: boolean;
+  isActive?: boolean;
   isModalOpen?: boolean;
   onRecordingChange?: (isRecording: boolean) => void;
   onAudioLevelChange?: (level: number) => void;
@@ -42,6 +43,7 @@ function isEditableElement(target: EventTarget | null): boolean {
 // Cross-device voice recorder supporting Spacebar PTT (desktop), Tap-to-Start/Stop (mobile), 40s cap, and stream teardown.
 export function VoiceRecorder({
   disabled = false,
+  isActive = true,
   isModalOpen = false,
   onRecordingChange,
   onAudioLevelChange,
@@ -234,8 +236,47 @@ export function VoiceRecorder({
     }
   }, [cleanupResources, disabled, onAudioLevelChange, onAudioReady, onError, onRecordingChange, stopRecording]);
 
-  // Desktop Spacebar push-to-talk listener (disabled inside inputs or open modals).
+  const cancelRecording = useCallback(() => {
+    if (!isRecordingRef.current && !mediaRecorderRef.current && !mediaStreamRef.current) {
+      return;
+    }
+
+    startedBySpaceRef.current = false;
+    isRecordingRef.current = false;
+    stopLockRef.current = false;
+    chunksRef.current = [];
+    setIsRecording(false);
+    onRecordingChange?.(false);
+
+    const recorder = mediaRecorderRef.current;
+    mediaRecorderRef.current = null;
+    if (recorder) {
+      recorder.onstop = null;
+      if (recorder.state !== 'inactive') {
+        try {
+          recorder.stop();
+        } catch {
+          // Ignore stop error while cancelling hidden tab recording.
+        }
+      }
+    }
+
+    cleanupResources();
+  }, [cleanupResources, onRecordingChange]);
+
+  // Safely abort active microphone recording when parent tab becomes hidden.
   useEffect(() => {
+    if (!isActive) {
+      cancelRecording();
+    }
+  }, [cancelRecording, isActive]);
+
+  // Desktop Spacebar push-to-talk listener (disabled inside hidden tabs, inputs, or open modals).
+  useEffect(() => {
+    if (!isActive) {
+      return;
+    }
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.code !== 'Space' || event.repeat || disabled || isModalOpen) {
         return;
@@ -268,7 +309,7 @@ export function VoiceRecorder({
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  }, [disabled, isModalOpen, startRecording, stopRecording]);
+  }, [disabled, isActive, isModalOpen, startRecording, stopRecording]);
 
   // Always release microphone tracks on component unmount.
   useEffect(() => {

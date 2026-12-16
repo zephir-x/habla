@@ -21,7 +21,9 @@ public sealed record DrillEvaluateInput(
     string RawMimeType,
     string PolishPrompt,
     string ReferenceSpanish,
-    int? TargetWeakSpotId);
+    int? TargetWeakSpotId,
+    Guid? SessionId = null,
+    bool IsLastItem = false);
 
 // Orchestrates Roleplay and Voice Drill flows across Owner Vault (SQLite) and Public Sandbox (stateless).
 public interface ISessionService
@@ -53,5 +55,10 @@ public interface ISessionService
         DrillEvaluateInput input,
         bool isOwner,
         string clientIp,
+        CancellationToken ct = default);
+
+    Task<DrillSessionSummaryDto> FinishDrillAsync(
+        DrillFinishRequest request,
+        bool isOwner,
         CancellationToken ct = default);
 }

@@ -25,6 +25,7 @@ import type {
 
 interface DrillPageProps {
   topics: TopicDto[];
+  isActive: boolean;
   isOwner: boolean;
   sandboxAvailable: boolean;
   isModalOpen: boolean;
@@ -37,6 +38,49 @@ interface ScoreTracker {
   incorrect: number;
 }
 
+interface StoredDrillSession {
+  isOwner: boolean;
+  sessionId: string | null;
+  topicTitle: string;
+  items: DrillItemDto[];
+  currentIndex: number;
+  evaluation: DrillEvaluateResponse | null;
+  score: ScoreTracker;
+  completed: boolean;
+}
+
+const DRILL_STORAGE_KEY = 'habla_drill_session_v1';
+
+function loadDrillSession(expectedOwner: boolean): StoredDrillSession | null {
+  try {
+    const raw = sessionStorage.getItem(DRILL_STORAGE_KEY);
+    if (!raw) {
+      return null;
+    }
+    const parsed = JSON.parse(raw) as StoredDrillSession;
+    return parsed.isOwner === expectedOwner ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveDrillSession(state: StoredDrillSession | null): void {
+  try {
+    if (!state) {
+      sessionStorage.removeItem(DRILL_STORAGE_KEY);
+      return;
+    }
+    // Strip Base64 MP3 from sessionStorage; AudioPlayer lazily hydrates audio via /api/tts/replay if replayed.
+    const lightweight: StoredDrillSession = {
+      ...state,
+      evaluation: state.evaluation ? { ...state.evaluation, audioBase64: '' } : null,
+    };
+    sessionStorage.setItem(DRILL_STORAGE_KEY, JSON.stringify(lightweight));
+  } catch {
+    // Ignore storage quota errors cleanly.
+  }
+}
+
 function isEditableElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
     return false;
@@ -45,15 +89,17 @@ function isEditableElement(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
 }
 
-// Focused Voice Drill flashcard flow with instant spoken evaluation, optimalSpanish audio, and GrammarCard.
+// Focused Voice Drill flashcard flow with sessionStorage persistence, Owner session tracking, and GrammarCard.
 export function DrillPage({
   topics,
+  isActive,
   isOwner,
   sandboxAvailable,
   isModalOpen,
   onRefreshAuth,
 }: DrillPageProps) {
   const [selectedTopicId, setSelectedTopicId] = useState<string>('random');
+  const [sessionId, setSessionId] = useState<string | null>(null);
   const [activeTopicTitle, setActiveTopicTitle] = useState<string>('');
   const [items, setItems] = useState<DrillItemDto[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -69,6 +115,31 @@ export function DrillPage({
   const [audioLevel, setAudioLevel] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
+  // Restore active drill series from sessionStorage on initial mount if matching current access mode.
+  useEffect(() => {
+    if (items.length > 0) {
+      return;
+    }
+    const restored = loadDrillSession(isOwner);
+    if (restored && restored.items.length > 0) {
+      setSessionId(restored.sessionId);
+      setActiveTopicTitle(restored.topicTitle);
+      setItems(restored.items);
+      setCurrentIndex(restored.currentIndex);
+      setEvaluation(restored.evaluation);
+      setScore(restored.score);
+      setCompleted(restored.completed);
+    }
+  }, [isOwner, items.length]);
+
+  useEffect(() => {
+    if (!isActive) {
+      audioPlayback.stop();
+      setIsSpeaking(false);
+      setAudioLevel(0);
+    }
+  }, [isActive]);
+
   useEffect(() => {
     return () => {
       audioPlayback.stop();
@@ -83,15 +154,33 @@ export function DrillPage({
     setShowHint(false);
     setError(null);
 
-    if (currentIndex + 1 >= items.length) {
+    const nextIsCompleted = currentIndex + 1 >= items.length;
+    const nextIndex = nextIsCompleted ? currentIndex : currentIndex + 1;
+
+    if (nextIsCompleted) {
       setCompleted(true);
     } else {
-      setCurrentIndex((prev) => prev + 1);
+      setCurrentIndex(nextIndex);
     }
-  }, [currentIndex, items.length]);
 
-  // Enter shortcut advances immediately after evaluation reveal.
+    saveDrillSession({
+      isOwner,
+      sessionId,
+      topicTitle: activeTopicTitle,
+      items,
+      currentIndex: nextIndex,
+      evaluation: null,
+      score,
+      completed: nextIsCompleted,
+    });
+  }, [activeTopicTitle, currentIndex, isOwner, items, score, sessionId]);
+
+  // Enter shortcut advances immediately after evaluation reveal (strictly gated by isActive).
   useEffect(() => {
+    if (!isActive) {
+      return;
+    }
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Enter' || !evaluation || completed || isModalOpen) {
         return;
@@ -105,7 +194,7 @@ export function DrillPage({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [completed, evaluation, handleNextCard, isModalOpen]);
+  }, [completed, evaluation, handleNextCard, isActive, isModalOpen]);
 
   const mascotState: MascotState = isRecording
     ? 'listening'
@@ -132,14 +221,29 @@ export function DrillPage({
     setEvaluation(null);
     setCompleted(false);
     setShowHint(false);
-    setScore({ perfect: 0, almost: 0, incorrect: 0 });
+    const freshScore: ScoreTracker = { perfect: 0, almost: 0, incorrect: 0 };
+    setScore(freshScore);
+    saveDrillSession(null);
 
     try {
       const topicId = selectedTopicId === 'random' ? null : Number(selectedTopicId);
       const response = await api.startDrill({ topicId });
+      setSessionId(response.sessionId);
       setActiveTopicTitle(response.topicTitle);
       setItems(response.items);
       setCurrentIndex(0);
+
+      saveDrillSession({
+        isOwner,
+        sessionId: response.sessionId,
+        topicTitle: response.topicTitle,
+        items: response.items,
+        currentIndex: 0,
+        evaluation: null,
+        score: freshScore,
+        completed: false,
+      });
+
       await onRefreshAuth();
     } catch (err) {
       setError(getFriendlyErrorMessage(err));
@@ -168,12 +272,29 @@ export function DrillPage({
         formData.append('targetWeakSpotId', String(currentItem.targetWeakSpotId));
       }
 
+      if (isOwner && sessionId) {
+        formData.append('sessionId', sessionId);
+        formData.append('isLastItem', String(currentIndex + 1 >= items.length));
+      }
+
       const result = await api.evaluateDrill(formData);
+      const nextScore: ScoreTracker = {
+        ...score,
+        [result.verdict]: score[result.verdict] + 1,
+      };
       setEvaluation(result);
-      setScore((prev) => ({
-        ...prev,
-        [result.verdict]: prev[result.verdict] + 1,
-      }));
+      setScore(nextScore);
+
+      saveDrillSession({
+        isOwner,
+        sessionId,
+        topicTitle: activeTopicTitle,
+        items,
+        currentIndex,
+        evaluation: result,
+        score: nextScore,
+        completed: false,
+      });
 
       void audioPlayback.playBase64Mp3(result.audioBase64, {
         playbackRate: 1.0,
@@ -199,12 +320,17 @@ export function DrillPage({
 
   const handleReset = () => {
     audioPlayback.stop();
+    if (isOwner && sessionId && !completed) {
+      void api.finishDrill({ sessionId }).catch(() => {});
+    }
+    setSessionId(null);
     setItems([]);
     setCurrentIndex(0);
     setEvaluation(null);
     setCompleted(false);
     setShowHint(false);
     setError(null);
+    saveDrillSession(null);
   };
 
   if (items.length === 0) {
@@ -406,6 +532,7 @@ export function DrillPage({
               ) : (
                 <VoiceRecorder
                   disabled={evaluating || (!isOwner && !sandboxAvailable)}
+                  isActive={isActive}
                   isModalOpen={isModalOpen}
                   onRecordingChange={setIsRecording}
                   onAudioLevelChange={setAudioLevel}
@@ -416,7 +543,7 @@ export function DrillPage({
             </div>
           ) : (
             <div className="mt-7 space-y-5 border-t border-[#E5E7EB] pt-6">
-              {/* Verdict header + audio controls */}
+              {/* Verdict header + audio controls (supports lazy TTS replay if restored from sessionStorage) */}
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   {evaluation.verdict === 'perfect' && (
@@ -435,9 +562,12 @@ export function DrillPage({
                 </div>
 
                 <AudioPlayer
-                  audioBase64={evaluation.audioBase64}
+                  audioBase64={evaluation.audioBase64 || undefined}
                   spanishText={evaluation.optimalSpanish}
                   isOwner={isOwner}
+                  onAudioLoaded={(loadedBase64) =>
+                    setEvaluation((prev) => (prev ? { ...prev, audioBase64: loadedBase64 } : null))
+                  }
                   onSpeakingChange={setIsSpeaking}
                   onAudioLevelChange={setAudioLevel}
                   onError={setError}

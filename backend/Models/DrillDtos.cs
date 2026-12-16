@@ -13,9 +13,20 @@ public sealed record DrillItemDto(
 public sealed record DrillBatchModelOutput(List<DrillItemDto> Items);
 
 public sealed record DrillStartResponse(
+    Guid? SessionId,
     int TopicId,
     string TopicTitle,
     List<DrillItemDto> Items);
+
+public sealed record DrillFinishRequest(Guid? SessionId = null);
+
+public sealed record DrillSessionSummaryDto(
+    Guid? SessionId,
+    int EvaluatedCount,
+    int PerfectCount,
+    int AlmostCount,
+    int IncorrectCount,
+    DateTime FinishedAtUtc);
 
 public sealed record GrammarCardDto(
     string Title,

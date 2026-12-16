@@ -29,9 +29,11 @@ public static class AuthEndpoints
             var isOwner = httpContext.User.IsOwner();
             if (isOwner)
             {
+                var maxTurns = sandboxOptions.Value.MaxTurnsPerIpDaily;
                 return Results.Ok(new AuthMeResponse(
                     IsOwner: true,
-                    SandboxRemainingTurns: sandboxOptions.Value.MaxTurnsPerIpDaily,
+                    SandboxRemainingTurns: maxTurns,
+                    SandboxMaxTurns: maxTurns,
                     SandboxAvailable: true));
             }
 
@@ -41,6 +43,7 @@ public static class AuthEndpoints
             return Results.Ok(new AuthMeResponse(
                 IsOwner: false,
                 SandboxRemainingTurns: status.RemainingTurns,
+                SandboxMaxTurns: status.MaxTurnsPerDay,
                 SandboxAvailable: status.IsSandboxAvailable));
         });
 

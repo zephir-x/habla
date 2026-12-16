@@ -27,6 +27,7 @@ import type {
 
 interface RoleplayPageProps {
   topics: TopicDto[];
+  isActive: boolean;
   isOwner: boolean;
   sandboxAvailable: boolean;
   isModalOpen: boolean;
@@ -98,6 +99,7 @@ function saveSandboxSession(state: StoredSandboxRoleplay | null): void {
 // Roleplay Dual-Loop conversation screen with blurred audio-first assistant bubbles and silent audit report.
 export function RoleplayPage({
   topics,
+  isActive,
   isOwner,
   sandboxAvailable,
   isModalOpen,
@@ -144,6 +146,14 @@ export function RoleplayPage({
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, summary]);
+
+  useEffect(() => {
+    if (!isActive) {
+      audioPlayback.stop();
+      setIsSpeaking(false);
+      setAudioLevel(0);
+    }
+  }, [isActive]);
 
   useEffect(() => {
     return () => {
@@ -361,6 +371,10 @@ export function RoleplayPage({
     setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, revealed: !m.revealed } : m)));
   };
 
+  const attachAudioToMessage = (messageId: string, audioBase64: string) => {
+    setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, audioBase64 } : m)));
+  };
+
   if (!scenario) {
     return (
       <div className="mx-auto max-w-2xl space-y-6">
@@ -480,16 +494,15 @@ export function RoleplayPage({
                   </p>
 
                   <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                    {message.audioBase64 && (
-                      <AudioPlayer
-                        audioBase64={message.audioBase64}
-                        spanishText={message.transcript}
-                        isOwner={isOwner}
-                        onSpeakingChange={setIsSpeaking}
-                        onAudioLevelChange={setAudioLevel}
-                        onError={setError}
-                      />
-                    )}
+                    <AudioPlayer
+                      audioBase64={message.audioBase64}
+                      spanishText={message.transcript}
+                      isOwner={isOwner}
+                      onAudioLoaded={(loadedBase64) => attachAudioToMessage(message.id, loadedBase64)}
+                      onSpeakingChange={setIsSpeaking}
+                      onAudioLevelChange={setAudioLevel}
+                      onError={setError}
+                    />
 
                     <button
                       type="button"
@@ -531,6 +544,7 @@ export function RoleplayPage({
 
             <VoiceRecorder
               disabled={sendingTurn || finishing || (!isOwner && !sandboxAvailable)}
+              isActive={isActive}
               isModalOpen={isModalOpen}
               onRecordingChange={setIsRecording}
               onAudioLevelChange={setAudioLevel}

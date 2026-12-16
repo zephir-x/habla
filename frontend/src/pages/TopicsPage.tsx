@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -14,62 +14,90 @@ import type { PdfImportJobStatusDto, TopicDto } from '../types/api';
 
 interface TopicsPageProps {
   topics: TopicDto[];
+  isActive: boolean;
   onRefreshTopics: () => Promise<void>;
 }
 
 const MAX_PDF_BYTES = 15 * 1024 * 1024;
+const ACTIVE_JOB_STORAGE_KEY = 'habla_active_pdf_job_v1';
 
-// Owner-only curriculum manager supporting drag-and-drop async PDF ingestion with 2s progress polling.
-export function TopicsPage({ topics, onRefreshTopics }: TopicsPageProps) {
+// Owner-only curriculum manager with background PDF polling, tab-return silent refresh, and 2-step delete confirmation.
+export function TopicsPage({ topics, isActive, onRefreshTopics }: TopicsPageProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [activeJob, setActiveJob] = useState<PdfImportJobStatusDto | null>(null);
   const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const pollIntervalRef = useRef<number | null>(null);
+  const wasActiveRef = useRef(isActive);
 
-  const stopPolling = () => {
+  const stopPolling = useCallback(() => {
     if (pollIntervalRef.current !== null) {
       window.clearInterval(pollIntervalRef.current);
       pollIntervalRef.current = null;
     }
-  };
+  }, []);
 
+  const startPollingJob = useCallback(
+    (jobId: string) => {
+      stopPolling();
+
+      const pollOnce = async () => {
+        try {
+          const status = await api.getImportJobStatus(jobId);
+          setActiveJob(status);
+
+          if (status.status === 'Completed') {
+            stopPolling();
+            sessionStorage.removeItem(ACTIVE_JOB_STORAGE_KEY);
+            await onRefreshTopics();
+          } else if (status.status === 'Failed') {
+            stopPolling();
+            sessionStorage.removeItem(ACTIVE_JOB_STORAGE_KEY);
+            setError(status.error || 'Import pliku PDF zakończył się błędem.');
+          }
+        } catch (err) {
+          stopPolling();
+          sessionStorage.removeItem(ACTIVE_JOB_STORAGE_KEY);
+          setError(getFriendlyErrorMessage(err));
+        }
+      };
+
+      void pollOnce();
+      pollIntervalRef.current = window.setInterval(() => {
+        void pollOnce();
+      }, 2000);
+    },
+    [onRefreshTopics, stopPolling],
+  );
+
+  // Resume polling an in-progress PDF job if the page was reloaded.
   useEffect(() => {
+    try {
+      const savedJobId = sessionStorage.getItem(ACTIVE_JOB_STORAGE_KEY);
+      if (savedJobId) {
+        startPollingJob(savedJobId);
+      }
+    } catch {
+      // Ignore storage access errors cleanly.
+    }
+
     return () => {
       stopPolling();
     };
-  }, []);
+  }, [startPollingJob, stopPolling]);
 
-  const startPollingJob = (jobId: string) => {
-    stopPolling();
-
-    const pollOnce = async () => {
-      try {
-        const status = await api.getImportJobStatus(jobId);
-        setActiveJob(status);
-
-        if (status.status === 'Completed') {
-          stopPolling();
-          await onRefreshTopics();
-        } else if (status.status === 'Failed') {
-          stopPolling();
-          setError(status.error || 'Import pliku PDF zakończył się błędem.');
-        }
-      } catch (err) {
-        stopPolling();
-        setError(getFriendlyErrorMessage(err));
-      }
-    };
-
-    void pollOnce();
-    pollIntervalRef.current = window.setInterval(() => {
-      void pollOnce();
-    }, 2000);
-  };
+  // Silently refresh topics list when returning to this tab without disturbing an active import job.
+  useEffect(() => {
+    if (isActive && !wasActiveRef.current) {
+      void onRefreshTopics();
+    }
+    wasActiveRef.current = isActive;
+  }, [isActive, onRefreshTopics]);
 
   const handleSelectedFile = async (file: File | undefined) => {
     if (!file) {
@@ -91,6 +119,11 @@ export function TopicsPage({ topics, onRefreshTopics }: TopicsPageProps) {
     setActiveJob(null);
     try {
       const accepted = await api.importTopicPdf(file);
+      try {
+        sessionStorage.setItem(ACTIVE_JOB_STORAGE_KEY, accepted.jobId);
+      } catch {
+        // Ignore storage write errors cleanly.
+      }
       setActiveJob({
         jobId: accepted.jobId,
         status: 'Queued',
@@ -122,8 +155,9 @@ export function TopicsPage({ topics, onRefreshTopics }: TopicsPageProps) {
     void handleSelectedFile(file);
   };
 
-  const handleDeleteTopic = async (topic: TopicDto) => {
+  const handleConfirmDeleteTopic = async (topic: TopicDto) => {
     setDeletingId(topic.id);
+    setConfirmDeleteId(null);
     setError(null);
     try {
       await api.deleteTopic(topic.id);
@@ -248,6 +282,8 @@ export function TopicsPage({ topics, onRefreshTopics }: TopicsPageProps) {
         <div className="space-y-2.5">
           {topics.map((topic) => {
             const isExpanded = expandedId === topic.id;
+            const isConfirming = confirmDeleteId === topic.id;
+
             return (
               <div key={topic.id} className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
@@ -279,22 +315,42 @@ export function TopicsPage({ topics, onRefreshTopics }: TopicsPageProps) {
                   </button>
 
                   <div className="flex items-center gap-1.5">
-                    {!topic.isDemoSeed && (
-                      <button
-                        type="button"
-                        onClick={() => void handleDeleteTopic(topic)}
-                        disabled={deletingId === topic.id}
-                        aria-label={`Usuń temat ${topic.title}`}
-                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-45"
-                      >
-                        {deletingId === topic.id ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-3.5 w-3.5" />
-                        )}
-                        <span>Usuń</span>
-                      </button>
-                    )}
+                    {!topic.isDemoSeed &&
+                      (isConfirming ? (
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => void handleConfirmDeleteTopic(topic)}
+                            disabled={deletingId === topic.id}
+                            className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-rose-700 disabled:opacity-45"
+                          >
+                            {deletingId === topic.id && <Loader2 className="h-3 w-3 animate-spin" />}
+                            <span>Potwierdź</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-xs font-medium text-[#52525B] hover:bg-[#FAFAFA] hover:text-[#09090B]"
+                          >
+                            Anuluj
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(topic.id)}
+                          disabled={deletingId === topic.id}
+                          aria-label={`Usuń temat ${topic.title}`}
+                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-45"
+                        >
+                          {deletingId === topic.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-3.5 w-3.5" />
+                          )}
+                          <span>Usuń</span>
+                        </button>
+                      ))}
 
                     <button
                       type="button"

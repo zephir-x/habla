@@ -18,14 +18,26 @@ import { TopicsPage } from './pages/TopicsPage';
 import { WeakSpotsPage } from './pages/WeakSpotsPage';
 import type { AppTab, AuthMeResponse, TopicDto } from './types/api';
 
-// Top-level application shell managing Owner Vault/Sandbox auth state, background pattern, and mode routing.
+function clearEphemeralSessionStorage(): void {
+  try {
+    sessionStorage.removeItem('habla_sandbox_roleplay_v1');
+    sessionStorage.removeItem('habla_drill_session_v1');
+    sessionStorage.removeItem('habla_active_pdf_job_v1');
+  } catch {
+    // Ignore storage access errors cleanly.
+  }
+}
+
+// Top-level application shell keeping tab views mounted with isActive guards and dynamic Demo quota limits.
 export function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('roleplay');
   const [auth, setAuth] = useState<AuthMeResponse>({
     isOwner: false,
     sandboxRemainingTurns: 10,
+    sandboxMaxTurns: 10,
     sandboxAvailable: true,
   });
+  const [authRevision, setAuthRevision] = useState(0);
   const [topics, setTopics] = useState<TopicDto[]>([]);
   const [loadingBootstrap, setLoadingBootstrap] = useState(true);
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
@@ -64,16 +76,20 @@ export function App() {
   };
 
   const handleUnlocked = async () => {
+    clearEphemeralSessionStorage();
     await bootstrap();
+    setAuthRevision((prev) => prev + 1);
   };
 
   const handleLogout = async () => {
     try {
       await api.logoutOwner();
+      clearEphemeralSessionStorage();
       if (activeTab === 'topics' || activeTab === 'weakspots') {
         setActiveTab('roleplay');
       }
       await bootstrap();
+      setAuthRevision((prev) => prev + 1);
     } catch (err) {
       setBootstrapError(getFriendlyErrorMessage(err));
     }
@@ -144,7 +160,7 @@ export function App() {
                 <Lock className="h-3 w-3 text-[#6B7280]" />
                 <span>
                   {auth.sandboxAvailable
-                    ? `Tryb Demo: ${auth.sandboxRemainingTurns}/10 tur`
+                    ? `Tryb Demo: ${auth.sandboxRemainingTurns}/${auth.sandboxMaxTurns} tur`
                     : 'Demo: limit wyczerpany'}
                 </span>
               </button>
@@ -177,7 +193,7 @@ export function App() {
         </nav>
       </header>
 
-      {/* Main content area */}
+      {/* Main content area — tabs remain mounted in DOM to preserve active sessions and PDF polling */}
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
         {bootstrapError && (
           <div className="mx-auto mb-6 flex max-w-2xl items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
@@ -193,28 +209,45 @@ export function App() {
           </div>
         ) : (
           <>
-            {activeTab === 'roleplay' && (
+            <div className={activeTab === 'roleplay' ? 'block' : 'hidden'}>
               <RoleplayPage
+                key={`roleplay-${authRevision}`}
                 topics={topics}
+                isActive={activeTab === 'roleplay'}
                 isOwner={auth.isOwner}
                 sandboxAvailable={auth.sandboxAvailable}
                 isModalOpen={loginModalOpen}
                 onRefreshAuth={refreshAuth}
               />
-            )}
-            {activeTab === 'drill' && (
+            </div>
+
+            <div className={activeTab === 'drill' ? 'block' : 'hidden'}>
               <DrillPage
+                key={`drill-${authRevision}`}
                 topics={topics}
+                isActive={activeTab === 'drill'}
                 isOwner={auth.isOwner}
                 sandboxAvailable={auth.sandboxAvailable}
                 isModalOpen={loginModalOpen}
                 onRefreshAuth={refreshAuth}
               />
+            </div>
+
+            {auth.isOwner && (
+              <>
+                <div className={activeTab === 'topics' ? 'block' : 'hidden'}>
+                  <TopicsPage
+                    topics={topics}
+                    isActive={activeTab === 'topics'}
+                    onRefreshTopics={refreshTopics}
+                  />
+                </div>
+
+                <div className={activeTab === 'weakspots' ? 'block' : 'hidden'}>
+                  <WeakSpotsPage isActive={activeTab === 'weakspots'} />
+                </div>
+              </>
             )}
-            {activeTab === 'topics' && auth.isOwner && (
-              <TopicsPage topics={topics} onRefreshTopics={refreshTopics} />
-            )}
-            {activeTab === 'weakspots' && auth.isOwner && <WeakSpotsPage />}
           </>
         )}
       </main>

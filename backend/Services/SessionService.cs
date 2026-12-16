@@ -370,7 +370,27 @@ public sealed class SessionService(
                 item.TargetWeakSpotId is { } wsId && validWeakSpotIds.Contains(wsId) ? wsId : null))
             .ToList();
 
-        return new DrillStartResponse(topic.Id, topic.Title, normalizedItems);
+        if (!isOwner)
+        {
+            return new DrillStartResponse(null, topic.Id, topic.Title, normalizedItems);
+        }
+
+        var drillSession = new Session
+        {
+            Id = Guid.NewGuid(),
+            Mode = "VoiceDrill",
+            TopicId = topic.Id,
+            ScenarioJson = JsonSerializer.Serialize(
+                new { topicTitle = topic.Title, items = normalizedItems },
+                JsonOptions),
+            Status = "Active",
+            CreatedAt = DateTime.UtcNow
+        };
+
+        db.Sessions.Add(drillSession);
+        await db.SaveChangesAsync(ct);
+
+        return new DrillStartResponse(drillSession.Id, topic.Id, topic.Title, normalizedItems);
     }
 
     public async Task<DrillEvaluateResponse> EvaluateDrillAsync(
@@ -431,17 +451,21 @@ public sealed class SessionService(
         var normalizedVerdict = evaluation.Verdict.Trim().ToLowerInvariant();
         var normalizedWeakSpot = NormalizeWeakSpotNote(evaluation.WeakSpot);
 
+        var response = new DrillEvaluateResponse(
+            evaluation.UserTranscript.Trim(),
+            normalizedVerdict,
+            optimalSpanish,
+            Convert.ToBase64String(audioBytes),
+            evaluation.FeedbackPl.Trim(),
+            evaluation.GrammarCard,
+            normalizedWeakSpot);
+
         if (!isOwner)
         {
-            return new DrillEvaluateResponse(
-                evaluation.UserTranscript.Trim(),
-                normalizedVerdict,
-                optimalSpanish,
-                Convert.ToBase64String(audioBytes),
-                evaluation.FeedbackPl.Trim(),
-                evaluation.GrammarCard,
-                normalizedWeakSpot);
+            return response;
         }
+
+        var shouldSaveDb = false;
 
         if (normalizedWeakSpot is not null)
         {
@@ -451,21 +475,74 @@ public sealed class SessionService(
                 normalizedWeakSpot.CorrectForm,
                 normalizedWeakSpot.ShortRulePl,
                 ct);
-            await db.SaveChangesAsync(ct);
+            shouldSaveDb = true;
         }
         else if (normalizedVerdict == "perfect" && input.TargetWeakSpotId is { } targetWeakSpotId)
         {
             await IncrementWeakSpotStreakAsync(targetWeakSpotId, ct);
         }
 
-        return new DrillEvaluateResponse(
-            evaluation.UserTranscript.Trim(),
-            normalizedVerdict,
-            optimalSpanish,
-            Convert.ToBase64String(audioBytes),
-            evaluation.FeedbackPl.Trim(),
-            evaluation.GrammarCard,
-            normalizedWeakSpot);
+        if (input.SessionId is { } drillSessionId)
+        {
+            var drillSession = await db.Sessions.FirstOrDefaultAsync(
+                s => s.Id == drillSessionId && s.Mode == "VoiceDrill",
+                ct);
+
+            if (drillSession is not null)
+            {
+                var auditPayload = new StoredDrillEvaluationAudit(
+                    input.PolishPrompt.Trim(),
+                    normalizedVerdict,
+                    optimalSpanish,
+                    normalizedWeakSpot);
+
+                db.Messages.Add(new Message
+                {
+                    SessionId = drillSession.Id,
+                    Role = "User",
+                    Transcript = response.UserTranscript,
+                    AuditJson = JsonSerializer.Serialize(auditPayload, JsonOptions),
+                    CreatedAt = DateTime.UtcNow
+                });
+                shouldSaveDb = true;
+
+                if (input.IsLastItem)
+                {
+                    await db.SaveChangesAsync(ct);
+                    await FinalizeDrillSessionAsync(drillSession, ct);
+                    shouldSaveDb = false;
+                }
+            }
+        }
+
+        if (shouldSaveDb)
+        {
+            await db.SaveChangesAsync(ct);
+        }
+
+        return response;
+    }
+
+    public async Task<DrillSessionSummaryDto> FinishDrillAsync(
+        DrillFinishRequest request,
+        bool isOwner,
+        CancellationToken ct = default)
+    {
+        if (!isOwner || request.SessionId is not { } sessionId)
+        {
+            return new DrillSessionSummaryDto(null, 0, 0, 0, 0, DateTime.UtcNow);
+        }
+
+        var session = await db.Sessions.FirstOrDefaultAsync(
+            s => s.Id == sessionId && s.Mode == "VoiceDrill",
+            ct);
+
+        if (session is null)
+        {
+            throw new ServiceOperationException(StatusCodes.Status404NotFound, "VoiceDrill session not found.");
+        }
+
+        return await FinalizeDrillSessionAsync(session, ct);
     }
 
     private async Task EnsureSandboxAvailableAsync(string clientIp, CancellationToken ct)
@@ -856,7 +933,63 @@ public sealed class SessionService(
         }
     }
 
+    private async Task<DrillSessionSummaryDto> FinalizeDrillSessionAsync(Session session, CancellationToken ct)
+    {
+        var auditJsons = await db.Messages
+            .AsNoTracking()
+            .Where(m => m.SessionId == session.Id && m.AuditJson != null)
+            .Select(m => m.AuditJson!)
+            .ToListAsync(ct);
+
+        var perfectCount = 0;
+        var almostCount = 0;
+        var incorrectCount = 0;
+
+        foreach (var raw in auditJsons)
+        {
+            try
+            {
+                var parsed = JsonSerializer.Deserialize<StoredDrillEvaluationAudit>(raw, JsonOptions);
+                switch (parsed?.Verdict)
+                {
+                    case "perfect":
+                        perfectCount++;
+                        break;
+                    case "almost":
+                        almostCount++;
+                        break;
+                    case "incorrect":
+                        incorrectCount++;
+                        break;
+                }
+            }
+            catch (JsonException)
+            {
+                // Ignore malformed historical audit rows cleanly.
+            }
+        }
+
+        var summary = new DrillSessionSummaryDto(
+            session.Id,
+            perfectCount + almostCount + incorrectCount,
+            perfectCount,
+            almostCount,
+            incorrectCount,
+            DateTime.UtcNow);
+
+        session.Status = "Finished";
+        session.SummaryJson = JsonSerializer.Serialize(summary, JsonOptions);
+        await db.SaveChangesAsync(ct);
+        return summary;
+    }
+
     private sealed record StoredRoleplayState(
         RoleplayScenarioDto Scenario,
         List<int> CompletedGoalIndexes);
+
+    private sealed record StoredDrillEvaluationAudit(
+        string PolishPrompt,
+        string Verdict,
+        string OptimalSpanish,
+        WeakSpotNoteDto? WeakSpot);
 }

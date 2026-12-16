@@ -22,7 +22,8 @@ public sealed class GeminiService(
 {
     private const string ApiBaseUrl = "https://generativelanguage.googleapis.com/v1beta/models";
     private const string HeavyCooldownCacheKey = "gemini:heavy-model-cooldown";
-    private static readonly TimeSpan HeavyCooldownDuration = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan HeavyRateLimitCooldown = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan HeavyTransientCooldown = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan HeavyAttemptTimeout = TimeSpan.FromSeconds(45);
     private static readonly TimeSpan FastAttemptTimeout = TimeSpan.FromSeconds(30);
 
@@ -83,13 +84,14 @@ public sealed class GeminiService(
         var hasDistinctFastFallback = usesHeavyModel
             && !string.Equals(primaryModel, _options.FastModel, StringComparison.OrdinalIgnoreCase);
 
-        if (hasDistinctFastFallback && memoryCache.TryGetValue(HeavyCooldownCacheKey, out _))
+        if (hasDistinctFastFallback && memoryCache.TryGetValue(HeavyCooldownCacheKey, out string? cooldownReason))
         {
             if (logger.IsEnabled(LogLevel.Warning))
             {
                 logger.LogWarning(
-                    "Heavy Gemini model {HeavyModel} is in 429 cooldown; routing {Profile} directly to {FastModel}",
+                    "Heavy Gemini model {HeavyModel} is in {Reason} cooldown; routing {Profile} directly to {FastModel}",
                     primaryModel,
+                    cooldownReason ?? "availability",
                     profile,
                     _options.FastModel);
             }
@@ -126,18 +128,20 @@ public sealed class GeminiService(
             hasDistinctFastFallback
             && ex.StatusCode is StatusCodes.Status429TooManyRequests or StatusCodes.Status503ServiceUnavailable)
         {
-            if (ex.StatusCode == StatusCodes.Status429TooManyRequests)
-            {
-                memoryCache.Set(HeavyCooldownCacheKey, true, HeavyCooldownDuration);
-            }
+            var isRateLimited = ex.StatusCode == StatusCodes.Status429TooManyRequests;
+            var cooldownDuration = isRateLimited ? HeavyRateLimitCooldown : HeavyTransientCooldown;
+            var reason = isRateLimited ? "429" : "503/timeout";
+            memoryCache.Set(HeavyCooldownCacheKey, reason, cooldownDuration);
 
             if (logger.IsEnabled(LogLevel.Warning))
             {
                 logger.LogWarning(
                     ex,
-                    "Heavy Gemini model {HeavyModel} unavailable for {Profile}; falling back to {FastModel}",
+                    "Heavy Gemini model {HeavyModel} unavailable ({Reason}) for {Profile}; entering {CooldownMinutes}m cooldown and falling back to {FastModel}",
                     primaryModel,
+                    reason,
                     profile,
+                    (int)cooldownDuration.TotalMinutes,
                     _options.FastModel);
             }
 

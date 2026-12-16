@@ -74,6 +74,20 @@ public static class DrillEndpoints
                 targetWeakSpotId = parsedId;
             }
 
+            Guid? sessionId = null;
+            var rawSessionId = form["sessionId"].FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(rawSessionId))
+            {
+                if (!Guid.TryParse(rawSessionId, out var parsedSessionId))
+                {
+                    return Results.BadRequest(new { error = "Invalid sessionId format." });
+                }
+
+                sessionId = parsedSessionId;
+            }
+
+            var isLastItem = bool.TryParse(form["isLastItem"].FirstOrDefault(), out var parsedIsLast) && parsedIsLast;
+
             await using var memoryStream = new MemoryStream((int)audioFile.Length);
             await audioFile.CopyToAsync(memoryStream, ct);
 
@@ -93,7 +107,9 @@ public static class DrillEndpoints
                     rawMimeType,
                     polishPrompt,
                     referenceSpanish,
-                    targetWeakSpotId);
+                    targetWeakSpotId,
+                    sessionId,
+                    isLastItem);
                 var response = await sessionService.EvaluateDrillAsync(input, isOwner, clientIp, ct);
                 return Results.Ok(response);
             }
@@ -104,6 +120,27 @@ public static class DrillEndpoints
         })
         .RequireRateLimiting(AuthEndpoints.SandboxBurstPolicyName)
         .DisableAntiforgery();
+
+        group.MapPost("/finish", async (
+            DrillFinishRequest? request,
+            HttpContext httpContext,
+            ISessionService sessionService,
+            CancellationToken ct) =>
+        {
+            var isOwner = httpContext.User.IsOwner();
+            try
+            {
+                var summary = await sessionService.FinishDrillAsync(
+                    request ?? new DrillFinishRequest(),
+                    isOwner,
+                    ct);
+                return Results.Ok(summary);
+            }
+            catch (ServiceOperationException ex)
+            {
+                return Results.Json(new { error = ex.Message }, statusCode: ex.StatusCode);
+            }
+        });
 
         return app;
     }

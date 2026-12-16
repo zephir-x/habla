@@ -2,6 +2,8 @@ import type {
   AuthActionResponse,
   AuthMeResponse,
   DrillEvaluateResponse,
+  DrillFinishRequest,
+  DrillSessionSummaryDto,
   DrillStartRequest,
   DrillStartResponse,
   PdfImportAcceptedResponse,
@@ -185,6 +187,14 @@ export const api = {
     return requestJson<DrillEvaluateResponse>('/api/drill/evaluate', {
       method: 'POST',
       body: formData,
+    });
+  },
+
+  finishDrill(payload: DrillFinishRequest): Promise<DrillSessionSummaryDto> {
+    return requestJson<DrillSessionSummaryDto>('/api/drill/finish', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
     });
   },
 

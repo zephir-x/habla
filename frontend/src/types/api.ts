@@ -7,6 +7,7 @@ export type AppTab = 'roleplay' | 'drill' | 'topics' | 'weakspots';
 export interface AuthMeResponse {
   isOwner: boolean;
   sandboxRemainingTurns: number;
+  sandboxMaxTurns: number;
   sandboxAvailable: boolean;
 }
 
@@ -116,9 +117,23 @@ export interface DrillItemDto {
 }
 
 export interface DrillStartResponse {
+  sessionId: string | null;
   topicId: number;
   topicTitle: string;
   items: DrillItemDto[];
+}
+
+export interface DrillFinishRequest {
+  sessionId?: string | null;
+}
+
+export interface DrillSessionSummaryDto {
+  sessionId: string | null;
+  evaluatedCount: number;
+  perfectCount: number;
+  almostCount: number;
+  incorrectCount: number;
+  finishedAtUtc: string;
 }
 
 export interface GrammarCardDto {
