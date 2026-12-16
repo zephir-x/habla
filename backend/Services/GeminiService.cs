@@ -5,63 +5,32 @@ using System.Text.Json.Nodes;
 using Habla.Api.Configuration;
 using Habla.Api.Models;
 using Habla.Api.Services.Interfaces;
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using Polly;
 using Polly.Retry;
 
 namespace Habla.Api.Services;
 
-// Calls Google Gemini v1beta REST API with dual-model routing, HeavyModel 429 fail-fast cooldown, and Structured Outputs.
+// Calls Google Gemini v1beta REST API using FastModel routing, profile-specific Polly retries, and Structured Outputs.
 public sealed class GeminiService(
     HttpClient httpClient,
     IOptions<GeminiOptions> geminiOptions,
     IQuotaService quotaService,
-    IMemoryCache memoryCache,
     ILogger<GeminiService> logger) : IGeminiService
 {
     private const string ApiBaseUrl = "https://generativelanguage.googleapis.com/v1beta/models";
-    private const string HeavyCooldownCacheKey = "gemini:heavy-model-cooldown";
-    private static readonly TimeSpan HeavyRateLimitCooldown = TimeSpan.FromMinutes(15);
-    private static readonly TimeSpan HeavyTransientCooldown = TimeSpan.FromMinutes(5);
-    private static readonly TimeSpan HeavyAttemptTimeout = TimeSpan.FromSeconds(45);
-    private static readonly TimeSpan FastAttemptTimeout = TimeSpan.FromSeconds(30);
+    private const int InteractiveMaxRetries = 2;
+    private const int IngestionMaxRetries = 5;
+    private static readonly TimeSpan InteractiveAttemptTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan IngestionAttemptTimeout = TimeSpan.FromSeconds(45);
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         PropertyNameCaseInsensitive = true
     };
 
-    private static readonly ResiliencePipeline<HttpResponseMessage> FastRetryPipeline =
-        new ResiliencePipelineBuilder<HttpResponseMessage>()
-            .AddRetry(new RetryStrategyOptions<HttpResponseMessage>
-            {
-                MaxRetryAttempts = 2,
-                BackoffType = DelayBackoffType.Exponential,
-                Delay = TimeSpan.FromSeconds(2),
-                UseJitter = true,
-                ShouldHandle = new PredicateBuilder<HttpResponseMessage>()
-                    .Handle<HttpRequestException>()
-                    .Handle<TimeoutException>()
-                    .HandleResult(response =>
-                        response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable)
-            })
-            .Build();
-
-    private static readonly ResiliencePipeline<HttpResponseMessage> HeavyRetryPipeline =
-        new ResiliencePipelineBuilder<HttpResponseMessage>()
-            .AddRetry(new RetryStrategyOptions<HttpResponseMessage>
-            {
-                MaxRetryAttempts = 2,
-                BackoffType = DelayBackoffType.Exponential,
-                Delay = TimeSpan.FromSeconds(2),
-                UseJitter = true,
-                ShouldHandle = new PredicateBuilder<HttpResponseMessage>()
-                    .Handle<HttpRequestException>()
-                    .Handle<TimeoutException>()
-                    .HandleResult(response => response.StatusCode == HttpStatusCode.ServiceUnavailable)
-            })
-            .Build();
+    private static readonly ResiliencePipeline<HttpResponseMessage> InteractiveRetryPipeline =
+        BuildRetryPipeline(InteractiveMaxRetries, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10), null);
 
     private readonly GeminiOptions _options = geminiOptions.Value;
 
@@ -70,7 +39,8 @@ public sealed class GeminiService(
         string systemInstruction,
         IReadOnlyList<GeminiContentTurn> contents,
         JsonElement responseSchema,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        Action<string>? onStatusUpdate = null)
     {
         if (string.IsNullOrWhiteSpace(_options.ApiKey))
         {
@@ -80,82 +50,24 @@ public sealed class GeminiService(
                 "AI service is not configured.");
         }
 
-        var (primaryModel, primaryThinking, usesHeavyModel) = ResolveRouting(profile);
-        var hasDistinctFastFallback = usesHeavyModel
-            && !string.Equals(primaryModel, _options.FastModel, StringComparison.OrdinalIgnoreCase);
+        var (model, thinkingLevel, isBackgroundIngestion) = ResolveRouting(profile);
+        var attemptTimeout = isBackgroundIngestion ? IngestionAttemptTimeout : InteractiveAttemptTimeout;
+        var retryPipeline = isBackgroundIngestion
+            ? BuildRetryPipeline(IngestionMaxRetries, TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(30), onStatusUpdate)
+            : onStatusUpdate is null
+                ? InteractiveRetryPipeline
+                : BuildRetryPipeline(InteractiveMaxRetries, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10), onStatusUpdate);
 
-        if (hasDistinctFastFallback && memoryCache.TryGetValue(HeavyCooldownCacheKey, out string? cooldownReason))
-        {
-            if (logger.IsEnabled(LogLevel.Warning))
-            {
-                logger.LogWarning(
-                    "Heavy Gemini model {HeavyModel} is in {Reason} cooldown; routing {Profile} directly to {FastModel}",
-                    primaryModel,
-                    cooldownReason ?? "availability",
-                    profile,
-                    _options.FastModel);
-            }
-
-            return await ExecuteStructuredCallAsync<TResponse>(
-                _options.FastModel,
-                "low",
-                profile,
-                systemInstruction,
-                contents,
-                responseSchema,
-                FastAttemptTimeout,
-                FastRetryPipeline,
-                ct);
-        }
-
-        var primaryTimeout = usesHeavyModel ? HeavyAttemptTimeout : FastAttemptTimeout;
-        var primaryPipeline = usesHeavyModel ? HeavyRetryPipeline : FastRetryPipeline;
-
-        try
-        {
-            return await ExecuteStructuredCallAsync<TResponse>(
-                primaryModel,
-                primaryThinking,
-                profile,
-                systemInstruction,
-                contents,
-                responseSchema,
-                primaryTimeout,
-                primaryPipeline,
-                ct);
-        }
-        catch (UpstreamApiException ex) when (
-            hasDistinctFastFallback
-            && ex.StatusCode is StatusCodes.Status429TooManyRequests or StatusCodes.Status503ServiceUnavailable)
-        {
-            var isRateLimited = ex.StatusCode == StatusCodes.Status429TooManyRequests;
-            var cooldownDuration = isRateLimited ? HeavyRateLimitCooldown : HeavyTransientCooldown;
-            var reason = isRateLimited ? "429" : "503/timeout";
-            memoryCache.Set(HeavyCooldownCacheKey, reason, cooldownDuration);
-
-            if (logger.IsEnabled(LogLevel.Warning))
-            {
-                logger.LogWarning(
-                    ex,
-                    "Heavy Gemini model {HeavyModel} unavailable ({Reason}) for {Profile}; entering {CooldownMinutes}m cooldown and falling back to {FastModel}",
-                    primaryModel,
-                    reason,
-                    profile,
-                    (int)cooldownDuration.TotalMinutes,
-                    _options.FastModel);
-            }
-
-            return await ExecuteStructuredCallAsync<TResponse>(
-                _options.FastModel,
-                "low",
-                profile,
-                systemInstruction,
-                contents,
-                responseSchema,
-                FastAttemptTimeout,
-                FastRetryPipeline,
-                ct);
-        }
+        return await ExecuteStructuredCallAsync<TResponse>(
+            model,
+            thinkingLevel,
+            profile,
+            systemInstruction,
+            contents,
+            responseSchema,
+            attemptTimeout,
+            retryPipeline,
+            ct);
     }
 
     private async Task<TResponse> ExecuteStructuredCallAsync<TResponse>(
@@ -248,16 +160,62 @@ public sealed class GeminiService(
         }
     }
 
-    private (string Model, string ThinkingLevel, bool UsesHeavyModel) ResolveRouting(GeminiTaskProfile profile)
+    private (string Model, string ThinkingLevel, bool IsBackgroundIngestion) ResolveRouting(GeminiTaskProfile profile)
     {
+        var activeModel = string.IsNullOrWhiteSpace(_options.FastModel)
+            ? _options.HeavyModel
+            : _options.FastModel;
+
         return profile switch
         {
-            GeminiTaskProfile.HeavyIngestion => (_options.HeavyModel, "medium", true),
-            GeminiTaskProfile.HeavyPlanning => (_options.FastModel, "low", false),
-            GeminiTaskProfile.FastTurn => (_options.FastModel, "minimal", false),
-            GeminiTaskProfile.FastEvaluation => (_options.FastModel, "low", false),
+            GeminiTaskProfile.HeavyIngestion => (activeModel, "low", true),
+            GeminiTaskProfile.HeavyPlanning => (activeModel, "low", false),
+            GeminiTaskProfile.FastTurn => (activeModel, "minimal", false),
+            GeminiTaskProfile.FastEvaluation => (activeModel, "low", false),
             _ => throw new ArgumentOutOfRangeException(nameof(profile), profile, "Unknown Gemini task profile.")
         };
+    }
+
+    private static ResiliencePipeline<HttpResponseMessage> BuildRetryPipeline(
+        int maxRetries,
+        TimeSpan baseDelay,
+        TimeSpan maxDelay,
+        Action<string>? onStatusUpdate)
+    {
+        return new ResiliencePipelineBuilder<HttpResponseMessage>()
+            .AddRetry(new RetryStrategyOptions<HttpResponseMessage>
+            {
+                MaxRetryAttempts = maxRetries,
+                BackoffType = DelayBackoffType.Exponential,
+                Delay = baseDelay,
+                MaxDelay = maxDelay,
+                UseJitter = true,
+                ShouldHandle = new PredicateBuilder<HttpResponseMessage>()
+                    .Handle<HttpRequestException>()
+                    .Handle<TimeoutException>()
+                    .HandleResult(response =>
+                        response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable),
+                OnRetry = args =>
+                {
+                    var statusCode = args.Outcome.Result?.StatusCode;
+                    args.Outcome.Result?.Dispose();
+
+                    if (onStatusUpdate is null)
+                    {
+                        return ValueTask.CompletedTask;
+                    }
+
+                    var nextAttempt = args.AttemptNumber + 1;
+                    var waitSeconds = Math.Max(1, (int)Math.Ceiling(args.RetryDelay.TotalSeconds));
+                    var message = statusCode == HttpStatusCode.TooManyRequests
+                        ? $"Osiągnięto chwilowy limit zapytań AI — ponawiam próbę {nextAttempt}/{maxRetries} za {waitSeconds} s..."
+                        : $"Chwilowe przeciążenie AI — ponawiam próbę {nextAttempt}/{maxRetries} za {waitSeconds} s...";
+                    onStatusUpdate(message);
+
+                    return ValueTask.CompletedTask;
+                }
+            })
+            .Build();
     }
 
     private static string BuildRequestJson(

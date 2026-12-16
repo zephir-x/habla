@@ -38,10 +38,19 @@ export interface PdfImportAcceptedResponse {
 export interface PdfImportJobStatusDto {
   jobId: string;
   status: 'Queued' | 'Processing' | 'Completed' | 'Failed';
+  phase: 'Queued' | 'Analyzing' | 'Processing' | 'Finalizing' | 'Completed' | 'Failed';
   processedChunks: number;
   totalChunks: number;
   importedTopicsCount: number;
+  skippedTopicsCount: number;
+  currentItem: string | null;
+  statusMessage: string | null;
   error: string | null;
+}
+
+export interface DeleteTopicsBySourceResponse {
+  sourceName: string;
+  deletedCount: number;
 }
 
 export interface RoleplayStartRequest {

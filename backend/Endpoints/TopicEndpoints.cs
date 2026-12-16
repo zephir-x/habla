@@ -107,6 +107,35 @@ public static class TopicEndpoints
         })
         .RequireAuthorization(AuthEndpoints.OwnerPolicyName);
 
+        group.MapDelete("/by-source", async (
+            string? sourceName,
+            AppDbContext db,
+            IPdfIngestionService ingestionService,
+            CancellationToken ct) =>
+        {
+            var trimmedSource = sourceName?.Trim();
+            if (string.IsNullOrWhiteSpace(trimmedSource))
+            {
+                return Results.BadRequest(new { error = "Source file name is required." });
+            }
+
+            var matchingTopics = await db.Topics
+                .Where(t => !t.IsDemoSeed && t.SourceName == trimmedSource)
+                .ToListAsync(ct);
+
+            if (matchingTopics.Count == 0)
+            {
+                return Results.NotFound(new { error = "No owner topics found for the specified source file." });
+            }
+
+            db.Topics.RemoveRange(matchingTopics);
+            await db.SaveChangesAsync(ct);
+            await ingestionService.RecalculateLearnerProfileAsync(db, ct);
+
+            return Results.Ok(new DeleteTopicsBySourceResponse(trimmedSource, matchingTopics.Count));
+        })
+        .RequireAuthorization(AuthEndpoints.OwnerPolicyName);
+
         group.MapDelete("/{id:int}", async (
             int id,
             AppDbContext db,

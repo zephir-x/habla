@@ -3,7 +3,7 @@ using Habla.Api.Models;
 
 namespace Habla.Api.Services.Interfaces;
 
-// Multimodal Google Gemini REST client with dual-model routing and strict Structured Outputs.
+// Multimodal Google Gemini REST client with task-profile routing and strict Structured Outputs.
 public interface IGeminiService
 {
     Task<TResponse> GenerateStructuredAsync<TResponse>(
@@ -11,5 +11,6 @@ public interface IGeminiService
         string systemInstruction,
         IReadOnlyList<GeminiContentTurn> contents,
         JsonElement responseSchema,
-        CancellationToken ct = default);
+        CancellationToken ct = default,
+        Action<string>? onStatusUpdate = null);
 }

@@ -1,6 +1,7 @@
 import type {
   AuthActionResponse,
   AuthMeResponse,
+  DeleteTopicsBySourceResponse,
   DrillEvaluateResponse,
   DrillFinishRequest,
   DrillSessionSummaryDto,
@@ -150,6 +151,15 @@ export const api = {
     return requestJson<void>(`/api/topics/${id}`, {
       method: 'DELETE',
     });
+  },
+
+  deleteTopicsBySource(sourceName: string): Promise<DeleteTopicsBySourceResponse> {
+    return requestJson<DeleteTopicsBySourceResponse>(
+      `/api/topics/by-source?sourceName=${encodeURIComponent(sourceName)}`,
+      {
+        method: 'DELETE',
+      },
+    );
   },
 
   startRoleplay(payload: RoleplayStartRequest): Promise<RoleplayStartResponse> {
