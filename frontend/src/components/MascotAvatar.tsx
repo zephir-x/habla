@@ -132,7 +132,7 @@ export function MascotAvatar({
               {state === 'listening' && <Headphones className="h-7 w-7 text-[#EC4899]" />}
               {state === 'thinking' && <Loader2 className="h-7 w-7 animate-spin text-[#8B5CF6]" />}
               {state === 'speaking' && <Volume2 className="h-7 w-7 text-[#FF7A18]" />}
-              {state === 'happy' && <Check className="h-7 w-7 text-emerald-600" />}
+              {state === 'happy' && <Check className="h-7 w-7 text-[#8B5CF6]" />}
               {state === 'idle' && <Sparkles className="h-7 w-7 text-[#18181B]" />}
             </div>
           </div>
@@ -140,27 +140,12 @@ export function MascotAvatar({
       </div>
 
       {showStatusLabel && (
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E4E4E7] bg-[#FAFAFA] px-2.5 py-0.5 font-mono text-[10px] font-semibold tracking-[0.14em] uppercase">
-          <span
-            className={`h-1.5 w-1.5 rounded-full ${
-              state === 'happy'
-                ? 'bg-emerald-500'
-                : isActivePulse
-                  ? 'vice-gradient-bg animate-pulse'
-                  : 'bg-[#A1A1AA]'
-            }`}
-          />
-          <span
-            className={
-              state === 'happy'
-                ? 'vice-gradient-text'
-                : isActivePulse
-                  ? 'text-[#09090B]'
-                  : 'text-[#6B7280]'
-            }
-          >
-            {STATE_LABELS[state]}
-          </span>
+        <span
+          className={`font-mono text-[11px] font-semibold tracking-[0.2em] uppercase ${
+            state === 'idle' ? 'text-[#52525B]' : 'vice-gradient-text-flow'
+          }`}
+        >
+          {STATE_LABELS[state]}
         </span>
       )}
     </div>

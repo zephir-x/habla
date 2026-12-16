@@ -4,9 +4,8 @@ const INTERACTIVE_SELECTOR =
   'button, a, select, [role="button"], [role="combobox"], [role="option"], .studio-interactive-row';
 const TEXT_INPUT_SELECTOR = 'input[type="text"], input[type="password"], input[type="search"], textarea';
 
-// Zero-rerender GPU ring cursor (hiding native cursor on fine-pointer desktops) plus whisper-soft background aura.
+// Zero-rerender GPU ring-only cursor (hiding OS cursor on fine-pointer desktops) plus whisper-soft background aura.
 export function StudioCursor() {
-  const dotRef = useRef<HTMLDivElement | null>(null);
   const ringRef = useRef<HTMLDivElement | null>(null);
   const auraRef = useRef<HTMLDivElement | null>(null);
 
@@ -19,10 +18,9 @@ export function StudioCursor() {
       return;
     }
 
-    const dot = dotRef.current;
     const ring = ringRef.current;
     const aura = auraRef.current;
-    if (!dot || !ring || !aura) {
+    if (!ring || !aura) {
       return;
     }
 
@@ -38,8 +36,8 @@ export function StudioCursor() {
     let rafId: number | null = null;
 
     const tick = () => {
-      ringX += (targetX - ringX) * 0.28;
-      ringY += (targetY - ringY) * 0.28;
+      ringX += (targetX - ringX) * 0.36;
+      ringY += (targetY - ringY) * 0.36;
       auraX += (targetX - auraX) * 0.07;
       auraY += (targetY - auraY) * 0.07;
 
@@ -73,16 +71,12 @@ export function StudioCursor() {
       targetX = event.clientX;
       targetY = event.clientY;
 
-      // Exact zero-lag micro-dot guarantees pixel-accurate clicking with no perceived latency.
-      dot.style.transform = `translate3d(${targetX}px, ${targetY}px, 0) translate(-50%, -50%)`;
-
       if (!visible) {
         visible = true;
         ringX = targetX;
         ringY = targetY;
         auraX = targetX;
         auraY = targetY;
-        dot.dataset.visible = 'true';
         ring.dataset.visible = 'true';
         aura.dataset.visible = 'true';
       }
@@ -93,8 +87,6 @@ export function StudioCursor() {
 
       ring.dataset.text = isText ? 'true' : 'false';
       ring.dataset.hover = isInteractive ? 'true' : 'false';
-      dot.dataset.text = isText ? 'true' : 'false';
-      dot.dataset.hover = isInteractive ? 'true' : 'false';
 
       ensureLoop();
     };
@@ -111,13 +103,11 @@ export function StudioCursor() {
 
     const handlePointerLeave = () => {
       visible = false;
-      dot.dataset.visible = 'false';
       ring.dataset.visible = 'false';
       aura.dataset.visible = 'false';
       ring.dataset.hover = 'false';
       ring.dataset.pressed = 'false';
       ring.dataset.text = 'false';
-      dot.dataset.text = 'false';
     };
 
     window.addEventListener('pointermove', handlePointerMove, { passive: true });
@@ -141,7 +131,6 @@ export function StudioCursor() {
     <>
       <div ref={auraRef} className="studio-cursor-aura" aria-hidden="true" />
       <div ref={ringRef} className="studio-cursor-ring" aria-hidden="true" />
-      <div ref={dotRef} className="studio-cursor-dot" aria-hidden="true" />
     </>
   );
 }

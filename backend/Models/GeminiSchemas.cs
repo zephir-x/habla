@@ -54,9 +54,10 @@ public static class GeminiSchemas
               "type": "ARRAY",
               "items": { "type": "STRING" }
             },
-            "openingLineEs": { "type": "STRING" }
+            "openingLineEs": { "type": "STRING" },
+            "openingLinePl": { "type": "STRING" }
           },
-          "required": ["scenarioTitlePl", "settingPl", "aiRole", "goalsPl", "openingLineEs"]
+          "required": ["scenarioTitlePl", "settingPl", "aiRole", "goalsPl", "openingLineEs", "openingLinePl"]
         }
         """);
 
@@ -67,6 +68,7 @@ public static class GeminiSchemas
           "properties": {
             "userTranscript": { "type": "STRING" },
             "assistantReplyEs": { "type": "STRING" },
+            "assistantReplyPl": { "type": "STRING" },
             "newlyCompletedGoalIndexes": {
               "type": "ARRAY",
               "items": { "type": "INTEGER" }
@@ -88,7 +90,7 @@ public static class GeminiSchemas
               "required": ["hasError"]
             }
           },
-          "required": ["userTranscript", "assistantReplyEs", "newlyCompletedGoalIndexes", "conversationShouldWrapUp"]
+          "required": ["userTranscript", "assistantReplyEs", "assistantReplyPl", "newlyCompletedGoalIndexes", "conversationShouldWrapUp"]
         }
         """);
 

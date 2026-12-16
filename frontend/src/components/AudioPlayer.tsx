@@ -180,10 +180,8 @@ export function AudioPlayer({
         type="button"
         onClick={() => void handleNormalClick()}
         disabled={loadingNormal}
-        className={`studio-ghost-btn inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium disabled:opacity-50 ${
-          activeMode === 'normal'
-            ? 'border-[#09090B] bg-[#09090B] text-white'
-            : 'border-[#E4E4E7] bg-white text-[#09090B]'
+        className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs ${
+          activeMode === 'normal' ? 'studio-btn-primary' : 'studio-btn-secondary text-[#09090B]'
         }`}
       >
         {loadingNormal ? (
@@ -200,10 +198,8 @@ export function AudioPlayer({
         type="button"
         onClick={() => void handleSlowClick()}
         disabled={loadingSlow}
-        className={`studio-ghost-btn inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium disabled:opacity-50 ${
-          activeMode === 'slow'
-            ? 'border-[#09090B] bg-[#09090B] text-white'
-            : 'border-[#E4E4E7] bg-white text-[#52525B] hover:text-[#09090B]'
+        className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs ${
+          activeMode === 'slow' ? 'studio-btn-primary' : 'studio-btn-secondary'
         }`}
       >
         {loadingSlow ? (

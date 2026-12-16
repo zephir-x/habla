@@ -10,10 +10,12 @@ import {
 } from 'lucide-react';
 import { audioPlayback } from '../api/audioPlayback';
 import { api, getFriendlyErrorMessage } from '../api/client';
+import { soundEngine } from '../api/soundEngine';
 import { AudioPlayer } from '../components/AudioPlayer';
 import { GrammarCard } from '../components/GrammarCard';
 import { MascotAvatar } from '../components/MascotAvatar';
 import type { NotificationVariant } from '../components/NotificationDock';
+import { TopicScopePreview } from '../components/TopicScopePreview';
 import { TopicSelect } from '../components/TopicSelect';
 import { VoiceRecorder } from '../components/VoiceRecorder';
 import { useHasFinePointer } from '../hooks/useHasFinePointer';
@@ -147,12 +149,21 @@ export function DrillPage({
       audioPlayback.stop();
       setIsSpeaking(false);
       setAudioLevel(0);
+      soundEngine.setVoiceActivity('idle');
     }
   }, [isActive]);
 
   useEffect(() => {
+    if (!isActive) {
+      return;
+    }
+    soundEngine.setVoiceActivity(isRecording ? 'recording' : isSpeaking ? 'speaking' : 'idle');
+  }, [isActive, isRecording, isSpeaking]);
+
+  useEffect(() => {
     return () => {
       audioPlayback.stop();
+      soundEngine.setVoiceActivity('idle');
     };
   }, []);
 
@@ -168,6 +179,8 @@ export function DrillPage({
 
     if (nextIsCompleted) {
       setCompleted(true);
+      const accuracy = items.length > 0 ? score.perfect / items.length : 0;
+      void soundEngine.playSfx(accuracy >= 0.65 ? 'finish-happy' : 'finish-neutral');
     } else {
       setCurrentIndex(nextIndex);
     }
@@ -303,19 +316,29 @@ export function DrillPage({
         completed: false,
       });
 
-      void audioPlayback.playBase64Mp3(result.audioBase64, {
-        playbackRate: 1.0,
-        onStart: () => setIsSpeaking(true),
-        onLevel: (level) => setAudioLevel(level),
-        onEnd: () => {
-          setIsSpeaking(false);
-          setAudioLevel(0);
-        },
-        onAutoplayBlocked: () => {
-          setIsSpeaking(false);
-          onNotify('Przeglądarka zablokowała autoodtwarzanie. Kliknij „Odtwórz”, aby odsłuchać poprawną wymowę.', 'warning');
-        },
-      });
+      const sfxName =
+        result.verdict === 'perfect'
+          ? 'drill-perfect'
+          : result.verdict === 'almost'
+            ? 'drill-almost'
+            : 'drill-incorrect';
+      void soundEngine.playSfx(sfxName);
+
+      window.setTimeout(() => {
+        void audioPlayback.playBase64Mp3(result.audioBase64, {
+          playbackRate: 1.0,
+          onStart: () => setIsSpeaking(true),
+          onLevel: (level) => setAudioLevel(level),
+          onEnd: () => {
+            setIsSpeaking(false);
+            setAudioLevel(0);
+          },
+          onAutoplayBlocked: () => {
+            setIsSpeaking(false);
+            onNotify('Przeglądarka zablokowała autoodtwarzanie. Kliknij „Odtwórz”, aby odsłuchać poprawną wymowę.', 'warning');
+          },
+        });
+      }, 220);
 
       await onRefreshAuth();
     } catch (err) {
@@ -341,12 +364,15 @@ export function DrillPage({
 
   if (items.length === 0) {
     return (
-      <div className="studio-frame studio-enter vice-hairline-top flex h-full min-h-0 w-full flex-col overflow-hidden">
+      <div
+        key="drill-setup"
+        className="studio-frame studio-blur-reveal vice-hairline-top flex h-full min-h-0 w-full flex-col overflow-hidden"
+      >
         {/* Pinned studio setup header */}
         <header className="shrink-0 border-b border-[#E4E4E7] bg-white px-5 py-4 sm:px-7 sm:py-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]">
-              TRYB 02 / VOICE DRILL
+              VOICE DRILL
             </span>
             <span className="rounded-full border border-[#E4E4E7] bg-[#FAFAFA] px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-[#52525B]">
               SERIE 8–10 ZDAŃ
@@ -359,10 +385,10 @@ export function DrillPage({
 
         {/* Scrollable symmetrical studio launchpad */}
         <div className="studio-scroll flex-1 min-h-0 overflow-y-auto p-5 sm:p-7">
-          <div className="flex min-h-full flex-col justify-between gap-6">
-            {/* Top balanced hero band: equal-height control deck + Elvira stage */}
-            <div className="grid gap-5 lg:grid-cols-12 lg:items-stretch">
-              <div className="flex min-w-0 flex-col justify-between gap-5 rounded-2xl border border-[#E4E4E7] bg-[#FAFAFA] p-5 sm:p-6 lg:col-span-7">
+          <div className="flex min-h-full flex-col gap-5">
+            {/* Balanced top hero band + substantial bottom 3-card protocol strip */}
+            <div className="grid flex-[1.35] gap-5 lg:grid-cols-12 lg:items-stretch">
+              <div className="flex min-w-0 flex-col justify-between gap-4 rounded-2xl border border-[#E4E4E7] bg-[#FAFAFA] p-5 sm:p-6 lg:col-span-7">
                 <div className="space-y-4">
                   <p className="text-sm leading-relaxed text-[#52525B]">
                     Przetłumacz serię 8–10 polskich zdań na głos po hiszpańsku. Po każdej próbie otrzymasz natychmiastową
@@ -386,30 +412,10 @@ export function DrillPage({
                     />
                   </div>
 
-                  {selectedTopic ? (
-                    <div className="space-y-2 rounded-xl border border-[#E4E4E7] bg-white px-3.5 py-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider text-[#6B7280]">
-                        <span>PODGLĄD ZAKRESU</span>
-                        <span>
-                          {selectedTopic.grammarFocus.length} GRAMATYKA · {selectedTopic.vocabulary.length} ZWROTÓW
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {selectedTopic.grammarFocus.slice(0, 5).map((item, idx) => (
-                          <span
-                            key={idx}
-                            className="rounded-md border border-[#E4E4E7] bg-[#FAFAFA] px-2 py-0.5 text-[11px] font-medium text-[#18181B]"
-                          >
-                            {item}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="rounded-xl border border-dashed border-[#D4D4D8] bg-white/70 px-3.5 py-2.5 text-xs text-[#52525B]">
-                      Tryb losowy dobiera 8–10 zdań z Twoich tematów i automatycznie wplata aktywne słabe punkty.
-                    </div>
-                  )}
+                  <TopicScopePreview
+                    topic={selectedTopic}
+                    emptyHint="Tryb losowy dobiera 8–10 zdań z Twoich tematów i automatycznie wplata aktywne słabe punkty."
+                  />
                 </div>
 
                 <div className="flex items-center justify-between gap-3 border-t border-[#E4E4E7] pt-4">
@@ -421,7 +427,7 @@ export function DrillPage({
                     type="button"
                     onClick={() => void handleStart()}
                     disabled={starting || (!isOwner && !sandboxAvailable)}
-                    className="studio-droplet-btn inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#09090B] px-6 py-2.5 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
+                    className="studio-btn-primary inline-flex w-full items-center justify-center gap-2 px-6 py-2.5 text-sm sm:w-auto"
                   >
                     {starting ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -442,8 +448,8 @@ export function DrillPage({
                 />
                 <div className="relative z-10 flex flex-col items-center">
                   <MascotAvatar state={starting ? 'thinking' : 'idle'} />
-                  <div className="mt-4 font-display text-base font-semibold text-[#09090B]">Elvira</div>
-                  <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-[#52525B]">
+                  <div className="habla-wordmark mt-3 pr-1 text-2xl leading-none select-none">Elvira</div>
+                  <p className="mt-2 max-w-xs text-xs leading-relaxed text-[#52525B]">
                     {starting
                       ? 'Przygotowuję paczkę zdań i aktywne słabe punkty...'
                       : hasFinePointer
@@ -454,36 +460,39 @@ export function DrillPage({
               </div>
             </div>
 
-            {/* Bottom symmetrical full-width 3-column protocol strip */}
-            <div className="grid gap-3 sm:grid-cols-3">
+            {/* Substantial balanced 3-column protocol strip */}
+            <div className="grid flex-[0.75] gap-4 sm:grid-cols-3">
               {[
                 {
                   num: '01',
                   title: 'Natychmiastowa Ocena',
-                  desc: 'Werdykt Świetnie, Prawie lub Do poprawy zaraz po Twojej wypowiedzi.',
+                  desc: 'Werdykt Świetnie, Prawie lub Do poprawy wraz z transkrypcją od razu po Twojej wypowiedzi.',
                 },
                 {
                   num: '02',
                   title: 'Wzorcowe Audio',
-                  desc: 'Odsłuch naturalny i zwolniony (0.8x) wyłącznie dla poprawnej formy.',
+                  desc: 'Odsłuch w naturalnym tempie oraz zwolnionym (0.8x) wyłącznie dla poprawnej formy hiszpańskiej.',
                 },
                 {
                   num: '03',
                   title: 'Karta Mikro-Teorii',
-                  desc: 'Krótka polska reguła gramatyczna dokładnie pod bieżące zdanie.',
+                  desc: 'Zwięzła polska reguła gramatyczna i wzorzec odmiany dopasowany dokładnie pod bieżące zdanie.',
                 },
               ].map((step) => (
                 <div
                   key={step.num}
-                  className="studio-interactive-row flex flex-col justify-between rounded-xl border border-[#E4E4E7] bg-white p-4"
+                  className="studio-interactive-row flex flex-col justify-between rounded-2xl border border-[#E4E4E7] bg-white p-5 sm:p-6"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div className="font-display text-sm font-semibold text-[#09090B]">{step.title}</div>
-                    <span className="font-mono text-[10px] font-semibold tracking-[0.14em] vice-gradient-text">
+                    <span className="font-mono text-xs font-semibold tracking-[0.16em] vice-gradient-text">
                       {step.num}
                     </span>
+                    <span className="h-px flex-1 bg-[#F4F4F5]" aria-hidden="true" />
                   </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#52525B]">{step.desc}</p>
+                  <div className="mt-3">
+                    <div className="font-display text-base font-semibold text-[#09090B]">{step.title}</div>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#52525B]">{step.desc}</p>
+                  </div>
                 </div>
               ))}
             </div>
@@ -495,7 +504,10 @@ export function DrillPage({
 
   if (completed) {
     return (
-      <div className="studio-frame studio-enter vice-hairline-top flex h-full min-h-0 w-full flex-col overflow-hidden">
+      <div
+        key="drill-summary"
+        className="studio-frame studio-blur-reveal vice-hairline-top flex h-full min-h-0 w-full flex-col overflow-hidden"
+      >
         <header className="shrink-0 border-b border-[#E4E4E7] bg-white px-5 py-4 sm:px-7">
           <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]">
             SERIA UKOŃCZONA / {activeTopicTitle}
@@ -533,7 +545,7 @@ export function DrillPage({
             <button
               type="button"
               onClick={() => void handleStart()}
-              className="studio-droplet-btn inline-flex items-center gap-2 rounded-xl bg-[#09090B] px-5 py-2.5 text-sm font-medium text-white"
+              className="studio-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-sm"
             >
               <Zap className="h-4 w-4" />
               <span>Nowa seria</span>
@@ -541,7 +553,7 @@ export function DrillPage({
             <button
               type="button"
               onClick={handleReset}
-              className="studio-ghost-btn inline-flex items-center gap-2 rounded-xl border border-[#E4E4E7] bg-white px-4 py-2.5 text-sm font-medium text-[#52525B] hover:text-[#09090B]"
+              className="studio-btn-secondary inline-flex items-center gap-2 px-4 py-2.5 text-sm"
             >
               <RotateCcw className="h-4 w-4" />
               <span>Zmień temat</span>
@@ -555,7 +567,10 @@ export function DrillPage({
   const progressPercent = ((currentIndex + (evaluation ? 1 : 0)) / items.length) * 100;
 
   return (
-    <div className="studio-frame studio-enter vice-hairline-top flex h-full min-h-0 w-full flex-col overflow-hidden">
+    <div
+      key="drill-active"
+      className="studio-frame studio-blur-reveal vice-hairline-top flex h-full min-h-0 w-full flex-col overflow-hidden"
+    >
       {/* Pinned top Drill studio stage: telemetry, progress bar, animated mascot, and Polish prompt */}
       <header className="relative shrink-0 overflow-hidden border-b border-[#E4E4E7] bg-white">
         <div
@@ -597,7 +612,7 @@ export function DrillPage({
             <button
               type="button"
               onClick={handleReset}
-              className="studio-ghost-btn rounded-lg border border-[#E4E4E7] bg-white px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-wider text-[#52525B] hover:text-[#09090B]"
+              className="studio-btn-secondary px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider"
             >
               Zakończ
             </button>
@@ -630,10 +645,10 @@ export function DrillPage({
                     type="button"
                     onClick={() => setShowHint((prev) => !prev)}
                     aria-expanded={showHint}
-                    className={`studio-ghost-btn inline-flex max-w-full items-center overflow-hidden rounded-full border text-left transition-all duration-300 ${
+                    className={`studio-btn-secondary inline-flex max-w-full items-center overflow-hidden rounded-full text-left transition-all duration-300 ${
                       showHint
-                        ? 'border-[#18181B] bg-white shadow-[0_6px_18px_-12px_rgba(236,72,153,0.35)]'
-                        : 'border-[#E4E4E7] bg-[#FAFAFA]'
+                        ? '!border-[#18181B] !bg-white shadow-[0_6px_18px_-12px_rgba(236,72,153,0.35)]'
+                        : '!bg-[#FAFAFA]'
                     }`}
                   >
                     <span className="inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#18181B]">
@@ -697,12 +712,12 @@ export function DrillPage({
                   <span className="font-display text-lg font-bold vice-gradient-text">Świetnie</span>
                 )}
                 {evaluation.verdict === 'almost' && (
-                  <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
+                  <span className="inline-flex rounded-full border border-[#FF7A18]/35 bg-[#FF7A18]/[0.08] px-3 py-1 text-xs font-semibold text-[#C2410C]">
                     Prawie
                   </span>
                 )}
                 {evaluation.verdict === 'incorrect' && (
-                  <span className="inline-flex rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-800">
+                  <span className="inline-flex rounded-full border border-[#EC4899]/35 bg-[#EC4899]/[0.08] px-3 py-1 text-xs font-semibold text-[#9D174D]">
                     Do poprawy
                   </span>
                 )}
@@ -732,11 +747,11 @@ export function DrillPage({
                 </p>
               </div>
 
-              <div className="studio-interactive-row rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
-                <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-700">
+              <div className="studio-interactive-row rounded-xl border border-[#8B5CF6]/35 bg-[#8B5CF6]/[0.06] p-4">
+                <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6D28D9]">
                   OPTYMALNA FORMA
                 </div>
-                <p className="mt-1.5 text-sm font-semibold text-emerald-950">{evaluation.optimalSpanish}</p>
+                <p className="mt-1.5 text-sm font-semibold text-[#09090B]">{evaluation.optimalSpanish}</p>
               </div>
             </div>
 
@@ -772,7 +787,7 @@ export function DrillPage({
             <button
               type="button"
               onClick={handleNextCard}
-              className="studio-droplet-btn inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#09090B] px-6 py-2.5 text-sm font-medium text-white sm:w-auto"
+              className="studio-btn-primary inline-flex w-full items-center justify-center gap-2 px-6 py-2.5 text-sm sm:w-auto"
             >
               <span>{currentIndex + 1 >= items.length ? 'Zobacz podsumowanie' : 'Następne zdanie'}</span>
               <ArrowRight className="h-4 w-4" />

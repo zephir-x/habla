@@ -358,8 +358,8 @@ export function VoiceRecorder({
           onClick={handleToggleClick}
           onContextMenu={(event) => event.preventDefault()}
           disabled={disabled}
-          className={`studio-droplet-btn relative z-10 inline-flex items-center gap-2.5 rounded-full px-6 py-3 text-sm font-medium select-none touch-manipulation disabled:cursor-not-allowed disabled:opacity-45 ${
-            isRecording ? 'vice-gradient-flow text-white shadow-md' : 'bg-[#09090B] text-white'
+          className={`studio-btn-primary relative z-10 inline-flex items-center gap-2.5 px-6 py-3 text-sm select-none touch-manipulation ${
+            isRecording ? 'vice-gradient-flow shadow-md' : ''
           }`}
         >
           {isRecording ? <Square className="h-4 w-4 fill-current" /> : <Mic className="h-4 w-4" />}

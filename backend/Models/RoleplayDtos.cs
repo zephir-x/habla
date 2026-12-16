@@ -1,6 +1,6 @@
 namespace Habla.Api.Models;
 
-// DTOs for Roleplay scenario initialization, voice turns, silent auditing, and session summaries.
+// DTOs for Roleplay scenario initialization, voice turns, silent auditing, translations, and goal-aware session summaries.
 public sealed record RoleplayStartRequest(int? TopicId = null);
 
 public sealed record RoleplayScenarioDto(
@@ -8,7 +8,8 @@ public sealed record RoleplayScenarioDto(
     string SettingPl,
     string AiRole,
     List<string> GoalsPl,
-    string OpeningLineEs);
+    string OpeningLineEs,
+    string OpeningLinePl = "");
 
 public sealed record RoleplayStartResponse(
     Guid? SessionId,
@@ -37,6 +38,7 @@ public sealed record SilentAuditNoteDto(
 public sealed record RoleplayTurnModelOutput(
     string UserTranscript,
     string AssistantReplyEs,
+    string AssistantReplyPl,
     List<int> NewlyCompletedGoalIndexes,
     bool ConversationShouldWrapUp,
     SilentAuditNoteDto? SilentAuditNote);
@@ -44,16 +46,26 @@ public sealed record RoleplayTurnModelOutput(
 public sealed record RoleplayTurnResponse(
     string UserTranscript,
     string AssistantReplyEs,
+    string AssistantReplyPl,
     string AudioBase64,
     List<int> NewlyCompletedGoalIndexes,
     bool ConversationShouldWrapUp,
     SilentAuditNoteDto? SilentAuditNote);
 
+public sealed record RoleplayGoalAuditDto(
+    string GoalPl,
+    bool Completed);
+
 public sealed record RoleplayFinishRequest(
     Guid? SessionId = null,
-    List<SilentAuditNoteDto>? SandboxAuditNotes = null);
+    List<SilentAuditNoteDto>? SandboxAuditNotes = null,
+    List<string>? SandboxGoalsPl = null,
+    List<int>? SandboxCompletedGoalIndexes = null);
 
 public sealed record RoleplaySummaryDto(
     Guid? SessionId,
     int TotalMistakes,
-    List<SilentAuditNoteDto> AuditNotes);
+    List<SilentAuditNoteDto> AuditNotes,
+    int CompletedGoalsCount,
+    int TotalGoalsCount,
+    List<RoleplayGoalAuditDto> Goals);

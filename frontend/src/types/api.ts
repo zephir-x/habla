@@ -63,6 +63,7 @@ export interface RoleplayScenarioDto {
   aiRole: string;
   goalsPl: string[];
   openingLineEs: string;
+  openingLinePl?: string;
 }
 
 export interface RoleplayStartResponse {
@@ -96,21 +97,32 @@ export interface SilentAuditNoteDto {
 export interface RoleplayTurnResponse {
   userTranscript: string;
   assistantReplyEs: string;
+  assistantReplyPl?: string;
   audioBase64: string;
   newlyCompletedGoalIndexes: number[];
   conversationShouldWrapUp: boolean;
   silentAuditNote: SilentAuditNoteDto | null;
 }
 
+export interface RoleplayGoalAuditDto {
+  goalPl: string;
+  completed: boolean;
+}
+
 export interface RoleplayFinishRequest {
   sessionId?: string | null;
   sandboxAuditNotes?: SilentAuditNoteDto[] | null;
+  sandboxGoalsPl?: string[] | null;
+  sandboxCompletedGoalIndexes?: number[] | null;
 }
 
 export interface RoleplaySummaryDto {
   sessionId: string | null;
   totalMistakes: number;
   auditNotes: SilentAuditNoteDto[];
+  completedGoalsCount: number;
+  totalGoalsCount: number;
+  goals: RoleplayGoalAuditDto[];
 }
 
 export interface DrillStartRequest {

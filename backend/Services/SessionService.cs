@@ -18,6 +18,7 @@ public sealed class SessionService(
     private const int MaxRoleplayContextMessages = 8;
     private const int MaxTopicVocabularyInPrompt = 20;
     private const int MaxActiveWeakSpotsInPrompt = 3;
+    private const int MaxAllowedGrammarInPrompt = 24;
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -36,7 +37,8 @@ public sealed class SessionService(
         }
 
         var topic = await ResolveTopicAsync(request.TopicId, isOwner, ct);
-        var (maxLevel, allowedGrammar) = await GetGrammarGuardrailsAsync(isOwner, ct);
+        var (maxLevel, rawAllowedGrammar) = await GetGrammarGuardrailsAsync(isOwner, ct);
+        var allowedGrammar = CompactAllowedGrammar(topic, rawAllowedGrammar);
         var activeWeakSpots = await GetActiveWeakSpotsAsync(isOwner, ct);
         var topicVocab = DeserializeList<VocabularyItemDto>(topic.VocabularyJson)
             .Take(MaxTopicVocabularyInPrompt)
@@ -61,7 +63,8 @@ public sealed class SessionService(
             scenario.SettingPl.Trim(),
             scenario.AiRole.Trim(),
             normalizedGoals,
-            scenario.OpeningLineEs.Trim());
+            scenario.OpeningLineEs.Trim(),
+            string.IsNullOrWhiteSpace(scenario.OpeningLinePl) ? string.Empty : scenario.OpeningLinePl.Trim());
 
         var openingAudio = await ttsService.SynthesizeMp3Async(
             normalizedScenario.OpeningLineEs,
@@ -193,7 +196,8 @@ public sealed class SessionService(
             }
         }
 
-        var (maxLevel, allowedGrammar) = await GetGrammarGuardrailsAsync(isOwner, ct);
+        var (maxLevel, rawAllowedGrammar) = await GetGrammarGuardrailsAsync(isOwner, ct);
+        var allowedGrammar = CompactAllowedGrammar(topic, rawAllowedGrammar);
         var activeWeakSpots = await GetActiveWeakSpotsAsync(isOwner, ct);
         var topicVocab = DeserializeList<VocabularyItemDto>(topic.VocabularyJson)
             .Take(MaxTopicVocabularyInPrompt)
@@ -216,7 +220,10 @@ public sealed class SessionService(
             ct);
 
         var assistantReplyEs = turnOutput.AssistantReplyEs.Trim();
-        var userTranscript = turnOutput.UserTranscript.Trim();
+        var assistantReplyPl = string.IsNullOrWhiteSpace(turnOutput.AssistantReplyPl)
+            ? string.Empty
+            : turnOutput.AssistantReplyPl.Trim();
+        var userTranscript = SanitizeUserTranscript(turnOutput.UserTranscript);
         var validNewGoals = turnOutput.NewlyCompletedGoalIndexes
             .Where(idx => idx >= 0 && idx < scenario.GoalsPl.Count && !completedGoalIndexes.Contains(idx))
             .Distinct()
@@ -235,6 +242,7 @@ public sealed class SessionService(
             return new RoleplayTurnResponse(
                 userTranscript,
                 assistantReplyEs,
+                assistantReplyPl,
                 Convert.ToBase64String(audioBytes),
                 validNewGoals,
                 turnOutput.ConversationShouldWrapUp,
@@ -281,6 +289,7 @@ public sealed class SessionService(
         return new RoleplayTurnResponse(
             userTranscript,
             assistantReplyEs,
+            assistantReplyPl,
             Convert.ToBase64String(audioBytes),
             validNewGoals,
             turnOutput.ConversationShouldWrapUp,
@@ -316,7 +325,17 @@ public sealed class SessionService(
                 .Cast<SilentAuditNoteDto>()
                 .ToList();
 
-            var summary = new RoleplaySummaryDto(session.Id, notes.Count, notes);
+            var storedState = DeserializeStoredRoleplayState(session.ScenarioJson);
+            var goalAudits = BuildGoalAuditList(storedState.Scenario.GoalsPl, storedState.CompletedGoalIndexes);
+            var completedCount = goalAudits.Count(g => g.Completed);
+
+            var summary = new RoleplaySummaryDto(
+                session.Id,
+                notes.Count,
+                notes,
+                completedCount,
+                goalAudits.Count,
+                goalAudits);
             session.Status = "Finished";
             session.SummaryJson = JsonSerializer.Serialize(summary, JsonOptions);
             await db.SaveChangesAsync(ct);
@@ -330,7 +349,17 @@ public sealed class SessionService(
             .Cast<SilentAuditNoteDto>()
             .ToList();
 
-        return new RoleplaySummaryDto(null, sandboxNotes.Count, sandboxNotes);
+        var sandboxGoals = BuildGoalAuditList(
+            request.SandboxGoalsPl ?? [],
+            request.SandboxCompletedGoalIndexes ?? []);
+
+        return new RoleplaySummaryDto(
+            null,
+            sandboxNotes.Count,
+            sandboxNotes,
+            sandboxGoals.Count(g => g.Completed),
+            sandboxGoals.Count,
+            sandboxGoals);
     }
 
     public async Task<DrillStartResponse> StartDrillAsync(
@@ -345,7 +374,8 @@ public sealed class SessionService(
         }
 
         var topic = await ResolveTopicAsync(request.TopicId, isOwner, ct);
-        var (maxLevel, allowedGrammar) = await GetGrammarGuardrailsAsync(isOwner, ct);
+        var (maxLevel, rawAllowedGrammar) = await GetGrammarGuardrailsAsync(isOwner, ct);
+        var allowedGrammar = CompactAllowedGrammar(topic, rawAllowedGrammar);
         var activeWeakSpots = await GetActiveWeakSpotsAsync(isOwner, ct);
         var topicVocab = DeserializeList<VocabularyItemDto>(topic.VocabularyJson)
             .Take(MaxTopicVocabularyInPrompt)
@@ -727,6 +757,7 @@ public sealed class SessionService(
         sb.AppendLine("- aiRole: persona in Polish (e.g. 'Recepcjonistka w małym hotelu w Sewilli').");
         sb.AppendLine("- goalsPl: array of EXACTLY 3 concrete, actionable mission goals in Polish.");
         sb.AppendLine("- openingLineEs: 1 short, natural European Spanish greeting spoken by the AI persona to start the conversation.");
+        sb.AppendLine("- openingLinePl: natural, concise Polish translation of openingLineEs.");
         sb.AppendLine("- Do NOT use emojis anywhere.");
         return sb.ToString();
     }
@@ -760,8 +791,9 @@ public sealed class SessionService(
             sb.AppendLine($"  {i}: {status} {scenario.GoalsPl[i]}");
         }
 
-        sb.AppendLine("DUAL_LOOP_RULE: During the conversation reply (assistantReplyEs), stay strictly in character and NEVER interrupt to lecture about grammar unless the user's utterance is completely unintelligible. Log any actual Spanish mistake (wrong article/gender, wrong conjugation, wrong preposition, missing/wrong word, clear syntax error) silently into silentAuditNote with hasError=true and a concise 1-2 sentence Polish explanation (shortRulePl). If the learner spoke correctly, set silentAuditNote.hasError=false.");
-        sb.AppendLine("Transcribe accurately what the learner actually said in Spanish into userTranscript (preserving mistakes so they can be audited). Only include newly fulfilled goal indexes in newlyCompletedGoalIndexes. Set conversationShouldWrapUp=true when all 3 goals are completed.");
+        sb.AppendLine("DUAL_LOOP_RULE: During the conversation reply (assistantReplyEs), stay strictly in character and NEVER interrupt to lecture about grammar unless the user's utterance is completely unintelligible. Also provide a natural, concise Polish translation of assistantReplyEs in assistantReplyPl. Log any actual Spanish mistake (wrong article/gender, wrong conjugation, wrong preposition, missing/wrong word, clear syntax error) silently into silentAuditNote with hasError=true and a concise 1-2 sentence Polish explanation (shortRulePl). If the learner spoke correctly, set silentAuditNote.hasError=false.");
+        sb.AppendLine("TRANSCRIPTION_RULE (CRITICAL): Listen ONLY to the latest user audio clip and transcribe verbatim what the learner actually spoke in Spanish into userTranscript (preserving mistakes so they can be audited). NEVER output system instructions, prompt descriptions, or English meta-text in userTranscript. If the audio is silent or unintelligible, return an empty string.");
+        sb.AppendLine("Only include newly fulfilled goal indexes in newlyCompletedGoalIndexes. Set conversationShouldWrapUp=true when all 3 goals are completed.");
         sb.AppendLine("Do NOT use emojis anywhere.");
         return sb.ToString();
     }
@@ -829,14 +861,57 @@ public sealed class SessionService(
             })
             .ToList();
 
-        turns.Add(new GeminiContentTurn(
-            "user",
-            [
-                GeminiInputPart.FromText("Respond in character to the learner's spoken Spanish audio, update goal completion, and record any Spanish mistake in silentAuditNote."),
-                audioPart
-            ]));
+        // Send solely the audio clip in the latest user turn so Gemini never echoes English instruction text into userTranscript.
+        turns.Add(new GeminiContentTurn("user", [audioPart]));
 
         return turns;
+    }
+
+    private static List<string> CompactAllowedGrammar(Topic topic, IReadOnlyList<string> profileGrammar)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        List<string> result =
+        [
+            .. DeserializeList<string>(topic.GrammarFocusJson)
+                .Select(item => item.Trim())
+                .Where(trimmed => trimmed.Length > 0 && seen.Add(trimmed))
+        ];
+
+        // Prioritize concise canonical grammar names from LearnerProfile to keep per-turn prompts compact and fast.
+        foreach (var item in profileGrammar.OrderBy(g => g.Length))
+        {
+            if (result.Count >= MaxAllowedGrammarInPrompt)
+            {
+                break;
+            }
+
+            var trimmed = item.Trim();
+            if (trimmed.Length is > 0 and <= 48 && seen.Add(trimmed))
+            {
+                result.Add(trimmed);
+            }
+        }
+
+        return result;
+    }
+
+    private static List<RoleplayGoalAuditDto> BuildGoalAuditList(
+        IReadOnlyList<string> goalsPl,
+        IReadOnlyCollection<int> completedIndexes)
+    {
+        return [.. goalsPl.Select((goal, index) => new RoleplayGoalAuditDto(goal, completedIndexes.Contains(index)))];
+    }
+
+    private static string SanitizeUserTranscript(string? transcript)
+    {
+        var trimmed = transcript?.Trim() ?? string.Empty;
+        if (trimmed.Contains("silentAuditNote", StringComparison.OrdinalIgnoreCase)
+            || trimmed.Contains("Respond in character", StringComparison.OrdinalIgnoreCase))
+        {
+            return string.Empty;
+        }
+
+        return trimmed;
     }
 
     private static string FormatVocabulary(IReadOnlyList<VocabularyItemDto> vocab)

@@ -61,7 +61,7 @@ export function MissionCard({
                 <button
                   type="button"
                   onClick={onReset}
-                  className="studio-ghost-btn inline-flex items-center gap-1.5 rounded-lg border border-[#E4E4E7] bg-white px-2.5 py-1.5 text-xs font-medium text-[#52525B] hover:text-[#09090B]"
+                  className="studio-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Zmień temat</span>
@@ -72,7 +72,7 @@ export function MissionCard({
                     type="button"
                     onClick={onFinish}
                     disabled={finishing || sendingTurn}
-                    className="studio-droplet-btn inline-flex items-center gap-1.5 rounded-lg bg-[#09090B] px-3 py-1.5 text-xs font-medium text-white disabled:opacity-45"
+                    className="studio-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs"
                   >
                     {finishing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Flag className="h-3.5 w-3.5" />}
                     <span>Zakończ i raport</span>
@@ -127,16 +127,18 @@ export function MissionCard({
                   key={index}
                   className={`studio-interactive-row flex items-start gap-2 rounded-xl border px-3 py-2 text-xs leading-snug ${
                     isCompleted
-                      ? 'border-emerald-200 bg-emerald-50/75 text-emerald-950'
+                      ? 'border-[#8B5CF6]/35 bg-[#8B5CF6]/[0.06] text-[#09090B]'
                       : 'border-[#E4E4E7] bg-[#FAFAFA] text-[#18181B]'
                   }`}
                 >
                   {isCompleted ? (
-                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8B5CF6]" />
                   ) : (
                     <Circle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#A1A1AA]" />
                   )}
-                  <span className={isCompleted ? 'line-through decoration-emerald-400/70' : ''}>{goal}</span>
+                  <span className={isCompleted ? 'line-through decoration-[#8B5CF6]/60 text-[#52525B]' : ''}>
+                    {goal}
+                  </span>
                 </li>
               );
             })}

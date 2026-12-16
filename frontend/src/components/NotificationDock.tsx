@@ -30,20 +30,20 @@ export function NotificationDock({ notifications, onDismiss }: NotificationDockP
       {notifications.map((item) => {
         const accentClass =
           item.variant === 'error'
-            ? 'bg-rose-500'
+            ? 'bg-[#EC4899]'
             : item.variant === 'warning'
-              ? 'bg-amber-500'
+              ? 'bg-[#FF7A18]'
               : item.variant === 'success'
                 ? 'vice-gradient-bg'
                 : 'bg-[#18181B]';
 
         const iconColor =
           item.variant === 'error'
-            ? 'text-rose-600'
+            ? 'text-[#EC4899]'
             : item.variant === 'warning'
-              ? 'text-amber-600'
+              ? 'text-[#FF7A18]'
               : item.variant === 'success'
-                ? 'text-emerald-600'
+                ? 'text-[#8B5CF6]'
                 : 'text-[#18181B]';
 
         return (

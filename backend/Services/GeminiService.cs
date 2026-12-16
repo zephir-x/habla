@@ -21,7 +21,8 @@ public sealed class GeminiService(
     private const string ApiBaseUrl = "https://generativelanguage.googleapis.com/v1beta/models";
     private const int InteractiveMaxRetries = 2;
     private const int IngestionMaxRetries = 5;
-    private static readonly TimeSpan InteractiveAttemptTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan FastTurnAttemptTimeout = TimeSpan.FromSeconds(16);
+    private static readonly TimeSpan InteractiveAttemptTimeout = TimeSpan.FromSeconds(25);
     private static readonly TimeSpan IngestionAttemptTimeout = TimeSpan.FromSeconds(45);
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -51,7 +52,12 @@ public sealed class GeminiService(
         }
 
         var (model, thinkingLevel, isBackgroundIngestion) = ResolveRouting(profile);
-        var attemptTimeout = isBackgroundIngestion ? IngestionAttemptTimeout : InteractiveAttemptTimeout;
+        var attemptTimeout = profile switch
+        {
+            GeminiTaskProfile.HeavyIngestion => IngestionAttemptTimeout,
+            GeminiTaskProfile.FastTurn => FastTurnAttemptTimeout,
+            _ => InteractiveAttemptTimeout
+        };
         var retryPipeline = isBackgroundIngestion
             ? BuildRetryPipeline(IngestionMaxRetries, TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(30), onStatusUpdate)
             : onStatusUpdate is null

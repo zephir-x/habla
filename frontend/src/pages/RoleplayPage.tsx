@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertCircle,
   CheckCircle2,
+  Circle,
   Eye,
   EyeOff,
+  Languages,
   Loader2,
   MessageSquare,
   RotateCcw,
@@ -10,10 +13,13 @@ import {
 } from 'lucide-react';
 import { audioPlayback } from '../api/audioPlayback';
 import { api, getFriendlyErrorMessage } from '../api/client';
+import { soundEngine } from '../api/soundEngine';
 import { AudioPlayer } from '../components/AudioPlayer';
+import { CollapsibleSection } from '../components/CollapsibleSection';
 import { MascotAvatar } from '../components/MascotAvatar';
 import { MissionCard } from '../components/MissionCard';
 import type { NotificationVariant } from '../components/NotificationDock';
+import { TopicScopePreview } from '../components/TopicScopePreview';
 import { TopicSelect } from '../components/TopicSelect';
 import { VoiceRecorder } from '../components/VoiceRecorder';
 import { useHasFinePointer } from '../hooks/useHasFinePointer';
@@ -41,8 +47,10 @@ interface ChatMessageItem {
   id: string;
   role: 'User' | 'Assistant';
   transcript: string;
+  translationPl?: string;
   audioBase64?: string;
   revealed?: boolean;
+  showTranslation?: boolean;
 }
 
 interface StoredSandboxRoleplay {
@@ -90,7 +98,9 @@ function saveSandboxSession(state: StoredSandboxRoleplay | null): void {
         id: msg.id,
         role: msg.role,
         transcript: msg.transcript,
+        translationPl: msg.translationPl,
         revealed: msg.revealed,
+        showTranslation: msg.showTranslation,
       })),
     };
     sessionStorage.setItem(SANDBOX_STORAGE_KEY, JSON.stringify(lightweight));
@@ -163,12 +173,21 @@ export function RoleplayPage({
       audioPlayback.stop();
       setIsSpeaking(false);
       setAudioLevel(0);
+      soundEngine.setVoiceActivity('idle');
     }
   }, [isActive]);
 
   useEffect(() => {
+    if (!isActive) {
+      return;
+    }
+    soundEngine.setVoiceActivity(isRecording ? 'recording' : isSpeaking ? 'speaking' : 'idle');
+  }, [isActive, isRecording, isSpeaking]);
+
+  useEffect(() => {
     return () => {
       audioPlayback.stop();
+      soundEngine.setVoiceActivity('idle');
     };
   }, []);
 
@@ -220,8 +239,10 @@ export function RoleplayPage({
         id: crypto.randomUUID(),
         role: 'Assistant',
         transcript: response.scenario.openingLineEs,
+        translationPl: response.scenario.openingLinePl || undefined,
         audioBase64: response.audioBase64,
         revealed: false,
+        showTranslation: false,
       };
 
       setSessionId(response.sessionId);
@@ -285,14 +306,16 @@ export function RoleplayPage({
       const userBubble: ChatMessageItem = {
         id: crypto.randomUUID(),
         role: 'User',
-        transcript: response.userTranscript,
+        transcript: response.userTranscript || '(Nie rozpoznano wypowiedzi)',
       };
       const assistantBubble: ChatMessageItem = {
         id: crypto.randomUUID(),
         role: 'Assistant',
         transcript: response.assistantReplyEs,
+        translationPl: response.assistantReplyPl || undefined,
         audioBase64: response.audioBase64,
         revealed: false,
+        showTranslation: false,
       };
 
       const nextMessages = [...messages, userBubble, assistantBubble];
@@ -314,6 +337,7 @@ export function RoleplayPage({
 
       if (response.newlyCompletedGoalIndexes.length > 0) {
         setCelebrating(true);
+        void soundEngine.playSfx('goal');
         window.setTimeout(() => setCelebrating(false), 2600);
       }
 
@@ -349,14 +373,21 @@ export function RoleplayPage({
       const result = await api.finishRoleplay({
         sessionId: isOwner ? sessionId : null,
         sandboxAuditNotes: isOwner ? null : auditNotes,
+        sandboxGoalsPl: isOwner ? null : scenario.goalsPl,
+        sandboxCompletedGoalIndexes: isOwner ? null : completedGoals,
       });
       setSummary(result);
       if (!isOwner) {
         saveSandboxSession(null);
       }
-      if (result.totalMistakes === 0) {
+      const allGoalsCompleted =
+        result.totalGoalsCount > 0 && result.completedGoalsCount >= result.totalGoalsCount;
+      if (allGoalsCompleted && result.totalMistakes === 0) {
         setCelebrating(true);
       }
+      void soundEngine.playSfx(
+        allGoalsCompleted && result.totalMistakes <= 1 ? 'finish-happy' : 'finish-neutral',
+      );
     } catch (err) {
       onNotify(getFriendlyErrorMessage(err), 'error');
     } finally {
@@ -383,18 +414,27 @@ export function RoleplayPage({
     setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, revealed: !m.revealed } : m)));
   };
 
+  const toggleTranslationMessage = (messageId: string) => {
+    setMessages((prev) =>
+      prev.map((m) => (m.id === messageId ? { ...m, showTranslation: !m.showTranslation } : m)),
+    );
+  };
+
   const attachAudioToMessage = (messageId: string, audioBase64: string) => {
     setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, audioBase64 } : m)));
   };
 
   if (!scenario) {
     return (
-      <div className="studio-frame studio-enter vice-hairline-top flex h-full min-h-0 w-full flex-col overflow-hidden">
+      <div
+        key="roleplay-setup"
+        className="studio-frame studio-blur-reveal vice-hairline-top flex h-full min-h-0 w-full flex-col overflow-hidden"
+      >
         {/* Pinned studio setup header */}
         <header className="shrink-0 border-b border-[#E4E4E7] bg-white px-5 py-4 sm:px-7 sm:py-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]">
-              TRYB 01 / ROLEPLAY SYTUACYJNY
+              ROLEPLAY SYTUACYJNY
             </span>
             <span className="rounded-full border border-[#E4E4E7] bg-[#FAFAFA] px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-[#52525B]">
               DOSTĘPNYCH TEMATÓW: {topics.length}
@@ -407,11 +447,11 @@ export function RoleplayPage({
 
         {/* Scrollable symmetrical studio launchpad */}
         <div className="studio-scroll flex-1 min-h-0 overflow-y-auto p-5 sm:p-7">
-          <div className="flex min-h-full flex-col justify-between gap-6">
-            {/* Top balanced hero band: equal-height control deck + Elvira stage */}
-            <div className="grid gap-5 lg:grid-cols-12 lg:items-stretch">
+          <div className="flex min-h-full flex-col gap-5">
+            {/* Balanced top hero band + substantial bottom 3-card protocol strip */}
+            <div className="grid flex-[1.35] gap-5 lg:grid-cols-12 lg:items-stretch">
               {/* Left control deck */}
-              <div className="flex min-w-0 flex-col justify-between gap-5 rounded-2xl border border-[#E4E4E7] bg-[#FAFAFA] p-5 sm:p-6 lg:col-span-7">
+              <div className="flex min-w-0 flex-col justify-between gap-4 rounded-2xl border border-[#E4E4E7] bg-[#FAFAFA] p-5 sm:p-6 lg:col-span-7">
                 <div className="space-y-4">
                   <p className="text-sm leading-relaxed text-[#52525B]">
                     Rozmawiaj na żywo głosem w realistycznych sytuacjach na poziomie A1–A2. Elvira trzyma się ściśle
@@ -436,30 +476,10 @@ export function RoleplayPage({
                     />
                   </div>
 
-                  {selectedTopic ? (
-                    <div className="space-y-2 rounded-xl border border-[#E4E4E7] bg-white px-3.5 py-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider text-[#6B7280]">
-                        <span>PODGLĄD TEMATU</span>
-                        <span>
-                          {selectedTopic.grammarFocus.length} GRAMATYKA · {selectedTopic.vocabulary.length} ZWROTÓW
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {selectedTopic.grammarFocus.slice(0, 5).map((item, idx) => (
-                          <span
-                            key={idx}
-                            className="rounded-md border border-[#E4E4E7] bg-[#FAFAFA] px-2 py-0.5 text-[11px] font-medium text-[#18181B]"
-                          >
-                            {item}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="rounded-xl border border-dashed border-[#D4D4D8] bg-white/70 px-3.5 py-2.5 text-xs text-[#52525B]">
-                      Tryb losowy dobiera scenariusz z całego dostępnego materiału oraz aktywnych słabych punktów.
-                    </div>
-                  )}
+                  <TopicScopePreview
+                    topic={selectedTopic}
+                    emptyHint="Tryb losowy dobiera scenariusz z całego dostępnego materiału oraz aktywnych słabych punktów."
+                  />
                 </div>
 
                 <div className="flex items-center justify-between gap-3 border-t border-[#E4E4E7] pt-4">
@@ -471,7 +491,7 @@ export function RoleplayPage({
                     type="button"
                     onClick={() => void handleStart()}
                     disabled={starting || (!isOwner && !sandboxAvailable)}
-                    className="studio-droplet-btn inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#09090B] px-6 py-2.5 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
+                    className="studio-btn-primary inline-flex w-full items-center justify-center gap-2 px-6 py-2.5 text-sm sm:w-auto"
                   >
                     {starting ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -493,8 +513,8 @@ export function RoleplayPage({
                 />
                 <div className="relative z-10 flex flex-col items-center">
                   <MascotAvatar state={starting ? 'thinking' : 'idle'} />
-                  <div className="mt-4 font-display text-base font-semibold text-[#09090B]">Elvira</div>
-                  <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-[#52525B]">
+                  <div className="habla-wordmark mt-3 pr-1 text-2xl leading-none select-none">Elvira</div>
+                  <p className="mt-2 max-w-xs text-xs leading-relaxed text-[#52525B]">
                     {starting
                       ? 'Układam realistyczny scenariusz i cele misji...'
                       : hasFinePointer
@@ -505,36 +525,39 @@ export function RoleplayPage({
               </div>
             </div>
 
-            {/* Bottom symmetrical full-width 3-column protocol strip */}
-            <div className="grid gap-3 sm:grid-cols-3">
+            {/* Substantial balanced 3-column protocol strip */}
+            <div className="grid flex-[0.75] gap-4 sm:grid-cols-3">
               {[
                 {
                   num: '01',
                   title: 'Audio-First',
-                  desc: 'Odpowiedzi Elviry są domyślnie rozmyte — trenujesz słuch i naturalną reakcję.',
+                  desc: 'Odpowiedzi Elviry są domyślnie rozmyte — trenujesz słuch i naturalną reakcję bez podpierania się tekstem.',
                 },
                 {
                   num: '02',
                   title: '3 Cele Misji',
-                  desc: 'Każda scena ma trzy konkretne zadania odhaczające się na żywo w trakcie rozmowy.',
+                  desc: 'Każda scena stawia przed Tobą trzy konkretne zadania, które odhaczają się na żywo w miarę rozmowy.',
                 },
                 {
                   num: '03',
                   title: 'Cichy Audyt',
-                  desc: 'Błędy zbierane są w tle i prezentowane w czystej tabeli po zakończeniu sesji.',
+                  desc: 'Błędy są wyłapywane dyskretnie w tle i trafiają do przejrzystej tabeli korekt po zakończeniu sesji.',
                 },
               ].map((step) => (
                 <div
                   key={step.num}
-                  className="studio-interactive-row flex flex-col justify-between rounded-xl border border-[#E4E4E7] bg-white p-4"
+                  className="studio-interactive-row flex flex-col justify-between rounded-2xl border border-[#E4E4E7] bg-white p-5 sm:p-6"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div className="font-display text-sm font-semibold text-[#09090B]">{step.title}</div>
-                    <span className="font-mono text-[10px] font-semibold tracking-[0.14em] vice-gradient-text">
+                    <span className="font-mono text-xs font-semibold tracking-[0.16em] vice-gradient-text">
                       {step.num}
                     </span>
+                    <span className="h-px flex-1 bg-[#F4F4F5]" aria-hidden="true" />
                   </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#52525B]">{step.desc}</p>
+                  <div className="mt-3">
+                    <div className="font-display text-base font-semibold text-[#09090B]">{step.title}</div>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#52525B]">{step.desc}</p>
+                  </div>
                 </div>
               ))}
             </div>
@@ -545,7 +568,10 @@ export function RoleplayPage({
   }
 
   return (
-    <div className="studio-frame studio-enter vice-hairline-top flex h-full min-h-0 w-full flex-col overflow-hidden">
+    <div
+      key="roleplay-active"
+      className="studio-frame studio-blur-reveal vice-hairline-top flex h-full min-h-0 w-full flex-col overflow-hidden"
+    >
       {/* Pinned top Roleplay studio stage (mascot, status, scenario, actions, 3 goals) */}
       <MissionCard
         scenario={scenario}
@@ -595,6 +621,14 @@ export function RoleplayPage({
                     {message.transcript}
                   </p>
 
+                  {message.translationPl && (
+                    <CollapsibleSection isOpen={Boolean(message.showTranslation)}>
+                      <p className="pt-1 text-xs font-medium italic leading-relaxed vice-gradient-text">
+                        {message.translationPl}
+                      </p>
+                    </CollapsibleSection>
+                  )}
+
                   <div className="flex flex-wrap items-center gap-1.5 pt-1">
                     <AudioPlayer
                       audioBase64={message.audioBase64}
@@ -609,11 +643,24 @@ export function RoleplayPage({
                     <button
                       type="button"
                       onClick={() => toggleRevealMessage(message.id)}
-                      className="studio-ghost-btn inline-flex items-center gap-1.5 rounded-full border border-[#E4E4E7] bg-white px-3 py-1.5 text-xs font-medium text-[#52525B] hover:text-[#09090B]"
+                      className="studio-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
                     >
                       {message.revealed ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                       <span>{message.revealed ? 'Ukryj tekst' : 'Pokaż tekst'}</span>
                     </button>
+
+                    {message.translationPl && (
+                      <button
+                        type="button"
+                        onClick={() => toggleTranslationMessage(message.id)}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs ${
+                          message.showTranslation ? 'studio-btn-primary' : 'studio-btn-secondary'
+                        }`}
+                      >
+                        <Languages className="h-3.5 w-3.5" />
+                        <span>{message.showTranslation ? 'Ukryj tłum.' : 'Tłumacz'}</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -630,17 +677,19 @@ export function RoleplayPage({
           )}
 
           {summary && (
-            <div className="studio-enter mt-6 space-y-4 rounded-2xl border border-[#E4E4E7] bg-white p-5 shadow-sm">
+            <div className="studio-enter mt-6 space-y-5 rounded-2xl border border-[#E4E4E7] bg-white p-5 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B7280]">
-                    RAPORT PO SESJI
+                    RAPORT PO SESJI · CELE {summary.completedGoalsCount}/{summary.totalGoalsCount}
                   </div>
                   <h3 className="mt-0.5 font-display text-lg font-bold text-[#09090B]">
-                    {summary.totalMistakes === 0 ? (
-                      <span className="vice-gradient-text">Świetnie — zero wykrytych błędów</span>
+                    {summary.totalGoalsCount > 0 && summary.completedGoalsCount < summary.totalGoalsCount ? (
+                      `Misja nieukończona (${summary.completedGoalsCount}/${summary.totalGoalsCount} celów)`
+                    ) : summary.totalMistakes === 0 ? (
+                      <span className="vice-gradient-text">Świetnie — misja ukończona bezbłędnie</span>
                     ) : (
-                      `Wykryte uwagi językowe (${summary.totalMistakes})`
+                      `Misja ukończona · uwagi językowe (${summary.totalMistakes})`
                     )}
                   </h3>
                 </div>
@@ -648,12 +697,54 @@ export function RoleplayPage({
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="studio-droplet-btn inline-flex items-center gap-2 rounded-xl bg-[#09090B] px-4 py-2 text-xs font-medium text-white"
+                  className="studio-btn-primary inline-flex items-center gap-2 px-4 py-2 text-xs"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span>Nowy scenariusz</span>
                 </button>
               </div>
+
+              {/* Goal completion audit */}
+              {summary.goals.length > 0 && (
+                <div className="space-y-2.5">
+                  {summary.completedGoalsCount < summary.totalGoalsCount && (
+                    <div className="flex items-start gap-2.5 rounded-xl border border-[#FF7A18]/35 bg-[#FF7A18]/[0.07] px-3.5 py-2.5 text-xs text-[#9A3412]">
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#FF7A18]" />
+                      <span>
+                        Zakończono rozmowę przed realizacją{' '}
+                        <strong>{summary.totalGoalsCount - summary.completedGoalsCount}</strong>{' '}
+                        {summary.totalGoalsCount - summary.completedGoalsCount === 1 ? 'celu' : 'celów'} misji.
+                        Spróbuj w kolejnej sesji doprowadzić dialog do końca.
+                      </span>
+                    </div>
+                  )}
+
+                  <ul className="grid gap-2 sm:grid-cols-3">
+                    {summary.goals.map((goal, idx) => (
+                      <li
+                        key={idx}
+                        className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-xs leading-snug ${
+                          goal.completed
+                            ? 'border-[#8B5CF6]/35 bg-[#8B5CF6]/[0.06] text-[#09090B]'
+                            : 'border-[#FF7A18]/30 bg-[#FAFAFA] text-[#52525B]'
+                        }`}
+                      >
+                        {goal.completed ? (
+                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8B5CF6]" />
+                        ) : (
+                          <Circle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FF7A18]" />
+                        )}
+                        <div>
+                          <div className="font-mono text-[9px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                            {goal.completed ? 'ZREALIZOWANO' : 'NIEZREALIZOWANO'}
+                          </div>
+                          <div className="mt-0.5">{goal.goalPl}</div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               {summary.auditNotes.length > 0 ? (
                 <div className="overflow-x-auto rounded-xl border border-[#E4E4E7]">
@@ -672,20 +763,24 @@ export function RoleplayPage({
                           <td className="whitespace-nowrap px-3.5 py-3 font-mono text-[11px] text-[#6B7280]">
                             {CATEGORY_LABELS[note.category ?? ''] ?? note.category ?? 'Ogólne'}
                           </td>
-                          <td className="px-3.5 py-3 text-rose-700 line-through decoration-rose-300">
+                          <td className="px-3.5 py-3 text-[#BE185D] line-through decoration-[#EC4899]/50">
                             {note.userMistake || '—'}
                           </td>
-                          <td className="px-3.5 py-3 font-medium text-emerald-700">{note.correctForm || '—'}</td>
+                          <td className="px-3.5 py-3 font-medium text-[#6D28D9]">{note.correctForm || '—'}</td>
                           <td className="px-3.5 py-3 text-[#52525B]">{note.shortRulePl || '—'}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
-              ) : (
-                <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-sm text-emerald-900">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+              ) : summary.completedGoalsCount >= summary.totalGoalsCount ? (
+                <div className="flex items-center gap-2 rounded-xl border border-[#8B5CF6]/30 bg-[#8B5CF6]/[0.06] px-4 py-3 text-sm text-[#09090B]">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#8B5CF6]" />
                   <span>Wszystkie Twoje wypowiedzi w tej rozmowie były poprawne gramatycznie i naturalne.</span>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-4 py-3 text-xs text-[#52525B]">
+                  Nie zarejestrowano błędów językowych w dotychczasowych wypowiedziach.
                 </div>
               )}
             </div>

@@ -110,7 +110,7 @@ export function OwnerLoginModal({ isOpen, onClose, onUnlocked }: OwnerLoginModal
           </div>
 
           {error && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
+            <div className="rounded-xl border border-[#EC4899]/35 bg-[#EC4899]/[0.07] px-3 py-2 text-xs font-medium text-[#9D174D]">
               {error}
             </div>
           )}
@@ -119,14 +119,14 @@ export function OwnerLoginModal({ isOpen, onClose, onUnlocked }: OwnerLoginModal
             <button
               type="button"
               onClick={onClose}
-              className="studio-ghost-btn rounded-xl border border-[#E4E4E7] bg-white px-4 py-2 text-xs font-medium text-[#52525B] hover:text-[#09090B]"
+              className="studio-btn-secondary px-4 py-2 text-xs"
             >
               Anuluj
             </button>
             <button
               type="submit"
               disabled={submitting || !password.trim()}
-              className="studio-droplet-btn inline-flex items-center gap-2 rounded-xl bg-[#09090B] px-4 py-2 text-xs font-medium text-white disabled:opacity-45"
+              className="studio-btn-primary inline-flex items-center gap-2 px-4 py-2 text-xs"
             >
               {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               <span>Odblokuj</span>

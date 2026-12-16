@@ -15,12 +15,38 @@ import {
   type NotificationVariant,
 } from './components/NotificationDock';
 import { OwnerLoginModal } from './components/OwnerLoginModal';
+import { SoundDock } from './components/SoundDock';
 import { StudioCursor } from './components/StudioCursor';
 import { DrillPage } from './pages/DrillPage';
 import { RoleplayPage } from './pages/RoleplayPage';
 import { TopicsPage } from './pages/TopicsPage';
 import { WeakSpotsPage } from './pages/WeakSpotsPage';
 import type { AppTab, AuthMeResponse, TopicDto } from './types/api';
+
+interface TabConfig {
+  id: AppTab;
+  path: string;
+  label: string;
+  icon: typeof MessageSquare;
+  ownerOnly?: boolean;
+}
+
+const NAV_TABS: readonly TabConfig[] = [
+  { id: 'roleplay', path: '/roleplay', label: 'Roleplay', icon: MessageSquare },
+  { id: 'drill', path: '/voice-drill', label: 'Voice Drill', icon: Zap },
+  { id: 'topics', path: '/materialy', label: 'Materiały', icon: BookOpen, ownerOnly: true },
+  { id: 'weakspots', path: '/slabe-punkty', label: 'Słabe punkty', icon: Target, ownerOnly: true },
+];
+
+function getTabConfig(tab: AppTab): TabConfig {
+  return NAV_TABS.find((item) => item.id === tab) ?? NAV_TABS[0];
+}
+
+function resolveTabFromPath(pathname: string): AppTab {
+  const normalized = pathname.replace(/\/+$/, '').toLowerCase();
+  const matched = NAV_TABS.find((item) => item.path === normalized);
+  return matched ? matched.id : 'roleplay';
+}
 
 function clearEphemeralSessionStorage(): void {
   try {
@@ -32,9 +58,9 @@ function clearEphemeralSessionStorage(): void {
   }
 }
 
-// Viewport-locked studio shell with signature wordmark, diagonal-slash navbar, obsidian access capsule, and floating notifications.
+// Viewport-locked studio shell with clean History API routing, dynamic tab titles, diagonal-slash navbar, and floating notifications.
 export function App() {
-  const [activeTab, setActiveTab] = useState<AppTab>('roleplay');
+  const [activeTab, setActiveTab] = useState<AppTab>(() => resolveTabFromPath(window.location.pathname));
   const [auth, setAuth] = useState<AuthMeResponse>({
     isOwner: false,
     sandboxRemainingTurns: 10,
@@ -81,6 +107,18 @@ export function App() {
     [dismissNotification],
   );
 
+  const navigateToTab = useCallback((nextTab: AppTab, replace = false) => {
+    const targetPath = getTabConfig(nextTab).path;
+    if (window.location.pathname !== targetPath) {
+      if (replace) {
+        window.history.replaceState(null, '', targetPath);
+      } else {
+        window.history.pushState(null, '', targetPath);
+      }
+    }
+    setActiveTab(nextTab);
+  }, []);
+
   useEffect(() => {
     const timers = toastTimersRef.current;
     return () => {
@@ -88,6 +126,32 @@ export function App() {
       timers.clear();
     };
   }, []);
+
+  // Sync browser tab title ("Habla | <Tab>") and normalize root/unknown URLs.
+  useEffect(() => {
+    const config = getTabConfig(activeTab);
+    document.title = `Habla | ${config.label}`;
+    if (window.location.pathname !== config.path) {
+      window.history.replaceState(null, '', config.path);
+    }
+  }, [activeTab]);
+
+  // Support browser Back/Forward navigation cleanly with Owner-route guard.
+  useEffect(() => {
+    const handlePopState = () => {
+      audioPlayback.stop();
+      const requested = resolveTabFromPath(window.location.pathname);
+      const config = getTabConfig(requested);
+      if (config.ownerOnly && !auth.isOwner) {
+        navigateToTab('roleplay', true);
+      } else {
+        setActiveTab(requested);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [auth.isOwner, navigateToTab]);
 
   const refreshAuth = useCallback(async () => {
     const me = await api.getAuthMe();
@@ -104,12 +168,15 @@ export function App() {
       const [me, topicList] = await Promise.all([api.getAuthMe(), api.getTopics()]);
       setAuth(me);
       setTopics(topicList);
+      if (!me.isOwner && getTabConfig(resolveTabFromPath(window.location.pathname)).ownerOnly) {
+        navigateToTab('roleplay', true);
+      }
     } catch (err) {
       notify(getFriendlyErrorMessage(err), 'error');
     } finally {
       setLoadingBootstrap(false);
     }
-  }, [notify]);
+  }, [navigateToTab, notify]);
 
   useEffect(() => {
     void bootstrap();
@@ -117,7 +184,7 @@ export function App() {
 
   const handleTabChange = (nextTab: AppTab) => {
     audioPlayback.stop();
-    setActiveTab(nextTab);
+    navigateToTab(nextTab);
   };
 
   const handleUnlocked = async () => {
@@ -131,8 +198,8 @@ export function App() {
     try {
       await api.logoutOwner();
       clearEphemeralSessionStorage();
-      if (activeTab === 'topics' || activeTab === 'weakspots') {
-        setActiveTab('roleplay');
+      if (getTabConfig(activeTab).ownerOnly) {
+        navigateToTab('roleplay', true);
       }
       await bootstrap();
       setAuthRevision((prev) => prev + 1);
@@ -142,18 +209,11 @@ export function App() {
     }
   };
 
-  const navItems: { id: AppTab; label: string; icon: typeof MessageSquare; ownerOnly?: boolean }[] = [
-    { id: 'roleplay', label: 'Roleplay', icon: MessageSquare },
-    { id: 'drill', label: 'Voice Drill', icon: Zap },
-    { id: 'topics', label: 'Materiały', icon: BookOpen, ownerOnly: true },
-    { id: 'weakspots', label: 'Słabe punkty', icon: Target, ownerOnly: true },
-  ];
-
-  const visibleNavItems = navItems.filter((item) => !item.ownerOnly || auth.isOwner);
+  const visibleNavItems = NAV_TABS.filter((item) => !item.ownerOnly || auth.isOwner);
 
   return (
     <div className="relative flex h-dvh flex-col overflow-hidden">
-      {/* Lightweight GPU ring cursor and subtle ambient background aura */}
+      {/* Lightweight GPU ring-only cursor and whisper-soft ambient background aura */}
       <StudioCursor />
 
       {/* Subtle fixed background texture fading smoothly into #FAFAFA */}
@@ -279,7 +339,7 @@ export function App() {
           </div>
         ) : (
           <>
-            <div className={activeTab === 'roleplay' ? 'flex h-full min-h-0 flex-col' : 'hidden'}>
+            <div className={activeTab === 'roleplay' ? 'studio-blur-reveal flex h-full min-h-0 flex-col' : 'hidden'}>
               <RoleplayPage
                 key={`roleplay-${authRevision}`}
                 topics={topics}
@@ -292,7 +352,7 @@ export function App() {
               />
             </div>
 
-            <div className={activeTab === 'drill' ? 'flex h-full min-h-0 flex-col' : 'hidden'}>
+            <div className={activeTab === 'drill' ? 'studio-blur-reveal flex h-full min-h-0 flex-col' : 'hidden'}>
               <DrillPage
                 key={`drill-${authRevision}`}
                 topics={topics}
@@ -307,7 +367,7 @@ export function App() {
 
             {auth.isOwner && (
               <>
-                <div className={activeTab === 'topics' ? 'flex h-full min-h-0 flex-col' : 'hidden'}>
+                <div className={activeTab === 'topics' ? 'studio-blur-reveal flex h-full min-h-0 flex-col' : 'hidden'}>
                   <TopicsPage
                     topics={topics}
                     isActive={activeTab === 'topics'}
@@ -316,7 +376,9 @@ export function App() {
                   />
                 </div>
 
-                <div className={activeTab === 'weakspots' ? 'flex h-full min-h-0 flex-col' : 'hidden'}>
+                <div
+                  className={activeTab === 'weakspots' ? 'studio-blur-reveal flex h-full min-h-0 flex-col' : 'hidden'}
+                >
                   <WeakSpotsPage isActive={activeTab === 'weakspots'} onNotify={notify} />
                 </div>
               </>
@@ -324,6 +386,8 @@ export function App() {
           </>
         )}
       </main>
+
+      <SoundDock />
 
       <OwnerLoginModal
         isOpen={loginModalOpen}
