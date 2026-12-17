@@ -96,6 +96,10 @@
 }
 
 /* Signature handwritten-editorial brand wordmark with subtle dark-to-Vice gradient */
+.font-handwritten {
+  font-family: 'Kaushan Script', 'Space Grotesk', cursive;
+}
+
 .habla-wordmark {
   font-family: 'Kaushan Script', 'Space Grotesk', cursive;
   background-image: var(--vice-brand-ink);

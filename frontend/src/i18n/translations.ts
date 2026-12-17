@@ -298,6 +298,16 @@ export interface AppDictionary {
     periphrasisEyebrow: string;
     periphrasisTitle: string;
   };
+  footer: {
+    tagline: string;
+    navAria: string;
+    backToTop: string;
+    backToTopTooltip: string;
+    githubLabel: string;
+    githubTooltip: string;
+    demoMeta: string;
+    ownerMeta: string;
+  };
 }
 
 const PL_DICTIONARY: AppDictionary = {
@@ -679,6 +689,16 @@ const PL_DICTIONARY: AppDictionary = {
     periphrasisEyebrow: 'GOTOWE KONSTRUKCJE A1-A2',
     periphrasisTitle: 'Sześć peryfraz, które brzmią naturalnie od razu',
   },
+  footer: {
+    tagline: 'Mów po hiszpańsku. Na głos.',
+    navAria: 'Szybka nawigacja w stopce',
+    backToTop: 'Do góry',
+    backToTopTooltip: 'Przewiń płynnie z powrotem na samą górę strony.',
+    githubLabel: 'GitHub',
+    githubTooltip: 'Kod źródłowy i architektura projektu Habla na GitHubie.',
+    demoMeta: 'Tryb Demo',
+    ownerMeta: 'Tryb Właściciela',
+  },
 };
 
 const EN_DICTIONARY: AppDictionary = {
@@ -1058,6 +1078,16 @@ const EN_DICTIONARY: AppDictionary = {
     personColumn: 'Person',
     periphrasisEyebrow: 'HIGH-LEVERAGE A1-A2 PATTERNS',
     periphrasisTitle: 'Six everyday verb phrases that sound native fast',
+  },
+  footer: {
+    tagline: 'Speak Spanish. Out loud.',
+    navAria: 'Quick footer navigation',
+    backToTop: 'Back to top',
+    backToTopTooltip: 'Scroll smoothly back to the top of the page.',
+    githubLabel: 'GitHub',
+    githubTooltip: 'Explore the Habla source code and architecture on GitHub.',
+    demoMeta: 'Demo Mode',
+    ownerMeta: 'Owner Mode',
   },
 };
 

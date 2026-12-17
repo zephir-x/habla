@@ -18,6 +18,7 @@ import {
 } from './components/NotificationDock';
 import { SoundDock } from './components/SoundDock';
 import { StudioCursor } from './components/StudioCursor';
+import { StudioFooter } from './components/StudioFooter';
 import { StudioTooltip } from './components/StudioTooltip';
 import { I18nContext } from './i18n/I18nContext';
 import { getDictionary } from './i18n/translations';
@@ -640,6 +641,13 @@ export function App() {
             </>
           )}
         </main>
+
+        <StudioFooter
+          items={visibleNavItems.map((item) => ({ id: item.id, label: t.nav[item.labelKey] }))}
+          activeTab={activeTab}
+          isOwner={auth.isOwner}
+          onNavigate={handleTabChange}
+        />
 
         <SoundDock />
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { VolumeX } from 'lucide-react';
 import { soundEngine, type SoundPreferences } from '../api/soundEngine';
 import { useI18n } from '../i18n/I18nContext';
@@ -38,10 +38,12 @@ function detachGlobalGestureListeners(): void {
   window.removeEventListener('touchstart', handleGlobalUserGesture);
 }
 
-// Adaptive audio toggle: floats bottom-right on desktop and integrates cleanly into the mobile navbar so it never covers voice controls.
+// Adaptive audio toggle: floats bottom-right on desktop (fading cleanly near the footer) and sits inline in mobile navbar.
 export function SoundDock({ variant = 'floating' }: SoundDockProps) {
   const { t } = useI18n();
   const [prefs, setPrefs] = useState<SoundPreferences>(() => soundEngine.getPreferences());
+  const [overlapsFooter, setOverlapsFooter] = useState(false);
+  const floatingRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     mountedSoundDockCount++;
@@ -57,6 +59,68 @@ export function SoundDock({ variant = 'floating' }: SoundDockProps) {
       }
     };
   }, []);
+
+  // Fade out the floating desktop dock ONLY when its bounding box directly intersects the footer content row.
+  useEffect(() => {
+    if (variant !== 'floating' || typeof window === 'undefined') {
+      return;
+    }
+
+    let rafId = 0;
+
+    const checkOverlap = () => {
+      rafId = 0;
+      const dockEl = floatingRef.current;
+      const footerEl = document.querySelector<HTMLElement>('footer[data-studio-footer="true"]');
+      const footerInner = document.querySelector<HTMLElement>('[data-studio-footer-inner="true"]');
+      if (!dockEl || !footerEl || !footerInner) {
+        setOverlapsFooter(false);
+        return;
+      }
+
+      const dockRect = dockEl.getBoundingClientRect();
+      if (dockRect.width === 0 || dockRect.height === 0) {
+        setOverlapsFooter(false);
+        return;
+      }
+
+      const footerRect = footerEl.getBoundingClientRect();
+      const innerRect = footerInner.getBoundingClientRect();
+
+      // Use nominal resting dock position (without the 8px fade translateY offset) so hysteresis stays rock-solid.
+      const dockTop = window.innerHeight - 20 - dockRect.height;
+      const dockBottom = window.innerHeight - 20;
+      const dockLeft = window.innerWidth - 20 - dockRect.width;
+
+      const verticalHit = footerRect.top < dockBottom + 4 && footerRect.bottom > dockTop - 4;
+      const horizontalHit = dockLeft < innerRect.right + 12;
+
+      setOverlapsFooter(verticalHit && horizontalHit);
+    };
+
+    const scheduleCheck = () => {
+      if (rafId === 0) {
+        rafId = window.requestAnimationFrame(checkOverlap);
+      }
+    };
+
+    checkOverlap();
+    window.addEventListener('scroll', scheduleCheck, { passive: true });
+    window.addEventListener('resize', scheduleCheck, { passive: true });
+
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleCheck) : null;
+    resizeObserver?.observe(document.body);
+
+    return () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+      }
+      window.removeEventListener('scroll', scheduleCheck);
+      window.removeEventListener('resize', scheduleCheck);
+      resizeObserver?.disconnect();
+    };
+  }, [variant]);
 
   const isEnabled = !prefs.muted;
   const isActivelyPlaying = prefs.isActive;
@@ -131,7 +195,13 @@ export function SoundDock({ variant = 'floating' }: SoundDockProps) {
   }
 
   return (
-    <div className="fixed right-5 bottom-5 z-40 hidden md:block">
+    <div
+      ref={floatingRef}
+      aria-hidden={overlapsFooter}
+      className={`fixed right-5 bottom-5 z-40 hidden transition-all duration-250 md:block ${
+        overlapsFooter ? 'pointer-events-none translate-y-2 opacity-0' : 'translate-y-0 opacity-100'
+      }`}
+    >
       <StudioTooltip
         heading={t.tooltips.soundDockHeading}
         content={t.tooltips.soundDockBody}
