@@ -47,16 +47,47 @@ export function MissionCard({
       />
 
       <div className="relative z-10 px-4 py-3.5 sm:px-6 sm:py-4">
-        <div className="flex items-start gap-4 sm:items-center">
+        {/* Compact mobile-first utility bar keeping topic and actions uncrushed above centered Lucia */}
+        <div className="mb-3 flex items-center justify-between gap-2 border-b border-[#F4F4F5] pb-2.5 sm:hidden">
+          <div className="min-w-0 truncate font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#18181B]">
+            {topicTitle}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onReset}
+              aria-label={t.mission.changeTopic}
+              title={t.mission.changeTopic}
+              className="studio-btn-secondary inline-flex items-center justify-center p-2 text-xs"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </button>
+
+            {!hasSummary && (
+              <button
+                type="button"
+                onClick={onFinish}
+                disabled={finishing || sendingTurn}
+                className="studio-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px]"
+              >
+                {finishing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Flag className="h-3.5 w-3.5" />}
+                <span>{t.mission.finishAndReport}</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:items-center sm:gap-4 sm:text-left">
           {/* Anchored animated mascot */}
           <div className="shrink-0">
             <MascotAvatar state={mascotState} audioLevel={audioLevel} compact />
           </div>
 
-          {/* Scenario metadata + primary actions */}
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#6B7280]">
+          {/* Scenario metadata + desktop primary actions */}
+          <div className="min-w-0 w-full flex-1 space-y-1.5">
+            <div className="hidden flex-wrap items-center justify-between gap-2 sm:flex">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#6B7280]">
                 <span>{t.mission.eyebrow}</span>
                 <span className="text-[#D4D4D8]">/</span>
                 <span className="truncate text-[#18181B]">{topicTitle}</span>
@@ -69,7 +100,7 @@ export function MissionCard({
                   className="studio-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">{t.mission.changeTopic}</span>
+                  <span>{t.mission.changeTopic}</span>
                 </button>
 
                 {!hasSummary && (
@@ -86,7 +117,7 @@ export function MissionCard({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
               <h2 className="font-display text-base font-bold tracking-tight text-[#09090B] sm:text-lg">
                 {scenario.scenarioTitlePl}
               </h2>
@@ -99,19 +130,21 @@ export function MissionCard({
             <p className="hidden text-xs leading-relaxed text-[#52525B] sm:block">{scenario.settingPl}</p>
 
             {/* Compact mobile toggle for full setting description so chat keeps maximum vertical space */}
-            <button
-              type="button"
-              onClick={() => setMobileDetailsOpen((prev) => !prev)}
-              className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-[#6B7280] sm:hidden"
-            >
-              <span>{mobileDetailsOpen ? t.mission.hideSetting : t.mission.showSetting}</span>
-              {mobileDetailsOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-            </button>
-            {mobileDetailsOpen && (
-              <p className="text-xs leading-relaxed text-[#52525B] sm:hidden">{scenario.settingPl}</p>
-            )}
+            <div className="flex flex-col items-center sm:hidden">
+              <button
+                type="button"
+                onClick={() => setMobileDetailsOpen((prev) => !prev)}
+                className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-[#6B7280]"
+              >
+                <span>{mobileDetailsOpen ? t.mission.hideSetting : t.mission.showSetting}</span>
+                {mobileDetailsOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+              </button>
+              {mobileDetailsOpen && (
+                <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[#52525B]">{scenario.settingPl}</p>
+              )}
+            </div>
 
-            <LuciaNudgeBubble message={nudgeMessage} reserveSpace={!hasSummary} />
+            <LuciaNudgeBubble message={nudgeMessage} centered reserveSpace={!hasSummary} />
           </div>
         </div>
 
@@ -121,18 +154,18 @@ export function MissionCard({
             <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B7280]">
               {t.mission.goalsHeading}
             </span>
-            <span className="font-mono text-[10px] font-semibold text-[#09090B]">
+            <span className="font-mono text-[10px] font-semibold text-[#09090B] tabular-nums">
               {completedCount} / {totalGoals}
             </span>
           </div>
 
-          <ul className="grid gap-2 sm:grid-cols-3">
+          <ul className="grid gap-1.5 sm:grid-cols-3 sm:gap-2">
             {scenario.goalsPl.map((goal, index) => {
               const isCompleted = completedGoalIndexes.includes(index);
               return (
                 <li
                   key={index}
-                  className={`studio-interactive-row flex items-start gap-2 rounded-xl border px-3 py-2 text-xs leading-snug ${
+                  className={`studio-interactive-row flex items-start gap-2 rounded-xl border px-3 py-2 text-left text-xs leading-snug ${
                     isCompleted
                       ? 'border-[#8B5CF6]/35 bg-[#8B5CF6]/[0.06] text-[#09090B]'
                       : 'border-[#E4E4E7] bg-[#FAFAFA] text-[#18181B]'

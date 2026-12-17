@@ -3,37 +3,63 @@ import { VolumeX } from 'lucide-react';
 import { soundEngine, type SoundPreferences } from '../api/soundEngine';
 import { useI18n } from '../i18n/I18nContext';
 
-// Unified floating bottom-right audio toggle capsule with autoplay-aware equalizer state and instant gesture unlock.
-export function SoundDock() {
+interface SoundDockProps {
+  variant?: 'floating' | 'navbar';
+}
+
+// Single shared gesture-unlock registration so navbar + floating variants never attach duplicate window listeners.
+let gestureListenersAttached = false;
+let mountedSoundDockCount = 0;
+
+function handleGlobalUserGesture(): void {
+  if (soundEngine.unlockFromGesture()) {
+    detachGlobalGestureListeners();
+  }
+}
+
+function attachGlobalGestureListeners(): void {
+  if (gestureListenersAttached || typeof window === 'undefined') {
+    return;
+  }
+  gestureListenersAttached = true;
+  window.addEventListener('click', handleGlobalUserGesture, { passive: true });
+  window.addEventListener('keydown', handleGlobalUserGesture, { passive: true });
+  window.addEventListener('touchstart', handleGlobalUserGesture, { passive: true });
+}
+
+function detachGlobalGestureListeners(): void {
+  if (!gestureListenersAttached || typeof window === 'undefined') {
+    return;
+  }
+  gestureListenersAttached = false;
+  window.removeEventListener('click', handleGlobalUserGesture);
+  window.removeEventListener('keydown', handleGlobalUserGesture);
+  window.removeEventListener('touchstart', handleGlobalUserGesture);
+}
+
+// Adaptive audio toggle: floats bottom-right on desktop and integrates cleanly into the mobile navbar so it never covers voice controls.
+export function SoundDock({ variant = 'floating' }: SoundDockProps) {
   const { t } = useI18n();
   const [prefs, setPrefs] = useState<SoundPreferences>(() => soundEngine.getPreferences());
 
   useEffect(() => {
+    mountedSoundDockCount++;
     soundEngine.prefetchAmbient();
     const unsubscribe = soundEngine.subscribe(setPrefs);
-
-    const handleUserGesture = () => {
-      if (soundEngine.unlockFromGesture()) {
-        window.removeEventListener('click', handleUserGesture);
-        window.removeEventListener('keydown', handleUserGesture);
-        window.removeEventListener('touchstart', handleUserGesture);
-      }
-    };
-
-    window.addEventListener('click', handleUserGesture, { passive: true });
-    window.addEventListener('keydown', handleUserGesture, { passive: true });
-    window.addEventListener('touchstart', handleUserGesture, { passive: true });
+    attachGlobalGestureListeners();
 
     return () => {
       unsubscribe();
-      window.removeEventListener('click', handleUserGesture);
-      window.removeEventListener('keydown', handleUserGesture);
-      window.removeEventListener('touchstart', handleUserGesture);
+      mountedSoundDockCount = Math.max(0, mountedSoundDockCount - 1);
+      if (mountedSoundDockCount === 0) {
+        detachGlobalGestureListeners();
+      }
     };
   }, []);
 
   const isEnabled = !prefs.muted;
   const isActivelyPlaying = prefs.isActive;
+  const isNavbar = variant === 'navbar';
 
   return (
     <button
@@ -51,7 +77,11 @@ export function SoundDock() {
       }
       aria-label={isEnabled ? t.sound.muteAria : t.sound.unmuteAria}
       aria-pressed={isActivelyPlaying}
-      className="studio-access-capsule fixed right-4 bottom-4 z-40 inline-flex w-fit items-center gap-2.5 rounded-full px-3.5 py-2 text-white shadow-[0_14px_30px_-14px_rgba(9,9,11,0.55)] sm:right-5 sm:bottom-5"
+      className={
+        isNavbar
+          ? 'studio-access-capsule inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white md:hidden'
+          : 'studio-access-capsule fixed right-5 bottom-5 z-40 hidden w-fit items-center gap-2.5 rounded-full px-3.5 py-2 text-white shadow-[0_14px_30px_-14px_rgba(9,9,11,0.55)] md:inline-flex'
+      }
     >
       {isEnabled ? (
         <span className="flex h-3.5 items-end gap-[2.5px]" aria-hidden="true">
@@ -75,9 +105,11 @@ export function SoundDock() {
         <VolumeX className="h-3.5 w-3.5 text-zinc-400" />
       )}
 
-      <span className="font-mono text-[10px] font-medium uppercase tracking-wider">
-        {isEnabled ? t.sound.audioLabel : t.sound.mutedLabel}
-      </span>
+      {!isNavbar && (
+        <span className="font-mono text-[10px] font-medium uppercase tracking-wider">
+          {isEnabled ? t.sound.audioLabel : t.sound.mutedLabel}
+        </span>
+      )}
     </button>
   );
 }

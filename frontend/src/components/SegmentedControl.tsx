@@ -77,7 +77,7 @@ export function SegmentedControl<T extends string>({
     <div
       ref={containerRef}
       role="tablist"
-      className="relative inline-flex items-center rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] p-1"
+      className="relative inline-flex max-w-full items-center rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] p-1"
     >
       <span
         aria-hidden="true"
@@ -106,7 +106,7 @@ export function SegmentedControl<T extends string>({
             role="tab"
             aria-selected={isActive}
             onClick={() => onChange(option.value)}
-            className={`relative z-10 rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors duration-300 ${
+            className={`relative z-10 rounded-lg px-2.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors duration-300 sm:px-3 sm:text-xs ${
               isActive ? 'text-white' : 'text-[#52525B] hover:text-[#09090B]'
             }`}
           >

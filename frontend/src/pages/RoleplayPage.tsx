@@ -459,34 +459,36 @@ export function RoleplayPage({
 
   if (!scenario) {
     return (
-      <div key="roleplay-setup" className="studio-blur-reveal space-y-6">
-        {/* Open editorial header directly over static background pattern */}
-        <header className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]">
+      <div key="roleplay-setup" className="studio-blur-reveal space-y-5 sm:space-y-6">
+        {/* Open editorial header directly over static background pattern (centered on mobile) */}
+        <header className="flex flex-col items-center space-y-2 text-center md:items-start md:text-left">
+          <div className="flex w-full flex-wrap items-center justify-center gap-2 md:justify-between">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6B7280] sm:text-[11px]">
               {t.conversation.eyebrow}
             </span>
             <StudioMetaBadge label={t.conversation.badgeLabel} value={topics.length} />
           </div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-[#09090B] sm:text-3xl">
+          <h1 className="font-display text-xl font-bold tracking-tight text-[#09090B] sm:text-3xl">
             {t.conversation.title}
           </h1>
           <div className="h-[2px] w-16 rounded-full vice-gradient-flow" aria-hidden="true" />
         </header>
 
         {/* Top equal-height hero cards floating over open canvas with grainy Vice aurora mist */}
-        <div className="grid gap-5 lg:grid-cols-12 lg:items-stretch">
+        <div className="grid gap-4 sm:gap-5 lg:grid-cols-12 lg:items-stretch">
           {/* Left control deck (no overflow-hidden on card itself so TopicSelect dropdown renders freely) */}
-          <div className="studio-frame relative flex min-w-0 flex-col justify-between gap-4 p-5 sm:p-6 lg:col-span-7">
+          <div className="studio-frame relative flex min-w-0 flex-col justify-between gap-4 p-4 sm:p-6 lg:col-span-7">
             <LiquidInkBackdrop topAccent />
 
-            <div className="relative z-10 space-y-4">
-              <p className="text-sm leading-relaxed text-[#52525B]">{t.conversation.intro}</p>
+            <div className="relative z-10 space-y-3.5 sm:space-y-4">
+              <p className="text-center text-[13px] leading-relaxed text-[#52525B] md:text-left sm:text-sm">
+                {t.conversation.intro}
+              </p>
 
               <div className="space-y-2">
                 <label
                   htmlFor="roleplay-topic-select"
-                  className="block font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]"
+                  className="block text-center font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6B7280] md:text-left"
                 >
                   {t.conversation.topicLabel}
                 </label>
@@ -538,7 +540,7 @@ export function RoleplayPage({
           </div>
 
           {/* Right equal-height Lucia visual stage with locked vertical alignment */}
-          <div className="studio-frame relative flex min-w-0 flex-col items-center justify-center p-6 text-center lg:col-span-5">
+          <div className="studio-frame relative flex min-w-0 flex-col items-center justify-center p-5 text-center sm:p-6 lg:col-span-5">
             <LiquidInkBackdrop topAccent />
             <div className="relative z-10 flex flex-col items-center">
               <MascotAvatar state={starting ? 'thinking' : 'idle'} />
@@ -559,21 +561,22 @@ export function RoleplayPage({
         </div>
 
         {/* Balanced 3-column protocol cards floating on the open canvas */}
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-3.5 sm:grid-cols-3 sm:gap-4">
           {t.conversation.steps.map((step) => (
             <div
               key={step.num}
-              className="studio-frame studio-interactive-row relative flex flex-col justify-between p-5 sm:p-6"
+              className="studio-frame studio-interactive-row relative flex flex-col justify-between p-4 text-center sm:p-6 sm:text-left"
             >
               <LiquidInkBackdrop subtle />
-              <div className="relative z-10 flex items-center justify-between gap-2">
+              <div className="relative z-10 flex items-center justify-center gap-2 sm:justify-between">
+                <span className="h-px flex-1 bg-[#F4F4F5] sm:hidden" aria-hidden="true" />
                 <span className="font-mono text-xs font-semibold tracking-[0.16em] vice-gradient-text">
                   {step.num}
                 </span>
                 <span className="h-px flex-1 bg-[#F4F4F5]" aria-hidden="true" />
               </div>
-              <div className="relative z-10 mt-4">
-                <div className="font-display text-base font-semibold text-[#09090B]">{step.title}</div>
+              <div className="relative z-10 mt-3 sm:mt-4">
+                <div className="font-display text-sm font-semibold text-[#09090B] sm:text-base">{step.title}</div>
                 <p className="mt-1.5 text-xs leading-relaxed text-[#52525B]">{step.desc}</p>
               </div>
             </div>
@@ -659,7 +662,7 @@ export function RoleplayPage({
                       toggleRevealMessage(message.id);
                       nudge.resetTimer();
                     }}
-                    className="studio-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
+                    className="studio-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs"
                   >
                     {message.revealed ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                     <span>{message.revealed ? t.conversation.hideText : t.conversation.revealText}</span>
@@ -672,7 +675,7 @@ export function RoleplayPage({
                         toggleTranslationMessage(message.id);
                         nudge.resetTimer();
                       }}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs ${
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs ${
                         message.showTranslation ? 'studio-btn-primary' : 'studio-btn-secondary'
                       }`}
                     >
@@ -698,13 +701,13 @@ export function RoleplayPage({
         )}
 
         {summary && (
-          <div className="studio-frame studio-enter vice-hairline-top mt-6 space-y-5 overflow-hidden p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="studio-frame studio-enter vice-hairline-top mt-6 space-y-5 overflow-hidden p-4 sm:p-6">
+            <div className="flex flex-col items-center justify-between gap-3 text-center sm:flex-row sm:text-left">
               <div>
                 <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B7280]">
                   {t.conversation.reportEyebrow(summary.completedGoalsCount, summary.totalGoalsCount)}
                 </div>
-                <h3 className="mt-0.5 font-display text-lg font-bold text-[#09090B]">
+                <h3 className="mt-0.5 font-display text-base font-bold text-[#09090B] sm:text-lg">
                   {summary.totalGoalsCount > 0 && summary.completedGoalsCount < summary.totalGoalsCount ? (
                     t.conversation.reportIncompleteTitle(summary.completedGoalsCount, summary.totalGoalsCount)
                   ) : summary.totalMistakes === 0 ? (
@@ -718,7 +721,7 @@ export function RoleplayPage({
               <button
                 type="button"
                 onClick={handleReset}
-                className="studio-btn-primary inline-flex items-center gap-2 px-4 py-2 text-xs"
+                className="studio-btn-primary inline-flex w-full items-center justify-center gap-2 px-4 py-2 text-xs sm:w-auto"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>{t.conversation.newScenario}</span>
@@ -768,32 +771,57 @@ export function RoleplayPage({
             )}
 
             {summary.auditNotes.length > 0 ? (
-              <div className="overflow-x-auto rounded-xl border border-[#E4E4E7]">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[#E4E4E7] bg-[#FAFAFA] font-mono text-[10px] uppercase tracking-wider text-[#6B7280]">
-                    <tr>
-                      <th className="px-3.5 py-2.5">{t.conversation.tableCategory}</th>
-                      <th className="px-3.5 py-2.5">{t.conversation.tableYouSaid}</th>
-                      <th className="px-3.5 py-2.5">{t.conversation.tableBetter}</th>
-                      <th className="px-3.5 py-2.5">{t.conversation.tableRule}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E4E4E7] bg-white">
-                    {summary.auditNotes.map((note, idx) => (
-                      <tr key={idx}>
-                        <td className="whitespace-nowrap px-3.5 py-3 font-mono text-[11px] text-[#6B7280]">
-                          {t.categories[note.category ?? ''] ?? note.category ?? t.conversation.generalCategory}
-                        </td>
-                        <td className="px-3.5 py-3 text-[#BE185D] line-through decoration-[#EC4899]/50">
+              <>
+                {/* Mobile stacked audit cards (zero horizontal table scrolling) */}
+                <div className="space-y-2.5 sm:hidden">
+                  {summary.auditNotes.map((note, idx) => (
+                    <div
+                      key={idx}
+                      className="space-y-1.5 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA]/70 p-3.5 text-xs"
+                    >
+                      <span className="inline-block rounded border border-[#E4E4E7] bg-white px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[#6B7280]">
+                        {t.categories[note.category ?? ''] ?? note.category ?? t.conversation.generalCategory}
+                      </span>
+                      <div className="flex flex-wrap items-baseline gap-1.5 text-[13px]">
+                        <span className="text-[#BE185D] line-through decoration-[#EC4899]/50">
                           {note.userMistake || '-'}
-                        </td>
-                        <td className="px-3.5 py-3 font-medium text-[#6D28D9]">{note.correctForm || '-'}</td>
-                        <td className="px-3.5 py-3 text-[#52525B]">{note.shortRulePl || '-'}</td>
+                        </span>
+                        <span className="font-mono text-[11px] text-[#A1A1AA]">-&gt;</span>
+                        <span className="font-semibold text-[#6D28D9]">{note.correctForm || '-'}</span>
+                      </div>
+                      <p className="leading-relaxed text-[#52525B]">{note.shortRulePl || '-'}</p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop editorial 4-column table */}
+                <div className="hidden overflow-x-auto rounded-xl border border-[#E4E4E7] sm:block">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-[#E4E4E7] bg-[#FAFAFA] font-mono text-[10px] uppercase tracking-wider text-[#6B7280]">
+                      <tr>
+                        <th className="px-3.5 py-2.5">{t.conversation.tableCategory}</th>
+                        <th className="px-3.5 py-2.5">{t.conversation.tableYouSaid}</th>
+                        <th className="px-3.5 py-2.5">{t.conversation.tableBetter}</th>
+                        <th className="px-3.5 py-2.5">{t.conversation.tableRule}</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-[#E4E4E7] bg-white">
+                      {summary.auditNotes.map((note, idx) => (
+                        <tr key={idx}>
+                          <td className="whitespace-nowrap px-3.5 py-3 font-mono text-[11px] text-[#6B7280]">
+                            {t.categories[note.category ?? ''] ?? note.category ?? t.conversation.generalCategory}
+                          </td>
+                          <td className="px-3.5 py-3 text-[#BE185D] line-through decoration-[#EC4899]/50">
+                            {note.userMistake || '-'}
+                          </td>
+                          <td className="px-3.5 py-3 font-medium text-[#6D28D9]">{note.correctForm || '-'}</td>
+                          <td className="px-3.5 py-3 text-[#52525B]">{note.shortRulePl || '-'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             ) : summary.completedGoalsCount >= summary.totalGoalsCount ? (
               <div className="flex items-center gap-2 rounded-xl border border-[#8B5CF6]/30 bg-[#8B5CF6]/[0.06] px-4 py-3 text-sm text-[#09090B]">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-[#8B5CF6]" />
@@ -812,7 +840,7 @@ export function RoleplayPage({
 
       {/* Sticky floating Voice Console dock (only while conversation is active) */}
       {!summary && (
-        <footer className="studio-frame sticky bottom-4 z-20 px-4 py-3 sm:px-6 sm:py-3.5">
+        <footer className="studio-frame sticky bottom-3 z-20 px-3.5 py-3 sm:bottom-4 sm:px-6 sm:py-3.5">
           <VoiceRecorder
             disabled={sendingTurn || finishing || (!isOwner && !sandboxAvailable)}
             isActive={isActive}

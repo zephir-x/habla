@@ -86,10 +86,12 @@
   background-position: 100% 50%;
 }
 
-/* Smooth fade mask for fixed background pattern */
+/* Smooth fade mask for fixed background pattern promoted once to its own GPU layer */
 .bg-pattern-fade {
   mask-image: linear-gradient(to bottom, black 0%, black 58%, transparent 100%);
   -webkit-mask-image: linear-gradient(to bottom, black 0%, black 58%, transparent 100%);
+  transform: translateZ(0);
+  contain: strict;
 }
 
 /* Core Vice gradient fills and animated idle sheen */
@@ -128,12 +130,32 @@
   position: absolute;
   top: 0;
   left: 0;
-  right: 0;
+  width: 200%;
   height: 2px;
   background-image: var(--vice-gradient-wide);
-  background-size: 240% 100%;
-  animation: vice-sheen 11s ease-in-out infinite;
+  will-change: transform;
+  animation: vice-sheen-gpu 11s ease-in-out infinite;
   z-index: 2;
+}
+
+/* GPU-composited sliding accent hairline (zero main-thread background-position repaint) */
+.vice-accent-strip {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  z-index: 10;
+  height: 2px;
+  overflow: hidden;
+}
+
+.vice-accent-strip::before {
+  content: '';
+  display: block;
+  width: 200%;
+  height: 100%;
+  background-image: var(--vice-gradient-wide);
+  will-change: transform;
+  animation: vice-sheen-gpu 13s ease-in-out infinite;
 }
 
 /* Architectural Studio Shell — sharp ink framing with subtle depth, avoiding glassmorphism */
@@ -451,22 +473,21 @@
   position: fixed;
   top: 0;
   left: 0;
-  width: 480px;
-  height: 480px;
+  width: 460px;
+  height: 460px;
   border-radius: 9999px;
   background: radial-gradient(
     circle at 50% 50%,
-    rgba(236, 72, 153, 0.055) 0%,
-    rgba(255, 122, 24, 0.03) 34%,
-    rgba(139, 92, 246, 0.018) 56%,
-    transparent 76%
+    rgba(236, 72, 153, 0.05) 0%,
+    rgba(255, 122, 24, 0.026) 34%,
+    rgba(139, 92, 246, 0.015) 56%,
+    transparent 74%
   );
-  filter: blur(22px);
   pointer-events: none;
   z-index: -5;
   opacity: 0;
-  will-change: transform, opacity;
-  transition: opacity 500ms ease;
+  will-change: transform;
+  transition: opacity 420ms ease;
 }
 
 .studio-cursor-aura[data-visible='true'] {
@@ -548,10 +569,17 @@
     0 12px 24px -12px rgba(139, 92, 246, 0.42);
 }
 
-/* Luminous grainy Vice aurora mist clouds (pure GPU transform + smooth radial falloff, zero raster blur cost) */
+/* Luminous grainy Vice aurora mist clouds (pure GPU transform on hero cards; static on subtle secondary cards) */
+.aurora-backdrop-root {
+  contain: layout paint style;
+}
+
 .aurora-cloud {
   position: absolute;
   border-radius: 50%;
+}
+
+.aurora-cloud-animated {
   will-change: transform;
 }
 
@@ -566,6 +594,9 @@
     rgba(167, 139, 250, 0.08) 42%,
     transparent 72%
   );
+}
+
+.aurora-cloud-animated.aurora-cloud-violet {
   animation: aurora-drift-a 28s ease-in-out infinite alternate;
 }
 
@@ -580,6 +611,9 @@
     rgba(139, 92, 246, 0.06) 44%,
     transparent 74%
   );
+}
+
+.aurora-cloud-animated.aurora-cloud-rose {
   animation: aurora-drift-b 34s ease-in-out infinite alternate;
 }
 
@@ -594,15 +628,17 @@
     rgba(236, 72, 153, 0.045) 46%,
     transparent 72%
   );
+}
+
+.aurora-cloud-animated.aurora-cloud-peach {
   animation: aurora-drift-c 38s ease-in-out infinite alternate;
 }
 
-/* Tactile fine-grain film noise tile encoded inline (zero network fetches, zero per-frame SVG filter cost) */
+/* Lightweight static inline grain tile without mix-blend-mode so Chromium keeps GPU layer caching intact */
 .aurora-grain-layer {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   background-repeat: repeat;
-  background-size: 180px 180px;
-  mix-blend-mode: multiply;
+  background-size: 128px 128px;
 }
 
 /* Keyframes */
@@ -641,6 +677,15 @@
   }
   50% {
     background-position: 100% 50%;
+  }
+}
+
+@keyframes vice-sheen-gpu {
+  0%, 100% {
+    transform: translate3d(0%, 0, 0);
+  }
+  50% {
+    transform: translate3d(-50%, 0, 0);
   }
 }
 
@@ -809,6 +854,26 @@
   animation-duration: 1.5s;
   animation-iteration-count: infinite;
   animation-timing-function: linear;
+}
+
+/* Re-apply text gradient clip on individual dots so opacity animation works inside gradient labels (e.g. CZEKA...) */
+.vice-gradient-text .studio-ellipsis-dot,
+.vice-gradient-text-flow .studio-ellipsis-dot {
+  background-image: var(--vice-gradient-wide);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Hide horizontal scrollbars on swipeable mobile navigation rows */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 .studio-ellipsis-dot-1 {

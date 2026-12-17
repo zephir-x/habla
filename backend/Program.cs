@@ -187,6 +187,7 @@ builder.Services.AddHttpClient<ITtsService, AzureTtsService>(client =>
     EnableMultipleHttp2Connections = true
 });
 builder.Services.AddSingleton<IPdfIngestionService, PdfIngestionService>();
+builder.Services.AddHostedService<DatabaseRetentionService>();
 
 var app = builder.Build();
 

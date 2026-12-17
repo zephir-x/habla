@@ -292,17 +292,17 @@ export function App() {
 
         {/* Sticky editorial studio navbar with handwritten brand wordmark and diagonal-slash tab dividers */}
         <header className="sticky top-0 z-30 border-b border-[#E4E4E7] bg-white">
-          <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+          <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-2 px-3.5 py-2 sm:gap-3 sm:px-6 sm:py-2.5">
             {/* Brand lockup */}
-            <div className="flex shrink-0 items-center gap-2.5">
+            <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
               <img
                 src="/logo.webp"
                 alt="Logo Habla"
                 width={34}
                 height={34}
-                className="h-8 w-8 shrink-0 object-contain sm:h-9 sm:w-9"
+                className="h-7 w-7 shrink-0 object-contain sm:h-9 sm:w-9"
               />
-              <span className="habla-wordmark pr-1 text-2xl leading-none tracking-normal select-none sm:text-[26px]">
+              <span className="habla-wordmark pr-1 text-[21px] leading-none tracking-normal select-none sm:text-[26px]">
                 Habla
               </span>
             </div>
@@ -329,18 +329,20 @@ export function App() {
               })}
             </nav>
 
-            {/* Right control: Owner capsule (Polish-only) OR joined Demo capsule with attached PL/EN toggle */}
-            <div className="flex shrink-0 items-center">
+            {/* Right controls: inline mobile audio toggle + Owner capsule OR joined Demo PL/EN capsule */}
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <SoundDock variant="navbar" />
+
               {auth.isOwner ? (
-                <div className="studio-access-capsule inline-flex items-center overflow-hidden rounded-full">
-                  <div className="inline-flex items-center gap-2 py-1.5 pr-2.5 pl-3.5">
+                <div className="studio-access-capsule inline-flex h-7 items-center overflow-hidden rounded-full sm:h-8">
+                  <div className="inline-flex items-center gap-1.5 pr-2 pl-3 sm:gap-2 sm:pr-2.5 sm:pl-3.5">
                     <span className="h-1.5 w-1.5 rounded-full vice-gradient-flow" aria-hidden="true" />
-                    <span className="font-mono text-[11px] font-medium tracking-wider uppercase text-white">
+                    <span className="font-mono text-[10px] font-medium tracking-wider uppercase text-white sm:text-[11px]">
                       {t.nav.ownerBadge}
                     </span>
                   </div>
                   <span
-                    className="mx-0.5 inline-block h-4 w-px shrink-0 rotate-[22deg] bg-gradient-to-b from-transparent via-zinc-500 to-transparent"
+                    className="mx-0.5 inline-block h-3.5 w-px shrink-0 rotate-[22deg] bg-gradient-to-b from-transparent via-zinc-500 to-transparent sm:h-4"
                     aria-hidden="true"
                   />
                   <button
@@ -348,19 +350,19 @@ export function App() {
                     onClick={() => void handleLogout()}
                     title={t.nav.logoutTitle}
                     aria-label={t.nav.logoutTitle}
-                    className="inline-flex items-center justify-center px-2.5 py-1.5 text-zinc-400 transition-all duration-200 hover:scale-110 hover:text-[#EC4899] active:scale-95"
+                    className="inline-flex h-full items-center justify-center px-2.5 text-zinc-400 transition-all duration-200 hover:scale-110 hover:text-[#EC4899] active:scale-95"
                   >
                     <LogOut className="h-3.5 w-3.5" />
                   </button>
                 </div>
               ) : (
-                <div className="studio-access-capsule inline-flex items-center overflow-hidden rounded-full">
+                <div className="studio-access-capsule inline-flex h-7 items-center overflow-hidden rounded-full sm:h-8">
                   <button
                     type="button"
                     onClick={() => void handleToggleDemoLang()}
                     title={t.nav.switchLangTitle}
                     aria-label={t.nav.switchLangTitle}
-                    className="group inline-flex items-center gap-1 py-1.5 pr-2 pl-3 font-mono text-[10px] font-semibold tracking-wider transition-colors duration-200"
+                    className="group inline-flex h-full items-center gap-1 pr-1.5 pl-2.5 font-mono text-[10px] font-semibold tracking-wider transition-colors duration-200 sm:pr-2 sm:pl-3"
                   >
                     <span
                       className={
@@ -388,20 +390,25 @@ export function App() {
                     </span>
                   </button>
                   <span
-                    className="mx-0.5 inline-block h-4 w-px shrink-0 rotate-[22deg] bg-gradient-to-b from-transparent via-zinc-500 to-transparent"
+                    className="mx-0.5 inline-block h-3.5 w-px shrink-0 rotate-[22deg] bg-gradient-to-b from-transparent via-zinc-500 to-transparent sm:h-4"
                     aria-hidden="true"
                   />
                   <button
                     type="button"
                     onClick={() => setLoginModalOpen(true)}
-                    className="group inline-flex items-center gap-2 py-1.5 pr-3.5 pl-2.5 font-mono text-[11px] font-medium tracking-wide text-zinc-200 transition-colors duration-200 hover:text-white"
+                    className="group inline-flex h-full items-center gap-1.5 pr-3 pl-2 font-mono text-[10px] font-medium tracking-wide text-zinc-200 transition-colors duration-200 hover:text-white sm:gap-2 sm:pr-3.5 sm:pl-2.5 sm:text-[11px]"
                     title={t.nav.demoUnlockTitle}
                   >
-                    <Lock className="h-3 w-3 text-[#EC4899] transition-all duration-200 group-hover:scale-110 group-hover:text-[#FF7A18]" />
-                    <span>
+                    <Lock className="h-3 w-3 shrink-0 text-[#EC4899] transition-all duration-200 group-hover:scale-110 group-hover:text-[#FF7A18]" />
+                    <span className="hidden sm:inline">
                       {auth.sandboxAvailable
                         ? t.nav.demoTurns(auth.sandboxRemainingTurns, auth.sandboxMaxTurns)
                         : t.nav.demoLimitReached}
+                    </span>
+                    <span className="tabular-nums sm:hidden">
+                      {auth.sandboxAvailable
+                        ? `${auth.sandboxRemainingTurns}/${auth.sandboxMaxTurns}`
+                        : '0/0'}
                     </span>
                   </button>
                 </div>
@@ -409,29 +416,31 @@ export function App() {
             </div>
           </div>
 
-          {/* Mobile diagonal-slash navigation row */}
+          {/* Centered mobile diagonal-slash navigation row with hidden horizontal scrollbar */}
           <nav
-            className="mx-auto flex w-full max-w-5xl items-center gap-0.5 overflow-x-auto border-t border-[#F4F4F5] px-4 md:hidden"
+            className="no-scrollbar mx-auto w-full max-w-5xl overflow-x-auto border-t border-[#F4F4F5] px-1.5 md:hidden"
             aria-label={t.nav.appModesMobileAria}
           >
-            {visibleNavItems.map((item, idx) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <Fragment key={item.id}>
-                  {idx > 0 && <span className="studio-nav-slash mx-1" aria-hidden="true" />}
-                  <button
-                    type="button"
-                    data-active={isActive}
-                    onClick={() => handleTabChange(item.id)}
-                    className="studio-nav-tab inline-flex shrink-0 items-center gap-1.5 px-2.5 py-2 text-xs font-medium text-[#6B7280]"
-                  >
-                    <Icon className={`h-3.5 w-3.5 ${isActive ? 'text-[#EC4899]' : ''}`} />
-                    <span>{t.nav[item.labelKey]}</span>
-                  </button>
-                </Fragment>
-              );
-            })}
+            <div className="mx-auto flex w-max min-w-full items-center justify-center gap-0.5 px-1.5">
+              {visibleNavItems.map((item, idx) => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <Fragment key={item.id}>
+                    {idx > 0 && <span className="studio-nav-slash mx-0.5" aria-hidden="true" />}
+                    <button
+                      type="button"
+                      data-active={isActive}
+                      onClick={() => handleTabChange(item.id)}
+                      className="studio-nav-tab inline-flex shrink-0 items-center gap-1.5 px-2 py-2.5 text-xs font-medium text-[#6B7280] sm:px-2.5"
+                    >
+                      <Icon className={`h-3.5 w-3.5 ${isActive ? 'text-[#EC4899]' : ''}`} />
+                      <span>{t.nav[item.labelKey]}</span>
+                    </button>
+                  </Fragment>
+                );
+              })}
+            </div>
           </nav>
         </header>
 
@@ -439,7 +448,7 @@ export function App() {
         <NotificationDock notifications={notifications} onDismiss={dismissNotification} />
 
         {/* Unified open-canvas workspace with natural full-page scrolling */}
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-7 sm:pb-20">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-3.5 pt-4 pb-10 sm:px-6 sm:pt-6 sm:pb-16">
           {loadingBootstrap ? (
             <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-xs text-[#6B7280]">
               <span className="h-9 w-9 animate-spin rounded-full border-2 border-[#E4E4E7] border-t-[#EC4899]" />

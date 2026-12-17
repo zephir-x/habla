@@ -389,7 +389,7 @@ export function VoiceRecorder({
 
   return (
     <div className="flex w-full flex-col items-center gap-2.5 sm:flex-row sm:justify-between sm:gap-4">
-      <div className="relative flex shrink-0 items-center justify-center">
+      <div className="relative flex w-full shrink-0 items-center justify-center sm:w-auto">
         {isRecording && (
           <>
             <span className="droplet-ripple" aria-hidden="true" />
@@ -402,7 +402,7 @@ export function VoiceRecorder({
           onClick={handleToggleClick}
           onContextMenu={(event) => event.preventDefault()}
           disabled={disabled}
-          className={`studio-btn-primary relative z-10 inline-flex items-center gap-2.5 px-6 py-3 text-sm select-none touch-manipulation ${
+          className={`studio-btn-primary relative z-10 inline-flex w-full items-center justify-center gap-2.5 px-6 py-3 text-sm select-none touch-manipulation sm:w-auto ${
             isRecording ? 'vice-gradient-flow shadow-md' : ''
           }`}
         >
@@ -411,7 +411,7 @@ export function VoiceRecorder({
         </button>
       </div>
 
-      {/* Live acoustic meter and 40s cap or subtle keyboard hint */}
+      {/* Live acoustic meter and 40s cap or tempo control + device-tailored hint */}
       {isRecording ? (
         <div className="flex w-full flex-1 flex-col gap-1.5 sm:max-w-md">
           <div className="flex items-center justify-between gap-3">
@@ -428,7 +428,7 @@ export function VoiceRecorder({
               })}
             </div>
 
-            <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#18181B]">
+            <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#18181B] tabular-nums">
               {remainingSeconds}S / {MAX_RECORDING_SECONDS}S
             </span>
           </div>
@@ -441,7 +441,7 @@ export function VoiceRecorder({
           </div>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center justify-center gap-2.5 sm:justify-end sm:gap-3.5">
+        <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-end sm:gap-3.5">
           {nudge && (
             <button
               type="button"
@@ -489,7 +489,7 @@ export function VoiceRecorder({
             </button>
           )}
 
-          <p className="text-center font-mono text-[11px] uppercase tracking-[0.12em] text-[#6B7280] sm:text-right">
+          <p className="text-center font-mono text-[10px] uppercase tracking-[0.11em] text-[#6B7280] sm:text-right sm:text-[11px] sm:tracking-[0.12em]">
             {hasFinePointer
               ? t.recorder.hintDesktop(MAX_RECORDING_SECONDS)
               : t.recorder.hintTouch(MAX_RECORDING_SECONDS)}

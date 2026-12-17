@@ -124,14 +124,14 @@ export function WeakSpotsPage({ isActive, onNotify }: WeakSpotsPageProps) {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
       {/* Open editorial header directly over static background pattern with gliding segmented filter */}
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="max-w-xl space-y-2">
-          <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]">
+      <header className="flex flex-col items-center justify-between gap-4 text-center md:flex-row md:items-end md:text-left">
+        <div className="flex max-w-xl flex-col items-center space-y-2 md:items-start">
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6B7280] sm:text-[11px]">
             LISTA DO DOPRACOWANIA
           </div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-[#09090B] sm:text-3xl">
+          <h1 className="font-display text-xl font-bold tracking-tight text-[#09090B] sm:text-3xl">
             Na czym najczęściej się wykładasz
           </h1>
           <div className="h-[2px] w-16 rounded-full vice-gradient-flow" aria-hidden="true" />
@@ -166,11 +166,11 @@ export function WeakSpotsPage({ isActive, onNotify }: WeakSpotsPageProps) {
             {paginatedItems.map((item) => (
               <article
                 key={item.id}
-                className="studio-frame studio-interactive-row relative flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center"
+                className="studio-frame studio-interactive-row relative flex flex-col items-center justify-between gap-3.5 p-4 text-center sm:flex-row sm:items-center sm:gap-4 sm:p-5 sm:text-left"
               >
                 <LiquidInkBackdrop subtle />
-                <div className="relative z-10 space-y-2">
-                  <div className="flex flex-wrap items-center gap-2">
+                <div className="relative z-10 w-full space-y-2">
+                  <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
                     <span className="rounded border border-[#E4E4E7] bg-[#FAFAFA] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#18181B]">
                       {CATEGORY_LABELS[item.category] ?? item.category}
                     </span>
@@ -187,7 +187,7 @@ export function WeakSpotsPage({ isActive, onNotify }: WeakSpotsPageProps) {
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-baseline gap-2 text-sm">
+                  <div className="flex flex-wrap items-baseline justify-center gap-2 text-sm sm:justify-start">
                     <span className="text-[#BE185D] line-through decoration-[#EC4899]/50">{item.userMistake}</span>
                     <span className="font-mono text-xs text-[#A1A1AA]">-&gt;</span>
                     <span className="font-semibold text-[#6D28D9]">{item.correctForm}</span>
@@ -200,7 +200,7 @@ export function WeakSpotsPage({ isActive, onNotify }: WeakSpotsPageProps) {
                   type="button"
                   onClick={() => void handleToggleMaster(item)}
                   disabled={togglingId === item.id}
-                  className={`relative z-10 inline-flex shrink-0 items-center justify-center gap-1.5 px-4 py-2 text-xs ${
+                  className={`relative z-10 inline-flex w-full shrink-0 items-center justify-center gap-1.5 px-4 py-2 text-xs sm:w-auto ${
                     item.mastered ? 'studio-btn-secondary' : 'studio-btn-primary'
                   }`}
                 >

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Search, Shuffle, X } from 'lucide-react';
+import { useHasFinePointer } from '../hooks/useHasFinePointer';
 import { useI18n } from '../i18n/I18nContext';
 import type { TopicDto } from '../types/api';
 
@@ -25,11 +26,13 @@ interface MenuPosition {
   top: number;
   left: number;
   width: number;
+  listMaxHeight: number;
 }
 
 // Custom portaled DOM dropdown replacing native <select> with studio styling, search filter, and stacking-safe z-index layering.
 export function TopicSelect({ id, topics, value, onChange, disabled = false }: TopicSelectProps) {
   const { t } = useI18n();
+  const hasFinePointer = useHasFinePointer();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [highlightedIndex, setHighlightedIndex] = useState(0);
@@ -87,10 +90,13 @@ export function TopicSelect({ id, topics, value, onChange, disabled = false }: T
       return;
     }
     const rect = trigger.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom - 16;
+    const listMaxHeight = Math.max(150, Math.min(256, spaceBelow - 52));
     setMenuPos({
       top: rect.bottom + 6,
-      left: rect.left,
-      width: rect.width,
+      left: Math.max(8, Math.min(rect.left, window.innerWidth - rect.width - 8)),
+      width: Math.min(rect.width, window.innerWidth - 16),
+      listMaxHeight,
     });
   }, []);
 
@@ -137,11 +143,12 @@ export function TopicSelect({ id, topics, value, onChange, disabled = false }: T
     };
   }, [open, updateMenuPosition]);
 
+  // Auto-focus search only on desktop pointers so mobile phones do not immediately cover the dropdown with the OS keyboard.
   useEffect(() => {
-    if (open && topics.length > 8) {
+    if (open && hasFinePointer && topics.length > 8) {
       window.setTimeout(() => searchInputRef.current?.focus(), 30);
     }
-  }, [open, topics.length]);
+  }, [hasFinePointer, open, topics.length]);
 
   const toggleDropdown = () => {
     if (disabled) {
@@ -232,7 +239,10 @@ export function TopicSelect({ id, topics, value, onChange, disabled = false }: T
               </div>
             )}
 
-            <div className="studio-scroll max-h-64 overflow-y-auto bg-white p-1.5">
+            <div
+              className="studio-scroll overflow-y-auto bg-white p-1.5"
+              style={{ maxHeight: `${menuPos.listMaxHeight}px` }}
+            >
               {filteredOptions.length === 0 ? (
                 <div className="px-3 py-4 text-center text-xs text-[#6B7280]">{t.topicSelect.noMatches}</div>
               ) : (

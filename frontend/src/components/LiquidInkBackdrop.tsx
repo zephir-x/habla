@@ -3,24 +3,26 @@ interface LiquidInkBackdropProps {
   subtle?: boolean;
 }
 
-// Universal luminous Vice grainy aurora mist backdrop (soft lilac, rose, warm peach + zero-cost tactile film grain).
+// Universal luminous Vice grainy aurora mist backdrop isolated via CSS containment; animates only on focal hero cards.
 export function LiquidInkBackdrop({ topAccent = false, subtle = false }: LiquidInkBackdropProps) {
+  const cloudClass = subtle ? 'aurora-cloud' : 'aurora-cloud aurora-cloud-animated';
+
   return (
     <div
-      className="pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-[inherit]"
+      className="aurora-backdrop-root pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-[inherit]"
       aria-hidden="true"
     >
-      {topAccent && <span className="absolute inset-x-0 top-0 z-10 block h-[2px] vice-gradient-flow" />}
+      {topAccent && <span className="vice-accent-strip" />}
 
-      {/* Luminous drifting Vice-pastel aurora clouds (pure radial-gradient + GPU transform, zero dirty gray blur) */}
+      {/* Luminous Vice-pastel aurora clouds (GPU transform on hero cards; static zero-cost gradient on secondary cards) */}
       <div className={`absolute inset-0 ${subtle ? 'opacity-30' : 'opacity-50'}`}>
-        <span className="aurora-cloud aurora-cloud-violet" />
-        <span className="aurora-cloud aurora-cloud-rose" />
-        <span className="aurora-cloud aurora-cloud-peach" />
+        <span className={`${cloudClass} aurora-cloud-violet`} />
+        <span className={`${cloudClass} aurora-cloud-rose`} />
+        <span className={`${cloudClass} aurora-cloud-peach`} />
       </div>
 
-      {/* Crisp static SVG fractal-noise film grain texture (zero per-frame GPU filter cost) */}
-      <div className={`aurora-grain-layer absolute inset-0 ${subtle ? 'opacity-[0.02]' : 'opacity-[0.03]'}`} />
+      {/* Lightweight static film-grain texture without mix-blend-mode compositing stalls */}
+      <div className={`aurora-grain-layer absolute inset-0 ${subtle ? 'opacity-[0.025]' : 'opacity-[0.035]'}`} />
 
       {/* Gentle pearl-white center breathing zone so dark typography stays razor-sharp */}
       <div

@@ -182,7 +182,7 @@ export function AudioPlayer({
         type="button"
         onClick={() => void handleNormalClick()}
         disabled={loadingNormal}
-        className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs ${
+        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs ${
           activeMode === 'normal' ? 'studio-btn-primary' : 'studio-btn-secondary text-[#09090B]'
         }`}
       >
@@ -200,7 +200,7 @@ export function AudioPlayer({
         type="button"
         onClick={() => void handleSlowClick()}
         disabled={loadingSlow}
-        className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs ${
+        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs ${
           activeMode === 'slow' ? 'studio-btn-primary' : 'studio-btn-secondary'
         }`}
       >
@@ -211,7 +211,8 @@ export function AudioPlayer({
         ) : (
           <Gauge className="h-3.5 w-3.5" />
         )}
-        <span>{t.audio.slower}</span>
+        <span className="hidden sm:inline">{t.audio.slower}</span>
+        <span className="sm:hidden">0.8x</span>
       </button>
     </div>
   );

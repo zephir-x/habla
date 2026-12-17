@@ -16,6 +16,7 @@ import { LiquidInkBackdrop } from '../components/LiquidInkBackdrop';
 import type { NotificationVariant } from '../components/NotificationDock';
 import { PaginationBar } from '../components/PaginationBar';
 import { StudioMetaBadge } from '../components/StudioMetaBadge';
+import { useHasFinePointer } from '../hooks/useHasFinePointer';
 import type { PdfImportJobStatusDto, TopicDto } from '../types/api';
 
 interface TopicsPageProps {
@@ -55,6 +56,7 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
   const pollIntervalRef = useRef<number | null>(null);
   const lastImportedCountRef = useRef(0);
   const wasActiveRef = useRef(isActive);
+  const hasFinePointer = useHasFinePointer();
 
   const sourceGroups = useMemo<SourceTopicGroup[]>(() => {
     const groupMap = new Map<string, SourceTopicGroup>();
@@ -292,29 +294,29 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
   return (
     <div className="space-y-6">
       {/* Open editorial header directly over static background pattern */}
-      <header className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]">
+      <header className="flex flex-col items-center space-y-2 text-center md:items-start md:text-left">
+        <div className="flex w-full flex-wrap items-center justify-center gap-2 md:justify-between">
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6B7280] sm:text-[11px]">
             TWOJA BAZA MATERIAŁÓW
           </span>
           <StudioMetaBadge label="KATALOG" value={`${topics.length} TEMATÓW`} />
         </div>
-        <h1 className="font-display text-2xl font-bold tracking-tight text-[#09090B] sm:text-3xl">
+        <h1 className="font-display text-xl font-bold tracking-tight text-[#09090B] sm:text-3xl">
           Notatki PDF i Twój zakres nauki
         </h1>
         <div className="h-[2px] w-16 rounded-full vice-gradient-flow" aria-hidden="true" />
       </header>
 
       {/* Standalone grainy-aurora PDF dropzone & live background import progress card */}
-      <section className="studio-frame relative p-5 sm:p-6">
+      <section className="studio-frame relative p-4 sm:p-6">
         <LiquidInkBackdrop topAccent />
 
-        <div className="relative z-10 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="relative z-10 flex flex-col items-center gap-4 text-center lg:flex-row lg:items-center lg:justify-between lg:text-left">
           <div className="max-w-lg space-y-1">
             <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]">
               DODAJ NOWE NOTATKI
             </div>
-            <p className="text-sm leading-relaxed text-[#52525B]">
+            <p className="text-[13px] leading-relaxed text-[#52525B] sm:text-sm">
               Wrzuć swoje notatki w PDF (do 15 MB). Habla rozłoży plik na tematy, poprawi literówki z ręcznych zapisków
               i dopisze je do programu - dzięki temu Lucia rozmawia i odpytuje Cię dokładnie z tego, co już znasz.
             </p>
@@ -327,16 +329,18 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
             }}
             onDragLeave={() => setIsDragging(false)}
             onDrop={handleDrop}
-            className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-dashed px-4 py-3 transition-colors lg:min-w-[380px] ${
+            className={`flex w-full flex-col items-center justify-between gap-3 rounded-xl border-2 border-dashed px-4 py-3.5 transition-colors sm:flex-row lg:w-auto lg:min-w-[380px] ${
               isDragging
                 ? 'border-[#EC4899] bg-[#EC4899]/5'
                 : 'border-[#E4E4E7] bg-white/85 hover:border-[#D4D4D8]'
             }`}
           >
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2.5 text-left">
               <UploadCloud className="h-5 w-5 shrink-0 text-[#52525B]" />
               <div>
-                <div className="text-xs font-semibold text-[#09090B]">Upuść plik PDF tutaj</div>
+                <div className="text-xs font-semibold text-[#09090B]">
+                  {hasFinePointer ? 'Upuść plik PDF tutaj' : 'Wybierz plik PDF z urządzenia'}
+                </div>
                 <div className="font-mono text-[10px] uppercase tracking-wider text-[#6B7280]">MAX 15 MB</div>
               </div>
             </div>
@@ -353,7 +357,7 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
               type="button"
               disabled={uploading || isJobRunning}
               onClick={() => fileInputRef.current?.click()}
-              className="studio-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs"
+              className="studio-btn-primary inline-flex w-full items-center justify-center gap-1.5 px-4 py-2 text-xs sm:w-auto"
             >
               {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
               <span>
@@ -419,79 +423,82 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
 
           return (
             <div key={group.key} className="studio-frame overflow-hidden">
-              <div className="studio-interactive-row relative flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+              <div className="studio-interactive-row relative flex items-center justify-between gap-2.5 px-3.5 py-3.5 sm:gap-3 sm:px-5 sm:py-4">
                 <LiquidInkBackdrop subtle />
                 <button
                   type="button"
                   onClick={() => toggleGroup(group)}
-                  className="relative z-10 flex flex-1 items-center gap-3 text-left"
+                  className="relative z-10 flex min-w-0 flex-1 items-center gap-2.5 text-left sm:gap-3"
                 >
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] text-[#09090B]">
                     <FolderOpen className="h-4 w-4" />
                   </div>
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-display text-sm font-bold text-[#09090B]">{group.sourceName}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                      <span className="truncate font-display text-sm font-bold text-[#09090B]">{group.sourceName}</span>
                       {group.levels.map((level) => (
                         <span
                           key={level}
-                          className="rounded border border-[#E4E4E7] bg-[#FAFAFA] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#09090B]"
+                          className="shrink-0 rounded border border-[#E4E4E7] bg-[#FAFAFA] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#09090B]"
                         >
                           {level}
                         </span>
                       ))}
                       {!group.isDemoSeed && (
-                        <span className="rounded-full bg-[#09090B] px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-white">
+                        <span className="hidden shrink-0 rounded-full bg-[#09090B] px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-white sm:inline-flex">
                           Właściciel
                         </span>
                       )}
                     </div>
                     <div className="mt-0.5 font-mono text-[11px] text-[#6B7280]">
-                      {group.topics.length} tematów · {group.totalVocabulary} zwrotów łącznie
+                      {group.topics.length} tematów · {group.totalVocabulary} zwrotów
+                      <span className="hidden sm:inline"> łącznie</span>
                     </div>
                   </div>
                 </button>
 
-                <div className="relative z-10 flex items-center gap-1.5">
-                  {!group.isDemoSeed &&
-                    (isConfirmingGroup ? (
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => void handleConfirmDeleteSource(group.sourceName)}
-                          disabled={isDeletingGroup}
-                          className="inline-flex items-center gap-1 rounded-xl bg-[#EC4899] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#DB2777] disabled:opacity-45"
-                        >
-                          {isDeletingGroup && <Loader2 className="h-3 w-3 animate-spin" />}
-                          <span>Potwierdź ({group.topics.length})</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteSource(null)}
-                          className="studio-btn-secondary px-3 py-1.5 text-xs"
-                        >
-                          Anuluj
-                        </button>
-                      </div>
-                    ) : (
+                <div className="relative z-10 flex shrink-0 items-center gap-1.5">
+                  {!group.isDemoSeed && !isConfirmingGroup && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirmDeleteId(null);
+                        setConfirmDeleteSource(group.sourceName);
+                      }}
+                      disabled={isDeletingGroup || isJobRunning}
+                      title={`Usuń wszystkie tematy z pliku ${group.sourceName}`}
+                      aria-label={`Usuń wszystkie tematy z pliku ${group.sourceName}`}
+                      className="studio-btn-danger inline-flex items-center justify-center gap-1 p-1.5 text-xs sm:px-3 sm:py-1.5"
+                    >
+                      {isDeletingGroup ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-3.5 w-3.5" />
+                      )}
+                      <span className="hidden sm:inline">Usuń grupę</span>
+                    </button>
+                  )}
+
+                  {!group.isDemoSeed && isConfirmingGroup && (
+                    <div className="hidden items-center gap-1.5 sm:inline-flex">
                       <button
                         type="button"
-                        onClick={() => {
-                          setConfirmDeleteId(null);
-                          setConfirmDeleteSource(group.sourceName);
-                        }}
-                        disabled={isDeletingGroup || isJobRunning}
-                        aria-label={`Usuń wszystkie tematy z pliku ${group.sourceName}`}
-                        className="studio-btn-danger inline-flex items-center gap-1 px-3 py-1.5 text-xs"
+                        onClick={() => void handleConfirmDeleteSource(group.sourceName)}
+                        disabled={isDeletingGroup}
+                        className="inline-flex items-center gap-1 rounded-xl bg-[#EC4899] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#DB2777] disabled:opacity-45"
                       >
-                        {isDeletingGroup ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-3.5 w-3.5" />
-                        )}
-                        <span>Usuń grupę</span>
+                        {isDeletingGroup && <Loader2 className="h-3 w-3 animate-spin" />}
+                        <span>Potwierdź ({group.topics.length})</span>
                       </button>
-                    ))}
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteSource(null)}
+                        className="studio-btn-secondary px-3 py-1.5 text-xs"
+                      >
+                        Anuluj
+                      </button>
+                    </div>
+                  )}
 
                   <button
                     type="button"
@@ -506,6 +513,31 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
                 </div>
               </div>
 
+              {/* Mobile-friendly full-width inline delete confirmation strip for file group */}
+              {!group.isDemoSeed && isConfirmingGroup && (
+                <div className="studio-enter flex items-center justify-between gap-2 border-t border-[#F4F4F5] bg-[#FAFAFA] px-3.5 py-2.5 sm:hidden">
+                  <span className="text-xs font-medium text-[#52525B]">Usunąć całą grupę ({group.topics.length})?</span>
+                  <div className="inline-flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void handleConfirmDeleteSource(group.sourceName)}
+                      disabled={isDeletingGroup}
+                      className="inline-flex items-center gap-1 rounded-xl bg-[#EC4899] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#DB2777] disabled:opacity-45"
+                    >
+                      {isDeletingGroup && <Loader2 className="h-3 w-3 animate-spin" />}
+                      <span>Potwierdź</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteSource(null)}
+                      className="studio-btn-secondary px-3 py-1.5 text-xs"
+                    >
+                      Anuluj
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <CollapsibleSection isOpen={expanded} showBottomFade>
                 <div className="divide-y divide-[#F4F4F5] border-t border-[#E4E4E7] bg-[#FAFAFA]/40">
                   {visibleTopics.map((topic) => {
@@ -514,17 +546,19 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
 
                     return (
                       <div key={topic.id} className="bg-white/95">
-                        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-[#FAFAFA]">
+                        <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 transition-colors hover:bg-[#FAFAFA] sm:gap-3 sm:px-5">
                           <button
                             type="button"
                             onClick={() => setExpandedTopicId(isTopicExpanded ? null : topic.id)}
-                            className="flex flex-1 items-center gap-3 text-left"
+                            className="flex min-w-0 flex-1 items-center gap-2.5 text-left sm:gap-3"
                           >
-                            <span className="rounded border border-[#E4E4E7] bg-[#FAFAFA] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#18181B]">
+                            <span className="shrink-0 rounded border border-[#E4E4E7] bg-[#FAFAFA] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#18181B]">
                               {topic.level}
                             </span>
-                            <div>
-                              <div className="text-sm font-medium text-[#09090B]">{topic.title}</div>
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate text-sm font-medium text-[#09090B] sm:whitespace-normal">
+                                {topic.title}
+                              </div>
                               <div className="mt-0.5 font-mono text-[11px] text-[#6B7280]">
                                 {topic.grammarFocus.length} gramatyka · {topic.vocabulary.length} zwrotów
                               </div>
@@ -560,15 +594,16 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
                                     setConfirmDeleteId(topic.id);
                                   }}
                                   disabled={deletingId === topic.id}
+                                  title={`Usuń temat ${topic.title}`}
                                   aria-label={`Usuń temat ${topic.title}`}
-                                  className="studio-btn-danger inline-flex items-center gap-1 px-3 py-1.5 text-xs"
+                                  className="studio-btn-danger inline-flex items-center justify-center gap-1 p-1.5 text-xs sm:px-3 sm:py-1.5"
                                 >
                                   {deletingId === topic.id ? (
                                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                                   ) : (
                                     <Trash2 className="h-3.5 w-3.5" />
                                   )}
-                                  <span>Usuń</span>
+                                  <span className="hidden sm:inline">Usuń</span>
                                 </button>
                               ))}
 

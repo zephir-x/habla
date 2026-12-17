@@ -407,33 +407,35 @@ export function DrillPage({
 
   if (items.length === 0) {
     return (
-      <div key="drill-setup" className="studio-blur-reveal space-y-6">
-        {/* Open editorial header directly over static background pattern */}
-        <header className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]">
+      <div key="drill-setup" className="studio-blur-reveal space-y-5 sm:space-y-6">
+        {/* Open editorial header directly over static background pattern (centered on mobile) */}
+        <header className="flex flex-col items-center space-y-2 text-center md:items-start md:text-left">
+          <div className="flex w-full flex-wrap items-center justify-center gap-2 md:justify-between">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6B7280] sm:text-[11px]">
               {t.practice.eyebrow}
             </span>
             <StudioMetaBadge label={t.practice.badgeLabel} value={t.practice.badgeValue} />
           </div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-[#09090B] sm:text-3xl">
+          <h1 className="font-display text-xl font-bold tracking-tight text-[#09090B] sm:text-3xl">
             {t.practice.title}
           </h1>
           <div className="h-[2px] w-16 rounded-full vice-gradient-flow" aria-hidden="true" />
         </header>
 
         {/* Top equal-height hero cards floating over open canvas with grainy Vice aurora mist */}
-        <div className="grid gap-5 lg:grid-cols-12 lg:items-stretch">
-          <div className="studio-frame relative flex min-w-0 flex-col justify-between gap-4 p-5 sm:p-6 lg:col-span-7">
+        <div className="grid gap-4 sm:gap-5 lg:grid-cols-12 lg:items-stretch">
+          <div className="studio-frame relative flex min-w-0 flex-col justify-between gap-4 p-4 sm:p-6 lg:col-span-7">
             <LiquidInkBackdrop topAccent />
 
-            <div className="relative z-10 space-y-4">
-              <p className="text-sm leading-relaxed text-[#52525B]">{t.practice.intro}</p>
+            <div className="relative z-10 space-y-3.5 sm:space-y-4">
+              <p className="text-center text-[13px] leading-relaxed text-[#52525B] md:text-left sm:text-sm">
+                {t.practice.intro}
+              </p>
 
               <div className="space-y-2">
                 <label
                   htmlFor="drill-topic-select"
-                  className="block font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]"
+                  className="block text-center font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6B7280] md:text-left"
                 >
                   {t.practice.topicLabel}
                 </label>
@@ -482,7 +484,7 @@ export function DrillPage({
             </div>
           </div>
 
-          <div className="studio-frame relative flex min-w-0 flex-col items-center justify-center p-6 text-center lg:col-span-5">
+          <div className="studio-frame relative flex min-w-0 flex-col items-center justify-center p-5 text-center sm:p-6 lg:col-span-5">
             <LiquidInkBackdrop topAccent />
             <div className="relative z-10 flex flex-col items-center">
               <MascotAvatar state={starting ? 'thinking' : 'idle'} />
@@ -503,21 +505,22 @@ export function DrillPage({
         </div>
 
         {/* Balanced 3-column protocol cards floating on the open canvas */}
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-3.5 sm:grid-cols-3 sm:gap-4">
           {t.practice.steps.map((step) => (
             <div
               key={step.num}
-              className="studio-frame studio-interactive-row relative flex flex-col justify-between p-5 sm:p-6"
+              className="studio-frame studio-interactive-row relative flex flex-col justify-between p-4 text-center sm:p-6 sm:text-left"
             >
               <LiquidInkBackdrop subtle />
-              <div className="relative z-10 flex items-center justify-between gap-2">
+              <div className="relative z-10 flex items-center justify-center gap-2 sm:justify-between">
+                <span className="h-px flex-1 bg-[#F4F4F5] sm:hidden" aria-hidden="true" />
                 <span className="font-mono text-xs font-semibold tracking-[0.16em] vice-gradient-text">
                   {step.num}
                 </span>
                 <span className="h-px flex-1 bg-[#F4F4F5]" aria-hidden="true" />
               </div>
-              <div className="relative z-10 mt-4">
-                <div className="font-display text-base font-semibold text-[#09090B]">{step.title}</div>
+              <div className="relative z-10 mt-3 sm:mt-4">
+                <div className="font-display text-sm font-semibold text-[#09090B] sm:text-base">{step.title}</div>
                 <p className="mt-1.5 text-xs leading-relaxed text-[#52525B]">{step.desc}</p>
               </div>
             </div>
@@ -529,18 +532,18 @@ export function DrillPage({
 
   if (completed) {
     return (
-      <div key="drill-summary" className="studio-blur-reveal space-y-6">
-        <header className="space-y-2">
-          <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]">
+      <div key="drill-summary" className="studio-blur-reveal space-y-5 sm:space-y-6">
+        <header className="flex flex-col items-center space-y-2 text-center md:items-start md:text-left">
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6B7280] sm:text-[11px]">
             {t.practice.summaryEyebrow(activeTopicTitle)}
           </div>
-          <h2 className="font-display text-2xl font-bold tracking-tight text-[#09090B] sm:text-3xl">
+          <h2 className="font-display text-xl font-bold tracking-tight text-[#09090B] sm:text-3xl">
             {t.practice.summaryTitle}
           </h2>
           <div className="h-[2px] w-16 rounded-full vice-gradient-flow" aria-hidden="true" />
         </header>
 
-        <div className="studio-frame relative flex flex-col items-center justify-center px-6 py-10 text-center sm:py-12">
+        <div className="studio-frame relative flex flex-col items-center justify-center px-4 py-8 text-center sm:px-6 sm:py-12">
           <LiquidInkBackdrop topAccent />
 
           <div className="relative z-10 flex w-full flex-col items-center">
@@ -548,22 +551,22 @@ export function DrillPage({
               <MascotAvatar state="happy" />
             </div>
 
-            <div className="grid w-full max-w-xl grid-cols-3 gap-3">
-              <div className="studio-interactive-row rounded-xl border border-[#09090B] bg-[#09090B] p-4 text-white">
-                <div className="font-mono text-2xl font-bold vice-gradient-text">{score.perfect}</div>
-                <div className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-zinc-300">
+            <div className="grid w-full max-w-xl grid-cols-3 gap-2 sm:gap-3">
+              <div className="studio-interactive-row rounded-xl border border-[#09090B] bg-[#09090B] p-3 text-white sm:p-4">
+                <div className="font-mono text-xl font-bold vice-gradient-text sm:text-2xl">{score.perfect}</div>
+                <div className="mt-0.5 font-mono text-[9px] uppercase tracking-wider text-zinc-300 sm:text-[10px]">
                   {t.practice.perfectLabel}
                 </div>
               </div>
-              <div className="studio-interactive-row rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] p-4">
-                <div className="font-mono text-2xl font-bold text-[#09090B]">{score.almost}</div>
-                <div className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-[#52525B]">
+              <div className="studio-interactive-row rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] p-3 sm:p-4">
+                <div className="font-mono text-xl font-bold text-[#09090B] sm:text-2xl">{score.almost}</div>
+                <div className="mt-0.5 font-mono text-[9px] uppercase tracking-wider text-[#52525B] sm:text-[10px]">
                   {t.practice.almostLabel}
                 </div>
               </div>
-              <div className="studio-interactive-row rounded-xl border border-[#E4E4E7] bg-white p-4">
-                <div className="font-mono text-2xl font-bold text-[#52525B]">{score.incorrect}</div>
-                <div className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-[#6B7280]">
+              <div className="studio-interactive-row rounded-xl border border-[#E4E4E7] bg-white p-3 sm:p-4">
+                <div className="font-mono text-xl font-bold text-[#52525B] sm:text-2xl">{score.incorrect}</div>
+                <div className="mt-0.5 font-mono text-[9px] uppercase tracking-wider text-[#6B7280] sm:text-[10px]">
                   {t.practice.improveLabel}
                 </div>
               </div>
@@ -573,11 +576,11 @@ export function DrillPage({
               <SessionPaceSummary nudgeCount={nudgeCount} timerEnabled={nudge.enabled} centered />
             </div>
 
-            <div className="mt-7 flex flex-wrap justify-center gap-3">
+            <div className="mt-6 flex w-full flex-col justify-center gap-2.5 sm:mt-7 sm:w-auto sm:flex-row sm:flex-wrap sm:gap-3">
               <button
                 type="button"
                 onClick={() => void handleStart()}
-                className="studio-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-sm"
+                className="studio-btn-primary inline-flex w-full items-center justify-center gap-2 px-5 py-2.5 text-sm sm:w-auto"
               >
                 <Zap className="h-4 w-4" />
                 <span>{t.practice.newSeries}</span>
@@ -585,7 +588,7 @@ export function DrillPage({
               <button
                 type="button"
                 onClick={handleReset}
-                className="studio-btn-secondary inline-flex items-center gap-2 px-4 py-2.5 text-sm"
+                className="studio-btn-secondary inline-flex w-full items-center justify-center gap-2 px-4 py-2.5 text-sm sm:w-auto"
               >
                 <RotateCcw className="h-4 w-4" />
                 <span>{t.practice.changeTopic}</span>
@@ -616,27 +619,27 @@ export function DrillPage({
             <span className="truncate text-[#09090B]">{activeTopicTitle}</span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <div
-              className="hidden h-7 items-center divide-x divide-[#E4E4E7] rounded-full border border-[#E4E4E7] bg-[#FAFAFA] font-mono text-[11px] leading-none sm:inline-flex"
+              className="inline-flex h-7 items-center divide-x divide-[#E4E4E7] rounded-full border border-[#E4E4E7] bg-[#FAFAFA] font-mono text-[10px] leading-none sm:text-[11px]"
               aria-label={t.practice.scoreAria(score.perfect, score.almost, score.incorrect)}
             >
               <span
-                className="inline-flex h-full items-center gap-1.5 px-2.5 leading-none text-[#09090B]"
+                className="inline-flex h-full items-center gap-1 px-2 leading-none text-[#09090B] sm:gap-1.5 sm:px-2.5"
                 title={t.practice.perfectLabel}
               >
                 <span className="block h-2 w-2 shrink-0 rounded-full vice-gradient-bg" aria-hidden="true" />
                 <strong className="leading-none font-semibold tabular-nums">{score.perfect}</strong>
               </span>
               <span
-                className="inline-flex h-full items-center gap-1.5 px-2.5 leading-none text-[#52525B]"
+                className="inline-flex h-full items-center gap-1 px-2 leading-none text-[#52525B] sm:gap-1.5 sm:px-2.5"
                 title={t.practice.almostLabel}
               >
                 <span className="block h-2 w-2 shrink-0 rounded-full bg-[#71717A]" aria-hidden="true" />
                 <span className="leading-none tabular-nums">{score.almost}</span>
               </span>
               <span
-                className="inline-flex h-full items-center gap-1.5 px-2.5 leading-none text-[#52525B]"
+                className="inline-flex h-full items-center gap-1 px-2 leading-none text-[#52525B] sm:gap-1.5 sm:px-2.5"
                 title={t.practice.improveLabel}
               >
                 <span className="block h-2 w-2 shrink-0 rounded-full border-[1.5px] border-[#18181B]" aria-hidden="true" />
@@ -644,7 +647,7 @@ export function DrillPage({
               </span>
             </div>
 
-            <span className="font-mono text-xs font-semibold tabular-nums text-[#09090B]">
+            <span className="font-mono text-[11px] font-semibold tabular-nums text-[#09090B] sm:text-xs">
               {currentIndex + 1} / {items.length}
             </span>
 
@@ -679,7 +682,7 @@ export function DrillPage({
               </p>
 
               {currentItem.grammarHintPl && (
-                <div className="mt-3 flex justify-center sm:justify-start">
+                <div className="mt-3 flex flex-col items-center sm:items-start">
                   <button
                     type="button"
                     onClick={() => {
@@ -687,31 +690,33 @@ export function DrillPage({
                       nudge.resetTimer();
                     }}
                     aria-expanded={showHint}
-                    className={`studio-btn-secondary inline-flex max-w-full items-center overflow-hidden rounded-full text-left transition-all duration-700 ${
+                    className={`studio-btn-secondary inline-flex max-w-full flex-col items-center overflow-hidden rounded-2xl text-center transition-all duration-700 sm:flex-row sm:rounded-full sm:text-left ${
                       showHint
                         ? '!border-[#18181B] !bg-white shadow-[0_6px_18px_-12px_rgba(236,72,153,0.35)]'
                         : '!bg-[#FAFAFA]'
                     }`}
                   >
-                    <span className="inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#18181B]">
+                    <span className="inline-flex shrink-0 items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-[#18181B]">
                       <Lightbulb
                         className={`h-3.5 w-3.5 transition-colors ${showHint ? 'text-[#EC4899]' : 'text-[#FF7A18]'}`}
                       />
                       <span>{t.practice.hintToggle}</span>
                       <ChevronRight
                         className={`h-3.5 w-3.5 text-[#6B7280] transition-transform duration-700 ${
-                          showHint ? 'rotate-180 text-[#09090B]' : ''
+                          showHint ? 'rotate-90 text-[#09090B] sm:rotate-180' : ''
                         }`}
                       />
                     </span>
 
                     <span
-                      className={`grid transition-[grid-template-columns,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                        showHint ? 'grid-cols-[1fr] opacity-100' : 'grid-cols-[0fr] opacity-0'
+                      className={`grid w-full transition-[grid-template-rows,grid-template-columns,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] sm:w-auto ${
+                        showHint
+                          ? 'grid-rows-[1fr] opacity-100 sm:grid-rows-none sm:grid-cols-[1fr]'
+                          : 'grid-rows-[0fr] opacity-0 sm:grid-rows-none sm:grid-cols-[0fr]'
                       }`}
                     >
-                      <span className="min-w-0 overflow-hidden">
-                        <span className="inline-flex items-center border-l border-[#E4E4E7] py-1.5 pr-3.5 pl-3 font-mono text-xs text-[#09090B] whitespace-normal sm:whitespace-nowrap">
+                      <span className="min-h-0 min-w-0 overflow-hidden">
+                        <span className="inline-flex items-center justify-center border-t border-[#E4E4E7] px-3.5 py-1.5 font-mono text-xs text-[#09090B] sm:border-t-0 sm:border-l sm:pr-3.5 sm:pl-3 sm:whitespace-nowrap">
                           {currentItem.grammarHintPl}
                         </span>
                       </span>
@@ -727,9 +732,9 @@ export function DrillPage({
       </header>
 
       {/* Open-canvas evaluation / feedback cards flowing naturally on the page */}
-      <section className="min-h-[28vh] pt-1 pb-6">
+      <section className="min-h-[20vh] pt-1 pb-4 sm:min-h-[28vh] sm:pb-6">
         {!evaluation ? (
-          <div className="studio-frame flex min-h-[160px] flex-col items-center justify-center p-6 text-center">
+          <div className="studio-frame flex min-h-[112px] flex-col items-center justify-center p-4 text-center sm:min-h-[160px] sm:p-6">
             {evaluating ? (
               <div className="studio-enter flex flex-col items-center gap-2.5 text-xs text-[#52525B]">
                 <Loader2 className="h-6 w-6 animate-spin text-[#EC4899]" />
@@ -742,14 +747,14 @@ export function DrillPage({
                 <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]">
                   {t.practice.waitingEyebrow}
                 </div>
-                <p className="text-xs leading-relaxed text-[#52525B]">{t.practice.waitingDesc}</p>
+                <p className="hidden text-xs leading-relaxed text-[#52525B] sm:block">{t.practice.waitingDesc}</p>
               </div>
             )}
           </div>
         ) : (
-          <div className="studio-enter space-y-4">
-            {/* Verdict + Audio Controls */}
-            <div className="studio-frame flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+          <div className="studio-enter space-y-3.5 sm:space-y-4">
+            {/* Verdict + Audio Controls (centered on mobile) */}
+            <div className="studio-frame flex flex-col items-center justify-between gap-2.5 px-4 py-3.5 sm:flex-row sm:px-5">
               <div>
                 {evaluation.verdict === 'perfect' && (
                   <span className="font-display text-lg font-bold vice-gradient-text">{t.practice.perfectLabel}</span>
@@ -780,8 +785,8 @@ export function DrillPage({
             </div>
 
             {/* Side-by-side comparison */}
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="studio-frame studio-interactive-row p-4 sm:p-5">
+            <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+              <div className="studio-frame studio-interactive-row p-4 text-center sm:p-5 sm:text-left">
                 <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B7280]">
                   {t.practice.youSaid}
                 </div>
@@ -790,7 +795,7 @@ export function DrillPage({
                 </p>
               </div>
 
-              <div className="studio-frame studio-interactive-row border-[#8B5CF6]/35 bg-[#8B5CF6]/[0.04] p-4 sm:p-5">
+              <div className="studio-frame studio-interactive-row border-[#8B5CF6]/35 bg-[#8B5CF6]/[0.04] p-4 text-center sm:p-5 sm:text-left">
                 <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6D28D9]">
                   {t.practice.optimalForm}
                 </div>
@@ -798,7 +803,7 @@ export function DrillPage({
               </div>
             </div>
 
-            <div className="studio-frame px-5 py-3.5 text-sm leading-relaxed text-[#27272A]">
+            <div className="studio-frame px-4 py-3.5 text-center text-sm leading-relaxed text-[#27272A] sm:px-5 sm:text-left">
               {evaluation.feedbackPl}
             </div>
 
@@ -808,7 +813,7 @@ export function DrillPage({
       </section>
 
       {/* Sticky floating bottom action console */}
-      <footer className="studio-frame sticky bottom-4 z-20 px-4 py-3 sm:px-6 sm:py-3.5">
+      <footer className="studio-frame sticky bottom-3 z-20 px-3.5 py-3 sm:bottom-4 sm:px-6 sm:py-3.5">
         {!evaluation ? (
           <VoiceRecorder
             disabled={evaluating || (!isOwner && !sandboxAvailable)}

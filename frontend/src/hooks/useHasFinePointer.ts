@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 
-const FINE_POINTER_QUERY = '(pointer: fine) and (hover: hover)';
+const FINE_POINTER_QUERY = '(pointer: fine) and (hover: hover) and (min-width: 768px)';
 
-// Detects desktop-class fine pointer + keyboard environments vs touch-first mobile/tablet devices.
+// Detects desktop-class fine pointer + keyboard viewports vs touch-first or narrow mobile screens.
 export function useHasFinePointer(): boolean {
   const [hasFinePointer, setHasFinePointer] = useState<boolean>(() => {
     if (typeof window === 'undefined' || !window.matchMedia) {

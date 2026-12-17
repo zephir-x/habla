@@ -25,7 +25,7 @@ export function NotificationDock({ notifications, onDismiss }: NotificationDockP
 
   return (
     <div
-      className="pointer-events-none fixed top-[68px] left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 flex-col items-center gap-2 sm:top-[76px]"
+      className="pointer-events-none fixed top-[102px] left-1/2 z-40 flex w-[calc(100%-1.75rem)] max-w-xl -translate-x-1/2 flex-col items-center gap-2 md:top-[70px]"
       role="region"
       aria-live="polite"
       aria-label={lang === 'en' ? 'App notifications' : 'Powiadomienia aplikacji'}
