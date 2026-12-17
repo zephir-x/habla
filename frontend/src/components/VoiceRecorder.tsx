@@ -4,6 +4,7 @@ import { audioPlayback } from '../api/audioPlayback';
 import { useHasFinePointer } from '../hooks/useHasFinePointer';
 import type { ResponseNudgeControl } from '../hooks/useResponseNudge';
 import { useI18n } from '../i18n/I18nContext';
+import { StudioTooltip } from './StudioTooltip';
 
 interface VoiceRecorderProps {
   disabled?: boolean;
@@ -402,14 +403,24 @@ export function VoiceRecorder({
           onClick={handleToggleClick}
           onContextMenu={(event) => event.preventDefault()}
           disabled={disabled}
+          aria-pressed={isRecording}
           className={`studio-btn-primary relative z-10 inline-flex w-full items-center justify-center gap-2.5 px-6 py-3 text-sm select-none touch-manipulation sm:w-auto ${
             isRecording ? 'vice-gradient-flow shadow-md' : ''
           }`}
         >
-          {isRecording ? <Square className="h-4 w-4 fill-current" /> : <Mic className="h-4 w-4" />}
+          {isRecording ? (
+            <Square className="h-4 w-4 fill-current" aria-hidden="true" />
+          ) : (
+            <Mic className="h-4 w-4" aria-hidden="true" />
+          )}
           <span>{isRecording ? t.recorder.stopAndSend : t.recorder.start}</span>
         </button>
       </div>
+
+      {/* Screen-reader live region announcing microphone capture transitions */}
+      <span className="sr-only" role="status" aria-live="polite">
+        {isRecording ? t.a11y.recordingStartedLive : ''}
+      </span>
 
       {/* Live acoustic meter and 40s cap or tempo control + device-tailored hint */}
       {isRecording ? (
@@ -433,7 +444,13 @@ export function VoiceRecorder({
             </span>
           </div>
 
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-hairline">
+          <div
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={MAX_RECORDING_SECONDS}
+            aria-valuenow={Math.round(elapsedSeconds)}
+            className="h-1.5 w-full overflow-hidden rounded-full bg-hairline"
+          >
             <div
               className="h-full vice-gradient-flow transition-all duration-100"
               style={{ width: `${progressPercent}%` }}
@@ -443,50 +460,57 @@ export function VoiceRecorder({
       ) : (
         <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-end sm:gap-3.5">
           {nudge && (
-            <button
-              type="button"
-              onClick={nudge.onToggle}
-              title={nudge.enabled ? t.nudge.titleOn : t.nudge.titleOff}
-              aria-pressed={nudge.enabled}
-              className={`relative inline-flex items-center gap-1.5 overflow-hidden rounded-full border px-3 py-1.5 font-mono text-[10px] font-semibold tracking-[0.12em] uppercase transition-all duration-200 ${
-                nudge.enabled
-                  ? nudge.isWaiting
-                    ? 'border-vice-pink/50 bg-vice-pink/[0.07] text-ink'
-                    : 'border-hairline bg-canvas text-ink-strong hover:border-hairline-strong'
-                  : 'border-hairline bg-white text-ink-icon hover:text-ink-muted'
-              }`}
+            <StudioTooltip
+              heading={t.tooltips.nudgeHeading}
+              content={t.tooltips.nudgeBody}
+              preferredSide="top"
             >
-              <Timer
-                className={`h-3 w-3 shrink-0 transition-colors ${
-                  !nudge.enabled
-                    ? 'text-ink-icon'
-                    : nudge.isWaiting || nudge.secondsLeft <= 3
-                      ? 'text-vice-orange'
-                      : 'text-vice-pink'
+              <button
+                type="button"
+                onClick={nudge.onToggle}
+                aria-label={nudge.enabled ? t.nudge.titleOn : t.nudge.titleOff}
+                aria-pressed={nudge.enabled}
+                className={`relative inline-flex items-center gap-1.5 overflow-hidden rounded-full border px-3 py-1.5 font-mono text-[10px] font-semibold tracking-[0.12em] uppercase transition-all duration-200 ${
+                  nudge.enabled
+                    ? nudge.isWaiting
+                      ? 'border-vice-pink/50 bg-vice-pink/[0.07] text-ink'
+                      : 'border-hairline bg-canvas text-ink-strong hover:border-hairline-strong'
+                    : 'border-hairline bg-white text-ink-icon hover:text-ink-muted'
                 }`}
-              />
-              <span className="tabular-nums">
-                {nudge.enabled
-                  ? nudge.armed
-                    ? `${t.nudge.toggleLabel} · ${nudge.secondsLeft}S`
-                    : `${t.nudge.toggleLabel} ${nudge.totalSeconds}S`
-                  : t.nudge.offLabel}
-              </span>
-
-              {nudge.enabled && nudge.armed && (
-                <span
-                  className="pointer-events-none absolute right-0 bottom-0 left-0 h-0.5 bg-hairline"
+              >
+                <Timer
                   aria-hidden="true"
-                >
-                  <span
-                    className="block h-full vice-gradient-flow transition-all duration-200"
-                    style={{
-                      width: `${Math.max(0, Math.min(100, (nudge.secondsLeft / nudge.totalSeconds) * 100))}%`,
-                    }}
-                  />
+                  className={`h-3 w-3 shrink-0 transition-colors ${
+                    !nudge.enabled
+                      ? 'text-ink-icon'
+                      : nudge.isWaiting || nudge.secondsLeft <= 3
+                        ? 'text-vice-orange'
+                        : 'text-vice-pink'
+                  }`}
+                />
+                <span className="tabular-nums">
+                  {nudge.enabled
+                    ? nudge.armed
+                      ? `${t.nudge.toggleLabel} · ${nudge.secondsLeft}S`
+                      : `${t.nudge.toggleLabel} ${nudge.totalSeconds}S`
+                    : t.nudge.offLabel}
                 </span>
-              )}
-            </button>
+
+                {nudge.enabled && nudge.armed && (
+                  <span
+                    className="pointer-events-none absolute right-0 bottom-0 left-0 h-0.5 bg-hairline"
+                    aria-hidden="true"
+                  >
+                    <span
+                      className="block h-full vice-gradient-flow transition-all duration-200"
+                      style={{
+                        width: `${Math.max(0, Math.min(100, (nudge.secondsLeft / nudge.totalSeconds) * 100))}%`,
+                      }}
+                    />
+                  </span>
+                )}
+              </button>
+            </StudioTooltip>
           )}
 
           <p className="text-center font-mono text-[10px] uppercase tracking-[0.11em] text-ink-subtle sm:text-right sm:text-[11px] sm:tracking-[0.12em]">

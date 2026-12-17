@@ -4,17 +4,111 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Habla | Rozmowa</title>
+    <meta
+      name="description"
+      content="Habla to głosowy trener hiszpańskiego europejskiego A1-A2 z Lucią. Ćwicz swobodne rozmowy sytuacyjne oraz szybkie serie tłumaczeń na głos - prosto w przeglądarce, bez rejestracji w trybie Demo."
+    />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#FAFAFA" />
+    <meta name="color-scheme" content="light" />
+    <meta name="application-name" content="Habla" />
+    <link rel="canonical" href="https://habla.com.pl/conversation" />
+    <link rel="manifest" href="/site.webmanifest" />
     <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
     <link rel="apple-touch-icon" href="/favicon-192.png" />
+
+    <!-- Open Graph / LinkedIn / Facebook preview -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Habla" />
+    <meta property="og:locale" content="pl_PL" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:url" content="https://habla.com.pl/conversation" />
+    <meta property="og:title" content="Habla - Mów po hiszpańsku. Na głos." />
+    <meta
+      property="og:description"
+      content="Głosowe rozmowy sytuacyjne i szybki trening mówienia po hiszpańsku (A1-A2) z Lucią. Wypróbuj bez konta w trybie Demo."
+    />
+    <meta property="og:image" content="https://habla.com.pl/og-image.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Habla - karta aplikacji z logo, hasłem Mów po hiszpańsku. Na głos. oraz maskotką Lucią"
+    />
+
+    <!-- Twitter / X summary card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Habla - Mów po hiszpańsku. Na głos." />
+    <meta
+      name="twitter:description"
+      content="Głosowe rozmowy sytuacyjne i szybki trening mówienia po hiszpańsku (A1-A2) z Lucią. Bez konta w trybie Demo."
+    />
+    <meta name="twitter:image" content="https://habla.com.pl/og-image.jpg" />
+    <meta
+      name="twitter:image:alt"
+      content="Habla - karta aplikacji z logo, hasłem Mów po hiszpańsku. Na głos. oraz maskotką Lucią"
+    />
+
+    <!-- Preload critical LCP visual assets -->
+    <link rel="preload" as="image" href="/logo.webp" type="image/webp" />
+    <link rel="preload" as="image" href="/mascot/idle.webp" type="image/webp" />
+
+    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Kaushan+Script&family=Space+Grotesk:wght@500;600;700&display=swap"
       rel="stylesheet"
     />
+
+    <!-- Structured Data (Schema.org WebApplication) for search engines and AI indexers -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Habla",
+        "url": "https://habla.com.pl/conversation",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Web",
+        "inLanguage": ["pl", "en", "es"],
+        "description": "Voice-first European Spanish (A1-A2) speaking and translation drill web application featuring situational conversations, real-time mission goals, and instant spoken feedback.",
+        "image": "https://habla.com.pl/og-image.jpg",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "PLN"
+        }
+      }
+    </script>
   </head>
   <body class="bg-canvas text-ink antialiased selection:bg-vice-pink/15 selection:text-ink">
     <div id="root"></div>
+    <noscript>
+      <div
+        style="
+          max-width: 560px;
+          margin: 64px auto;
+          padding: 32px;
+          background: #ffffff;
+          border: 1px solid #e4e4e7;
+          border-radius: 18px;
+          font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+          color: #09090b;
+          line-height: 1.6;
+        "
+      >
+        <h1 style="margin: 0 0 12px; font-size: 24px">Habla - Trening mówienia po hiszpańsku (A1-A2)</h1>
+        <p style="margin: 0 0 12px; color: #52525b">
+          Habla to głosowy trener hiszpańskiego europejskiego z Lucią: improwizowane rozmowy sytuacyjne z celami misji
+          oraz szybkie serie 10 zdań tłumaczonych na głos.
+        </p>
+        <p style="margin: 0; color: #52525b">
+          Aby korzystać z mikrofonu i odtwarzania głosu, włącz obsługę JavaScript w przeglądarce. / Enable JavaScript to
+          practice European Spanish speaking and listening with Lucia.
+        </p>
+      </div>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -6,6 +6,7 @@ import { LiquidInkBackdrop } from '../components/LiquidInkBackdrop';
 import type { NotificationVariant } from '../components/NotificationDock';
 import { PaginationBar } from '../components/PaginationBar';
 import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl';
+import { InfoHint } from '../components/StudioTooltip';
 import type { WeakSpotDto } from '../types/api';
 
 interface WeakSpotsPageProps {
@@ -128,8 +129,14 @@ export function WeakSpotsPage({ isActive, onNotify }: WeakSpotsPageProps) {
       {/* Open editorial header directly over static background pattern with gliding segmented filter */}
       <header className="flex flex-col items-center justify-between gap-4 text-center md:flex-row md:items-end md:text-left">
         <div className="flex max-w-xl flex-col items-center space-y-2 md:items-start">
-          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-subtle sm:text-[11px]">
-            LISTA DO DOPRACOWANIA
+          <div className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-subtle sm:text-[11px]">
+            <span>LISTA DO DOPRACOWANIA</span>
+            <InfoHint
+              heading="Reguła opanowania i retencja"
+              content="Każdy błąd trafia tutaj automatycznie i podnosi priorytet powtórek. 2 poprawne odpowiedzi z rzędu w Treningu oznaczają wpis jako opanowany. Nieaktywne wpisy starsze niż 14 dni sprzątają się automatycznie w tle."
+              ariaLabel="Więcej informacji o regule słabych punktów"
+              preferredSide="bottom"
+            />
           </div>
           <h1 className="font-display text-xl font-bold tracking-tight text-ink sm:text-3xl">
             Na czym najczęściej się wykładasz

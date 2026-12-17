@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Allow: /conversation
+Allow: /practice
+Disallow: /api/
+Disallow: /health
+Disallow: /materials
+Disallow: /weak-spots
+
+Sitemap: https://habla.com.pl/sitemap.xml

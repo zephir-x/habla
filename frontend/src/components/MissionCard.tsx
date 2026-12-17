@@ -4,6 +4,7 @@ import { useI18n } from '../i18n/I18nContext';
 import type { MascotState, RoleplayScenarioDto } from '../types/api';
 import { LuciaNudgeBubble } from './LuciaNudgeBubble';
 import { MascotAvatar } from './MascotAvatar';
+import { InfoHint, StudioTooltip } from './StudioTooltip';
 
 interface MissionCardProps {
   scenario: RoleplayScenarioDto;
@@ -54,15 +55,16 @@ export function MissionCard({
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
-            <button
-              type="button"
-              onClick={onReset}
-              aria-label={t.mission.changeTopic}
-              title={t.mission.changeTopic}
-              className="studio-btn-secondary inline-flex items-center justify-center p-2 text-xs"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-            </button>
+            <StudioTooltip content={t.mission.changeTopic} preferredSide="bottom">
+              <button
+                type="button"
+                onClick={onReset}
+                aria-label={t.mission.changeTopic}
+                className="studio-btn-secondary inline-flex items-center justify-center p-2 text-xs"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </StudioTooltip>
 
             {!hasSummary && (
               <button
@@ -104,25 +106,31 @@ export function MissionCard({
                 </button>
 
                 {!hasSummary && (
-                  <button
-                    type="button"
-                    onClick={onFinish}
-                    disabled={finishing || sendingTurn}
-                    className="studio-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs"
-                  >
-                    {finishing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Flag className="h-3.5 w-3.5" />}
-                    <span>{t.mission.finishAndReport}</span>
-                  </button>
+                  <StudioTooltip content={t.tooltips.finishReportBody} preferredSide="bottom">
+                    <button
+                      type="button"
+                      onClick={onFinish}
+                      disabled={finishing || sendingTurn}
+                      className="studio-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs"
+                    >
+                      {finishing ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      <span>{t.mission.finishAndReport}</span>
+                    </button>
+                  </StudioTooltip>
                 )}
               </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-              <h2 className="font-display text-base font-bold tracking-tight text-ink sm:text-lg">
+              <h1 className="font-display text-base font-bold tracking-tight text-ink sm:text-lg">
                 {scenario.scenarioTitlePl}
-              </h2>
+              </h1>
               <span className="inline-flex items-center gap-1 rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-[11px] font-medium text-ink-strong">
-                <UserRound className="h-3 w-3 text-vice-pink" />
+                <UserRound className="h-3 w-3 text-vice-pink" aria-hidden="true" />
                 <span>{scenario.aiRole}</span>
               </span>
             </div>
@@ -151,9 +159,17 @@ export function MissionCard({
         {/* Pinned 3-goal mission strip */}
         <div className="mt-3 border-t border-surface-soft pt-3">
           <div className="mb-2 flex items-center justify-between">
-            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
-              {t.mission.goalsHeading}
-            </span>
+            <div className="inline-flex items-center gap-1">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
+                {t.mission.goalsHeading}
+              </span>
+              <InfoHint
+                heading={t.tooltips.missionGoalsHeading}
+                content={t.tooltips.missionGoalsBody}
+                ariaLabel={t.a11y.moreInfoAria(t.mission.goalsHeading)}
+                preferredSide="top"
+              />
+            </div>
             <span className="font-mono text-[10px] font-semibold text-ink tabular-nums">
               {completedCount} / {totalGoals}
             </span>

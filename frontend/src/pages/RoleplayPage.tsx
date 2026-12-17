@@ -20,6 +20,7 @@ import { SessionPaceSummary } from '../components/LuciaNudgeBubble';
 import { MissionCard } from '../components/MissionCard';
 import { ModeSetupView } from '../components/ModeSetupView';
 import type { NotificationVariant } from '../components/NotificationDock';
+import { StudioTooltip } from '../components/StudioTooltip';
 import { VoiceRecorder } from '../components/VoiceRecorder';
 import { useHasFinePointer } from '../hooks/useHasFinePointer';
 import { useResponseNudge } from '../hooks/useResponseNudge';
@@ -528,32 +529,42 @@ export function RoleplayPage({
                     onError={(msg) => onNotify(msg, 'error')}
                   />
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      toggleRevealMessage(message.id);
-                      nudge.resetTimer();
-                    }}
-                    className="studio-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs"
-                  >
-                    {message.revealed ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                    <span>{message.revealed ? t.conversation.hideText : t.conversation.revealText}</span>
-                  </button>
-
-                  {message.translationPl && (
+                  <StudioTooltip content={t.tooltips.revealTextBody}>
                     <button
                       type="button"
                       onClick={() => {
-                        toggleTranslationMessage(message.id);
+                        toggleRevealMessage(message.id);
                         nudge.resetTimer();
                       }}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs ${
-                        message.showTranslation ? 'studio-btn-primary' : 'studio-btn-secondary'
-                      }`}
+                      aria-pressed={Boolean(message.revealed)}
+                      className="studio-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs"
                     >
-                      <Languages className="h-3.5 w-3.5" />
-                      <span>{message.showTranslation ? t.conversation.hideTranslation : t.conversation.translate}</span>
+                      {message.revealed ? (
+                        <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      <span>{message.revealed ? t.conversation.hideText : t.conversation.revealText}</span>
                     </button>
+                  </StudioTooltip>
+
+                  {message.translationPl && (
+                    <StudioTooltip content={t.tooltips.translateBody}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          toggleTranslationMessage(message.id);
+                          nudge.resetTimer();
+                        }}
+                        aria-pressed={Boolean(message.showTranslation)}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs ${
+                          message.showTranslation ? 'studio-btn-primary' : 'studio-btn-secondary'
+                        }`}
+                      >
+                        <Languages className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{message.showTranslation ? t.conversation.hideTranslation : t.conversation.translate}</span>
+                      </button>
+                    </StudioTooltip>
                   )}
                 </div>
               </div>
@@ -562,9 +573,9 @@ export function RoleplayPage({
         })}
 
         {sendingTurn && (
-          <div className="studio-enter flex justify-start">
+          <div className="studio-enter flex justify-start" role="status" aria-live="polite">
             <div className="inline-flex items-center gap-2 rounded-2xl border border-hairline bg-white px-4 py-3 text-xs font-medium text-ink-muted shadow-sm">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-vice-pink" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-vice-pink" aria-hidden="true" />
               <span>
                 <AnimatedEllipsisText text={t.conversation.processingTurn} />
               </span>

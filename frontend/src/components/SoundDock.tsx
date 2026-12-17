@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { VolumeX } from 'lucide-react';
 import { soundEngine, type SoundPreferences } from '../api/soundEngine';
 import { useI18n } from '../i18n/I18nContext';
+import { StudioTooltip } from './StudioTooltip';
 
 interface SoundDockProps {
   variant?: 'floating' | 'navbar';
@@ -44,7 +45,7 @@ export function SoundDock({ variant = 'floating' }: SoundDockProps) {
 
   useEffect(() => {
     mountedSoundDockCount++;
-    soundEngine.prefetchAmbient();
+    soundEngine.scheduleIdleAmbientPrefetch();
     const unsubscribe = soundEngine.subscribe(setPrefs);
     attachGlobalGestureListeners();
 
@@ -61,26 +62,25 @@ export function SoundDock({ variant = 'floating' }: SoundDockProps) {
   const isActivelyPlaying = prefs.isActive;
   const isNavbar = variant === 'navbar';
 
-  return (
+  const button = (
     <button
       type="button"
       onClick={(event) => {
         event.stopPropagation();
         soundEngine.toggleMute();
       }}
-      title={
+      aria-label={
         !isEnabled
-          ? t.sound.unmuteTitle
+          ? t.sound.unmuteAria
           : isActivelyPlaying
-            ? t.sound.muteTitle
+            ? t.sound.muteAria
             : t.sound.activateTitle
       }
-      aria-label={isEnabled ? t.sound.muteAria : t.sound.unmuteAria}
       aria-pressed={isActivelyPlaying}
       className={
         isNavbar
           ? 'studio-access-capsule inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white md:hidden'
-          : 'studio-access-capsule fixed right-5 bottom-5 z-40 hidden w-fit items-center gap-2.5 rounded-full px-3.5 py-2 text-white shadow-[0_14px_30px_-14px_rgba(9,9,11,0.55)] md:inline-flex'
+          : 'studio-access-capsule inline-flex w-fit items-center gap-2.5 rounded-full px-3.5 py-2 text-white shadow-[0_14px_30px_-14px_rgba(9,9,11,0.55)]'
       }
     >
       {isEnabled ? (
@@ -102,7 +102,7 @@ export function SoundDock({ variant = 'floating' }: SoundDockProps) {
           />
         </span>
       ) : (
-        <VolumeX className="h-3.5 w-3.5 text-zinc-400" />
+        <VolumeX className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
       )}
 
       {!isNavbar && (
@@ -111,5 +111,34 @@ export function SoundDock({ variant = 'floating' }: SoundDockProps) {
         </span>
       )}
     </button>
+  );
+
+  if (isNavbar) {
+    return (
+      <>
+        <StudioTooltip
+          heading={t.tooltips.soundDockHeading}
+          content={t.tooltips.soundDockBody}
+          preferredSide="bottom"
+        >
+          {button}
+        </StudioTooltip>
+        <span className="sr-only" role="status" aria-live="polite">
+          {isEnabled ? t.a11y.soundOnLive : t.a11y.soundMutedLive}
+        </span>
+      </>
+    );
+  }
+
+  return (
+    <div className="fixed right-5 bottom-5 z-40 hidden md:block">
+      <StudioTooltip
+        heading={t.tooltips.soundDockHeading}
+        content={t.tooltips.soundDockBody}
+        preferredSide="top"
+      >
+        {button}
+      </StudioTooltip>
+    </div>
   );
 }

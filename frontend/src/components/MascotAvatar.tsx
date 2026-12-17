@@ -103,7 +103,9 @@ export function MascotAvatar({
                   src={src}
                   width={128}
                   height={128}
-                  alt={isActive ? `Lucia - ${t.mascot[layerState]}` : ''}
+                  decoding="async"
+                  fetchPriority={layerState === 'idle' ? 'high' : 'low'}
+                  alt={isActive ? t.a11y.mascotAlt(t.mascot[layerState]) : ''}
                   aria-hidden={!isActive}
                   draggable={false}
                   onError={() => handleImageError(src)}
@@ -117,7 +119,7 @@ export function MascotAvatar({
         ) : (
           <div
             className="relative z-10 flex h-full w-full items-center justify-center rounded-full bg-white shadow-sm"
-            aria-label={`Lucia - ${t.mascot[state]}`}
+            aria-label={t.a11y.mascotAlt(t.mascot[state])}
           >
             <div
               className={`absolute inset-0 rounded-full p-0.5 vice-gradient-bg ${

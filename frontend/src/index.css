@@ -561,6 +561,10 @@
   animation: toast-drop 620ms var(--ease-droplet) backwards;
 }
 
+.studio-tooltip-enter {
+  animation: tooltip-appear 180ms var(--ease-studio) backwards;
+}
+
 /* Subtle bottom fade inside expanding collapsible accordions */
 .studio-collapse-fade-bottom {
   background: linear-gradient(
@@ -772,6 +776,15 @@
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes tooltip-appear {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
   }
 }
 

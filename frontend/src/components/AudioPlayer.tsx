@@ -3,6 +3,7 @@ import { Gauge, Loader2, Play, Square } from 'lucide-react';
 import { audioPlayback } from '../api/audioPlayback';
 import { api, getFriendlyErrorMessage } from '../api/client';
 import { useI18n } from '../i18n/I18nContext';
+import { StudioTooltip } from './StudioTooltip';
 
 interface AudioPlayerProps {
   audioBase64?: string;
@@ -178,42 +179,50 @@ export function AudioPlayer({
 
   return (
     <div className="inline-flex flex-wrap items-center gap-1.5">
-      <button
-        type="button"
-        onClick={() => void handleNormalClick()}
-        disabled={loadingNormal}
-        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs ${
-          activeMode === 'normal' ? 'studio-btn-primary' : 'studio-btn-secondary text-ink'
-        }`}
-      >
-        {loadingNormal ? (
-          <Loader2 className="h-3 w-3 animate-spin" />
-        ) : activeMode === 'normal' ? (
-          <Square className="h-3 w-3 fill-current" />
-        ) : (
-          <Play className="h-3 w-3 fill-current" />
-        )}
-        <span>{activeMode === 'normal' ? t.audio.stop : t.audio.play}</span>
-      </button>
+      <StudioTooltip content={t.tooltips.audioPlayBody}>
+        <button
+          type="button"
+          onClick={() => void handleNormalClick()}
+          disabled={loadingNormal}
+          aria-label={activeMode === 'normal' ? t.a11y.stopAudioAria : t.a11y.playSpanishAria}
+          aria-pressed={activeMode === 'normal'}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs ${
+            activeMode === 'normal' ? 'studio-btn-primary' : 'studio-btn-secondary text-ink'
+          }`}
+        >
+          {loadingNormal ? (
+            <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+          ) : activeMode === 'normal' ? (
+            <Square className="h-3 w-3 fill-current" aria-hidden="true" />
+          ) : (
+            <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+          )}
+          <span>{activeMode === 'normal' ? t.audio.stop : t.audio.play}</span>
+        </button>
+      </StudioTooltip>
 
-      <button
-        type="button"
-        onClick={() => void handleSlowClick()}
-        disabled={loadingSlow}
-        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs ${
-          activeMode === 'slow' ? 'studio-btn-primary' : 'studio-btn-secondary'
-        }`}
-      >
-        {loadingSlow ? (
-          <Loader2 className="h-3 w-3 animate-spin" />
-        ) : activeMode === 'slow' ? (
-          <Square className="h-3 w-3 fill-current" />
-        ) : (
-          <Gauge className="h-3.5 w-3.5" />
-        )}
-        <span className="hidden sm:inline">{t.audio.slower}</span>
-        <span className="sm:hidden">0.8x</span>
-      </button>
+      <StudioTooltip content={t.tooltips.audioSlowBody}>
+        <button
+          type="button"
+          onClick={() => void handleSlowClick()}
+          disabled={loadingSlow}
+          aria-label={activeMode === 'slow' ? t.a11y.stopAudioAria : t.a11y.slowSpanishAria}
+          aria-pressed={activeMode === 'slow'}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs ${
+            activeMode === 'slow' ? 'studio-btn-primary' : 'studio-btn-secondary'
+          }`}
+        >
+          {loadingSlow ? (
+            <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+          ) : activeMode === 'slow' ? (
+            <Square className="h-3 w-3 fill-current" aria-hidden="true" />
+          ) : (
+            <Gauge className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
+          <span className="hidden sm:inline">{t.audio.slower}</span>
+          <span className="sm:hidden">0.8x</span>
+        </button>
+      </StudioTooltip>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using System.Threading.RateLimiting;
 using Habla.Api.Configuration;
@@ -12,6 +13,8 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -72,11 +75,16 @@ builder.Services.Configure<FormOptions>(options =>
     options.MultipartBodyLengthLimit = 20 * 1024 * 1024;
 });
 
-// Configure persistent SQLite database path and EF Core context.
-var connectionString = StripSurroundingQuotes(
+// Configure persistent SQLite database path with 5s busy timeout and foreign-key enforcement.
+var rawConnectionString = StripSurroundingQuotes(
     builder.Configuration.GetConnectionString("Default") ?? "Data Source=../data/habla.db");
-EnsureSqliteDirectoryExists(connectionString);
-builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlite(connectionString));
+var sqliteBuilder = new SqliteConnectionStringBuilder(rawConnectionString)
+{
+    DefaultTimeout = 5,
+    ForeignKeys = true
+};
+EnsureSqliteDirectoryExists(sqliteBuilder.ConnectionString);
+builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlite(sqliteBuilder.ConnectionString));
 
 // Persist ASP.NET Core DataProtection keys alongside SQLite so Owner cookies survive container rebuilds.
 var dataProtectionOptions = builder.Configuration
@@ -164,6 +172,30 @@ builder.Services.AddRateLimiter(options =>
     });
 });
 
+// Enable Brotli and Gzip response compression for API JSON payloads, SPA assets, and crawler files.
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.Providers.Add<GzipCompressionProvider>();
+    options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(
+    [
+        "application/json",
+        "application/manifest+json",
+        "application/xml",
+        "image/svg+xml",
+        "text/xml"
+    ]);
+});
+builder.Services.Configure<BrotliCompressionProviderOptions>(options =>
+{
+    options.Level = CompressionLevel.Fastest;
+});
+builder.Services.Configure<GzipCompressionProviderOptions>(options =>
+{
+    options.Level = CompressionLevel.Fastest;
+});
+
 // Register application services, in-memory cache, and resilient HTTP clients.
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<IPasswordHasher<object>, PasswordHasher<object>>();
@@ -195,16 +227,30 @@ builder.Services.AddHostedService<DatabaseRetentionService>();
 
 var app = builder.Build();
 
-// Apply EF Core migrations, enable SQLite WAL mode, and seed demo topics on startup.
+// Apply EF Core migrations, enable SQLite WAL + NORMAL sync mode, and seed demo topics on startup.
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await db.Database.MigrateAsync();
-    await db.Database.ExecuteSqlRawAsync(/* language=SQLite */ "PRAGMA journal_mode=WAL;");
+    await db.Database.ExecuteSqlRawAsync(/* language=SQLite */ "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;");
     await DemoSeeder.SeedAsync(db);
 }
 
 app.UseForwardedHeaders();
+
+// Apply baseline security headers across all HTML, static asset, and API responses.
+app.Use(async (context, next) =>
+{
+    var headers = context.Response.Headers;
+    headers.XContentTypeOptions = "nosniff";
+    headers.XFrameOptions = "DENY";
+    headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    headers["Cross-Origin-Opener-Policy"] = "same-origin";
+    headers["Permissions-Policy"] = "microphone=(self), camera=(), geolocation=(), payment=(), usb=()";
+    await next();
+});
+
+app.UseResponseCompression();
 
 // Map upstream AI/TTS overload, rate-limit, and domain errors to clean JSON without leaking stack traces.
 app.UseExceptionHandler(exceptionApp =>
@@ -248,12 +294,67 @@ app.UseExceptionHandler(exceptionApp =>
     });
 });
 
+var contentTypeProvider = new FileExtensionContentTypeProvider
+{
+    Mappings =
+    {
+        [".webmanifest"] = "application/manifest+json"
+    }
+};
+
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    ContentTypeProvider = contentTypeProvider,
+    OnPrepareResponse = ctx =>
+    {
+        var path = ctx.Context.Request.Path.Value ?? string.Empty;
+        var headers = ctx.Context.Response.Headers;
+
+        if (path.StartsWith("/assets/", StringComparison.OrdinalIgnoreCase))
+        {
+            headers.CacheControl = "public, max-age=31536000, immutable";
+        }
+        else if (path.Equals("/index.html", StringComparison.OrdinalIgnoreCase) || path == "/")
+        {
+            headers.CacheControl = "no-cache, no-store, must-revalidate";
+        }
+        else if (path.Equals("/robots.txt", StringComparison.OrdinalIgnoreCase))
+        {
+            headers.CacheControl = "public, max-age=86400";
+        }
+        else
+        {
+            headers.CacheControl = "public, max-age=604800";
+        }
+    }
+});
 
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
+
+app.MapGet("/sitemap.xml", (HttpContext context) =>
+{
+    context.Response.Headers.CacheControl = "public, max-age=86400";
+    const string sitemapXml =
+        """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+          <url>
+            <loc>https://habla.com.pl/conversation</loc>
+            <changefreq>weekly</changefreq>
+            <priority>1.0</priority>
+          </url>
+          <url>
+            <loc>https://habla.com.pl/practice</loc>
+            <changefreq>weekly</changefreq>
+            <priority>0.9</priority>
+          </url>
+        </urlset>
+        """;
+    return Results.Content(sitemapXml, "application/xml; charset=utf-8");
+});
 
 app.MapGet("/health", async (AppDbContext db, CancellationToken ct) =>
 {
@@ -278,7 +379,11 @@ app.Map("/api/{**path}", (string? path) =>
     var unknownPath = string.IsNullOrWhiteSpace(path) ? "/api" : $"/api/{path}";
     return Results.NotFound(new { error = "API endpoint not found.", path = unknownPath });
 });
-app.MapFallbackToFile("index.html");
+app.MapFallbackToFile("index.html").AddEndpointFilter(async (context, next) =>
+{
+    context.HttpContext.Response.Headers.CacheControl = "no-cache, no-store, must-revalidate";
+    return await next(context);
+});
 
 await app.RunAsync();
 return 0;

@@ -16,6 +16,7 @@ import { LiquidInkBackdrop } from '../components/LiquidInkBackdrop';
 import type { NotificationVariant } from '../components/NotificationDock';
 import { PaginationBar } from '../components/PaginationBar';
 import { StudioMetaBadge } from '../components/StudioMetaBadge';
+import { InfoHint, StudioTooltip } from '../components/StudioTooltip';
 import { useHasFinePointer } from '../hooks/useHasFinePointer';
 import type { PdfImportJobStatusDto, TopicDto } from '../types/api';
 
@@ -313,8 +314,14 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
 
         <div className="relative z-10 flex flex-col items-center gap-4 text-center lg:flex-row lg:items-center lg:justify-between lg:text-left">
           <div className="max-w-lg space-y-1">
-            <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-subtle">
-              DODAJ NOWE NOTATKI
+            <div className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-subtle">
+              <span>DODAJ NOWE NOTATKI</span>
+              <InfoHint
+                heading="Jak działa import PDF"
+                content="Habla najpierw wyciąga tekst z PDF-a bez ciężkiego OCR-a, dzieli go na spójne tematy, czyści literówki z notatek i zapisuje czysty sylabus w SQLite (bez RAG-a). Możesz bezpiecznie przerwać i wznowić - duplikaty są automatycznie pomijane."
+                ariaLabel="Więcej informacji o imporcie PDF"
+                preferredSide="bottom"
+              />
             </div>
             <p className="text-[13px] leading-relaxed text-ink-muted sm:text-sm">
               Wrzuć swoje notatki w PDF (do 15 MB). Habla rozłoży plik na tematy, poprawi literówki z ręcznych zapisków
@@ -349,6 +356,7 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
               ref={fileInputRef}
               type="file"
               accept=".pdf,application/pdf"
+              aria-label="Wybierz plik PDF do zaimportowania"
               onChange={handleFileChange}
               className="hidden"
             />
@@ -459,24 +467,25 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
 
                 <div className="relative z-10 flex shrink-0 items-center gap-1.5">
                   {!group.isDemoSeed && !isConfirmingGroup && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setConfirmDeleteId(null);
-                        setConfirmDeleteSource(group.sourceName);
-                      }}
-                      disabled={isDeletingGroup || isJobRunning}
-                      title={`Usuń wszystkie tematy z pliku ${group.sourceName}`}
-                      aria-label={`Usuń wszystkie tematy z pliku ${group.sourceName}`}
-                      className="studio-btn-danger inline-flex items-center justify-center gap-1 p-1.5 text-xs sm:px-3 sm:py-1.5"
-                    >
-                      {isDeletingGroup ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Trash2 className="h-3.5 w-3.5" />
-                      )}
-                      <span className="hidden sm:inline">Usuń grupę</span>
-                    </button>
+                    <StudioTooltip content={`Usuń wszystkie tematy z pliku ${group.sourceName}`}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmDeleteId(null);
+                          setConfirmDeleteSource(group.sourceName);
+                        }}
+                        disabled={isDeletingGroup || isJobRunning}
+                        aria-label={`Usuń wszystkie tematy z pliku ${group.sourceName}`}
+                        className="studio-btn-danger inline-flex items-center justify-center gap-1 p-1.5 text-xs sm:px-3 sm:py-1.5"
+                      >
+                        {isDeletingGroup ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        <span className="hidden sm:inline">Usuń grupę</span>
+                      </button>
+                    </StudioTooltip>
                   )}
 
                   {!group.isDemoSeed && isConfirmingGroup && (
@@ -587,24 +596,25 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
                                   </button>
                                 </div>
                               ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setConfirmDeleteSource(null);
-                                    setConfirmDeleteId(topic.id);
-                                  }}
-                                  disabled={deletingId === topic.id}
-                                  title={`Usuń temat ${topic.title}`}
-                                  aria-label={`Usuń temat ${topic.title}`}
-                                  className="studio-btn-danger inline-flex items-center justify-center gap-1 p-1.5 text-xs sm:px-3 sm:py-1.5"
-                                >
-                                  {deletingId === topic.id ? (
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                  ) : (
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  )}
-                                  <span className="hidden sm:inline">Usuń</span>
-                                </button>
+                                <StudioTooltip content={`Usuń temat ${topic.title}`}>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setConfirmDeleteSource(null);
+                                      setConfirmDeleteId(topic.id);
+                                    }}
+                                    disabled={deletingId === topic.id}
+                                    aria-label={`Usuń temat ${topic.title}`}
+                                    className="studio-btn-danger inline-flex items-center justify-center gap-1 p-1.5 text-xs sm:px-3 sm:py-1.5"
+                                  >
+                                    {deletingId === topic.id ? (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                    ) : (
+                                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                    )}
+                                    <span className="hidden sm:inline">Usuń</span>
+                                  </button>
+                                </StudioTooltip>
                               ))}
 
                             <button

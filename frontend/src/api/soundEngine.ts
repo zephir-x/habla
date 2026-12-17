@@ -127,10 +127,44 @@ class AdaptiveSoundEngine {
     return this.ctx;
   }
 
-  // Pre-fetches ambient.mp3 bytes before any user gesture so playback begins instantly on first click.
-  prefetchAmbient(): void {
-    if (!this.prefs.muted) {
-      void this.fetchRawAudioBytes('ambient');
+  private idlePrefetchScheduled = false;
+
+  // Schedules low-priority ambient.mp3 prefetch after initial page load so 3+ MB audio never blocks critical JS/API startup.
+  scheduleIdleAmbientPrefetch(): void {
+    if (this.prefs.muted || this.idlePrefetchScheduled || typeof window === 'undefined') {
+      return;
+    }
+    this.idlePrefetchScheduled = true;
+
+    const triggerPrefetch = () => {
+      if (this.prefs.muted) {
+        return;
+      }
+      const win = window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      };
+      if (typeof win.requestIdleCallback === 'function') {
+        win.requestIdleCallback(
+          () => {
+            if (!this.prefs.muted) {
+              void this.fetchRawAudioBytes('ambient');
+            }
+          },
+          { timeout: 3500 },
+        );
+      } else {
+        window.setTimeout(() => {
+          if (!this.prefs.muted) {
+            void this.fetchRawAudioBytes('ambient');
+          }
+        }, 1800);
+      }
+    };
+
+    if (document.readyState === 'complete') {
+      triggerPrefetch();
+    } else {
+      window.addEventListener('load', triggerPrefetch, { once: true });
     }
   }
 
@@ -417,8 +451,8 @@ class AdaptiveSoundEngine {
 
     const promise = (async (): Promise<ArrayBuffer | 'missing'> => {
       try {
-        // Use no-cache so browser always revalidates freshly added/replaced MP3 files instead of serving a stale SPA fallback.
-        const response = await fetch(`/audio/${name}.mp3`, { cache: 'no-cache' });
+        // Rely on server Cache-Control (7d public) so repeat visits load ambient.mp3 from disk cache at zero network cost.
+        const response = await fetch(`/audio/${name}.mp3`);
         const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
         // Reject SPA index.html fallback responses while still permitting audio/* or generic binary MIME types.
         if (!response.ok || contentType.includes('text/html')) {

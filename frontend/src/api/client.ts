@@ -80,6 +80,10 @@ export function getFriendlyErrorMessage(error: unknown, lang: UiLang = 'pl'): st
     return errText.genericServer;
   }
 
+  if (error instanceof DOMException && error.name === 'AbortError') {
+    return errText.upstreamOverloaded;
+  }
+
   if (error instanceof TypeError) {
     return errText.noConnection;
   }
@@ -91,11 +95,24 @@ export function getFriendlyErrorMessage(error: unknown, lang: UiLang = 'pl'): st
   return errText.unexpected;
 }
 
-async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, {
-    credentials: 'include',
-    ...init,
-  });
+async function requestJson<T>(url: string, init?: RequestInit, timeoutMs = 45000): Promise<T> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    throw new TypeError('Offline');
+  }
+
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      credentials: 'include',
+      ...init,
+      signal: init?.signal ?? controller.signal,
+    });
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
 
   if (!response.ok) {
     let rawMessage = response.statusText;
@@ -142,10 +159,14 @@ export const api = {
   importTopicPdf(file: File): Promise<PdfImportAcceptedResponse> {
     const formData = new FormData();
     formData.append('file', file, file.name);
-    return requestJson<PdfImportAcceptedResponse>('/api/topics/import', {
-      method: 'POST',
-      body: formData,
-    });
+    return requestJson<PdfImportAcceptedResponse>(
+      '/api/topics/import',
+      {
+        method: 'POST',
+        body: formData,
+      },
+      120000,
+    );
   },
 
   getImportJobStatus(jobId: string): Promise<PdfImportJobStatusDto> {

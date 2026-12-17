@@ -190,6 +190,49 @@ export interface AppDictionary {
     noConnection: string;
     unexpected: string;
   };
+  seo: {
+    conversationDesc: string;
+    practiceDesc: string;
+    materialsDesc: string;
+    weakSpotsDesc: string;
+  };
+  a11y: {
+    skipToContent: string;
+    logoAlt: string;
+    mascotAlt: (statusLabel: string) => string;
+    playSpanishAria: string;
+    stopAudioAria: string;
+    slowSpanishAria: string;
+    recordingStartedLive: string;
+    recordingStoppedLive: string;
+    soundOnLive: string;
+    soundMutedLive: string;
+    moreInfoAria: (topic: string) => string;
+  };
+  tooltips: {
+    langSwitchHeading: string;
+    langSwitchBody: string;
+    demoCapsuleHeading: string;
+    demoCapsuleBody: (maxTurns: number) => string;
+    ownerCapsuleHeading: string;
+    ownerCapsuleBody: string;
+    logoutBody: string;
+    soundDockHeading: string;
+    soundDockBody: string;
+    nudgeHeading: string;
+    nudgeBody: string;
+    audioPlayBody: string;
+    audioSlowBody: string;
+    revealTextBody: string;
+    translateBody: string;
+    missionGoalsHeading: string;
+    missionGoalsBody: string;
+    finishReportBody: string;
+    drillHintHeading: string;
+    drillHintBody: string;
+    drillScoreHeading: string;
+    drillScoreBody: string;
+  };
 }
 
 const PL_DICTIONARY: AppDictionary = {
@@ -449,6 +492,58 @@ const PL_DICTIONARY: AppDictionary = {
     noConnection: 'Brak połączenia z serwerem aplikacji - sprawdź, czy backend działa.',
     unexpected: 'Wystąpił nieoczekiwany błąd.',
   },
+  seo: {
+    conversationDesc:
+      'Habla - głosowe rozmowy sytuacyjne po hiszpańsku (A1-A2) z Lucią, celami misji na żywo i cichym raportem błędów po zakończeniu.',
+    practiceDesc:
+      'Habla - szybki głosowy trening tłumaczeń 10 codziennych zdań z polskiego na hiszpański z natychmiastową wymową Lucii i ściągawką gramatyczną.',
+    materialsDesc: 'Habla - prywatna biblioteka materiałów PDF i oczyszczonego sylabusa tematów hiszpańskiego A1-A2.',
+    weakSpotsDesc: 'Habla - dziennik słabych punktów gramatycznych i leksykalnych z regułą dwóch bezbłędnych powtórek.',
+  },
+  a11y: {
+    skipToContent: 'Przejdź do treści głównej',
+    logoAlt: 'Logo Habla',
+    mascotAlt: (statusLabel) => `Lucia, hiszpańska mentorka głosowa - status: ${statusLabel}`,
+    playSpanishAria: 'Odtwórz hiszpańską wypowiedź Lucii w normalnym tempie',
+    stopAudioAria: 'Zatrzymaj odtwarzanie głosu Lucii',
+    slowSpanishAria: 'Odtwórz hiszpańską wypowiedź Lucii wolniej (tempo 0.8x)',
+    recordingStartedLive: 'Rozpoczęto nagrywanie mikrofonu',
+    recordingStoppedLive: 'Zatrzymano nagrywanie i wysłano wypowiedź',
+    soundOnLive: 'Dźwięk tła i efekty są włączone',
+    soundMutedLive: 'Dźwięk aplikacji został wyciszony',
+    moreInfoAria: (topic) => `Więcej informacji: ${topic}`,
+  },
+  tooltips: {
+    langSwitchHeading: 'Język trybu Demo',
+    langSwitchBody:
+      'Przełącza interfejs, polecenia i tłumaczenia między polskim a angielskim. Sama nauka hiszpańskiego europejskiego pozostaje bez zmian.',
+    demoCapsuleHeading: 'Publiczny tryb Demo',
+    demoCapsuleBody: (maxTurns) =>
+      `Masz ${maxTurns} darmowych tur dziennie bez rejestracji (reset o północy UTC) i bez zapisu w bazie. Kliknij, aby odblokować prywatny Tryb Właściciela.`,
+    ownerCapsuleHeading: 'Prywatny skarbiec',
+    ownerCapsuleBody:
+      'Masz pełny dostęp bez dziennych limitów: własne materiały PDF, historię sesji oraz śledzenie słabych punktów.',
+    logoutBody: 'Wyloguj się i wróć do publicznego trybu Demo.',
+    soundDockHeading: 'Adaptacyjne audio',
+    soundDockBody:
+      'Subtelny ambient w tle i lekkie efekty dźwiękowe. Muzyka automatycznie cichnie, gdy mówi Lucia, i wycisza się całkowicie podczas nagrywania.',
+    nudgeHeading: 'Refleks 15 s',
+    nudgeBody:
+      'Po 15 sekundach ciszy Lucia z humorem przypomni o odpowiedzi. Timer nie przerywa ćwiczenia ani nie odejmuje punktów - buduje płynny nawyk mówienia.',
+    audioPlayBody: 'Odsłuchaj naturalną hiszpańską wymowę (es-ES) w normalnym tempie.',
+    audioSlowBody: 'Wyraźne, zwolnione tempo 0.8x - idealne do wyłapania akcentu i końcówek czasowników.',
+    revealTextBody: 'Wypowiedzi są domyślnie rozmyte, żebyś najpierw trenował słuch. Kliknij, aby odsłonić hiszpański zapis.',
+    translateBody: 'Pokaż szybkie tłumaczenie na język polski, jeśli jakieś słówko albo zwrot Ci umknął.',
+    missionGoalsHeading: 'Cele misji na żywo',
+    missionGoalsBody:
+      'Lucia na bieżąco wykrywa zrealizowane punkty podczas rozmowy. Wszystkie cele trafiają też do podsumowania na końcu scenki.',
+    finishReportBody: 'Zamyka rozmowę i wyświetla spokojny raport z analizą celów oraz ewentualnych potknięć.',
+    drillHintHeading: 'Podpowiedź gramatyczna',
+    drillHintBody: 'Pokazuje konstrukcję albo kluczową formę pod to zdanie. Skorzystanie z podpowiedzi nie obniża Twojej oceny.',
+    drillScoreHeading: 'Skala oceny serii',
+    drillScoreBody:
+      'Świetnie = naturalnie i poprawnie; Blisko = sens zachowany, drobny szczegół do szlifu; Do poprawy = wyraźny błąd gramatyczny lub leksykalny.',
+  },
 };
 
 const EN_DICTIONARY: AppDictionary = {
@@ -706,6 +801,58 @@ const EN_DICTIONARY: AppDictionary = {
     genericServer: 'Something went wrong talking to the server. Please try again.',
     noConnection: 'Cannot reach the application server - check your connection.',
     unexpected: 'An unexpected error occurred.',
+  },
+  seo: {
+    conversationDesc:
+      'Habla - voice-first European Spanish (A1-A2) situational conversations with Lucia, live mission goals, and quiet post-session grammar audit.',
+    practiceDesc:
+      'Habla - rapid 10-sentence voice translation drills into European Spanish with instant native audio feedback and compact grammar cheat sheets.',
+    materialsDesc: 'Habla - private PDF curriculum library and sanitized A1-A2 Spanish study topics.',
+    weakSpotsDesc: 'Habla - personal Spanish weak-spot tracker with a 2-in-a-row mastery streak.',
+  },
+  a11y: {
+    skipToContent: 'Skip to main content',
+    logoAlt: 'Habla logo',
+    mascotAlt: (statusLabel) => `Lucia, European Spanish voice tutor - status: ${statusLabel}`,
+    playSpanishAria: "Play Lucia's Spanish voice reply at normal speed",
+    stopAudioAria: "Stop Lucia's voice playback",
+    slowSpanishAria: "Play Lucia's Spanish voice reply slower at 0.8x speed",
+    recordingStartedLive: 'Microphone recording started',
+    recordingStoppedLive: 'Recording stopped and sent',
+    soundOnLive: 'Background audio and sound effects are on',
+    soundMutedLive: 'Application audio is muted',
+    moreInfoAria: (topic) => `More info: ${topic}`,
+  },
+  tooltips: {
+    langSwitchHeading: 'Demo coaching language',
+    langSwitchBody:
+      'Switches the interface, prompts, and translations between Polish and English. European Spanish practice stays unchanged.',
+    demoCapsuleHeading: 'Public Demo Sandbox',
+    demoCapsuleBody: (maxTurns) =>
+      `Includes ${maxTurns} free spoken turns per day with no account (resets at midnight UTC) and zero database writes. Click to sign in to Owner Mode.`,
+    ownerCapsuleHeading: 'Private Owner Vault',
+    ownerCapsuleBody:
+      'Full unlimited access to custom PDF imports, saved session history, and personal weak-spot tracking.',
+    logoutBody: 'Sign out and return to the Public Demo Sandbox.',
+    soundDockHeading: 'Adaptive soundscape',
+    soundDockBody:
+      'Soft background ambient and light UI cues. Music ducks automatically when Lucia speaks and mutes completely while you record.',
+    nudgeHeading: '15s speaking pace',
+    nudgeBody:
+      'After 15 seconds of silence, Lucia gives a playful nudge. It never cuts you off or penalizes scores - just keeps speaking reflexes sharp.',
+    audioPlayBody: 'Listen to natural European Spanish (es-ES) pronunciation at normal speed.',
+    audioSlowBody: 'Clear 0.8x slowed playback - ideal for catching verb endings and accent nuances.',
+    revealTextBody: 'Replies stay blurred by default so your ears train first. Click to reveal the Spanish transcript.',
+    translateBody: 'Show a quick English translation whenever a phrase catches you off guard.',
+    missionGoalsHeading: 'Live mission goals',
+    missionGoalsBody:
+      'Lucia ticks off goals automatically as you weave them into conversation, then compiles them in your final report.',
+    finishReportBody: 'Wraps up the scene and opens your calm end-of-chat report with goal status and grammar notes.',
+    drillHintHeading: 'Grammar hint',
+    drillHintBody: 'Reveals the key structure behind this sentence. Peeking at the hint never lowers your score.',
+    drillScoreHeading: 'Drill scoring scale',
+    drillScoreBody:
+      'Nailed it = natural and accurate; Close = clear meaning with a minor tweak; Needs work = noticeable grammar or vocabulary slip.',
   },
 };
 

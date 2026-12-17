@@ -18,6 +18,7 @@ import { LuciaNudgeBubble, SessionPaceSummary } from '../components/LuciaNudgeBu
 import { MascotAvatar } from '../components/MascotAvatar';
 import { ModeSetupView } from '../components/ModeSetupView';
 import type { NotificationVariant } from '../components/NotificationDock';
+import { InfoHint, StudioTooltip } from '../components/StudioTooltip';
 import { VoiceRecorder } from '../components/VoiceRecorder';
 import { useHasFinePointer } from '../hooks/useHasFinePointer';
 import { useResponseNudge } from '../hooks/useResponseNudge';
@@ -502,31 +503,30 @@ export function DrillPage({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <div
-              className="inline-flex h-7 items-center divide-x divide-hairline rounded-full border border-hairline bg-canvas font-mono text-[10px] leading-none sm:text-[11px]"
-              aria-label={t.practice.scoreAria(score.perfect, score.almost, score.incorrect)}
-            >
-              <span
-                className="inline-flex h-full items-center gap-1 px-2 leading-none text-ink sm:gap-1.5 sm:px-2.5"
-                title={t.practice.perfectLabel}
+            <div className="inline-flex items-center gap-1">
+              <div
+                className="inline-flex h-7 items-center divide-x divide-hairline rounded-full border border-hairline bg-canvas font-mono text-[10px] leading-none sm:text-[11px]"
+                aria-label={t.practice.scoreAria(score.perfect, score.almost, score.incorrect)}
               >
-                <span className="block h-2 w-2 shrink-0 rounded-full vice-gradient-bg" aria-hidden="true" />
-                <strong className="leading-none font-semibold tabular-nums">{score.perfect}</strong>
-              </span>
-              <span
-                className="inline-flex h-full items-center gap-1 px-2 leading-none text-ink-muted sm:gap-1.5 sm:px-2.5"
-                title={t.practice.almostLabel}
-              >
-                <span className="block h-2 w-2 shrink-0 rounded-full bg-ink-faint" aria-hidden="true" />
-                <span className="leading-none tabular-nums">{score.almost}</span>
-              </span>
-              <span
-                className="inline-flex h-full items-center gap-1 px-2 leading-none text-ink-muted sm:gap-1.5 sm:px-2.5"
-                title={t.practice.improveLabel}
-              >
-                <span className="block h-2 w-2 shrink-0 rounded-full border-[1.5px] border-ink-strong" aria-hidden="true" />
-                <span className="leading-none tabular-nums">{score.incorrect}</span>
-              </span>
+                <span className="inline-flex h-full items-center gap-1 px-2 leading-none text-ink sm:gap-1.5 sm:px-2.5">
+                  <span className="block h-2 w-2 shrink-0 rounded-full vice-gradient-bg" aria-hidden="true" />
+                  <strong className="leading-none font-semibold tabular-nums">{score.perfect}</strong>
+                </span>
+                <span className="inline-flex h-full items-center gap-1 px-2 leading-none text-ink-muted sm:gap-1.5 sm:px-2.5">
+                  <span className="block h-2 w-2 shrink-0 rounded-full bg-ink-faint" aria-hidden="true" />
+                  <span className="leading-none tabular-nums">{score.almost}</span>
+                </span>
+                <span className="inline-flex h-full items-center gap-1 px-2 leading-none text-ink-muted sm:gap-1.5 sm:px-2.5">
+                  <span className="block h-2 w-2 shrink-0 rounded-full border-[1.5px] border-ink-strong" aria-hidden="true" />
+                  <span className="leading-none tabular-nums">{score.incorrect}</span>
+                </span>
+              </div>
+              <InfoHint
+                heading={t.tooltips.drillScoreHeading}
+                content={t.tooltips.drillScoreBody}
+                ariaLabel={t.a11y.moreInfoAria(t.tooltips.drillScoreHeading)}
+                preferredSide="bottom"
+              />
             </div>
 
             <span className="font-mono text-[11px] font-semibold tabular-nums text-ink sm:text-xs">
@@ -544,7 +544,13 @@ export function DrillPage({
         </div>
 
         {/* Continuous Vice progress bar */}
-        <div className="h-1 w-full bg-surface-soft">
+        <div
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={items.length}
+          aria-valuenow={currentIndex + (evaluation ? 1 : 0)}
+          className="h-1 w-full bg-surface-soft"
+        >
           <div className="h-full vice-gradient-flow transition-all duration-300" style={{ width: `${progressPercent}%` }} />
         </div>
 
@@ -565,14 +571,19 @@ export function DrillPage({
 
               {currentItem.grammarHintPl && (
                 <div className="mt-3 flex flex-col items-center sm:items-start">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowHint((prev) => !prev);
-                      nudge.resetTimer();
-                    }}
-                    aria-expanded={showHint}
-                    className={`studio-btn-secondary inline-flex max-w-full flex-col items-center overflow-hidden rounded-2xl text-center transition-all duration-700 sm:flex-row sm:rounded-full sm:text-left ${
+                  <StudioTooltip
+                    heading={t.tooltips.drillHintHeading}
+                    content={t.tooltips.drillHintBody}
+                    preferredSide="bottom"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowHint((prev) => !prev);
+                        nudge.resetTimer();
+                      }}
+                      aria-expanded={showHint}
+                      className={`studio-btn-secondary inline-flex max-w-full flex-col items-center overflow-hidden rounded-2xl text-center transition-all duration-700 sm:flex-row sm:rounded-full sm:text-left ${
                       showHint
                         ? 'border-ink-strong! bg-white! shadow-[0_6px_18px_-12px_rgba(236,72,153,0.35)]'
                         : 'bg-canvas!'
@@ -580,10 +591,12 @@ export function DrillPage({
                   >
                     <span className="inline-flex shrink-0 items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-ink-strong">
                       <Lightbulb
+                        aria-hidden="true"
                         className={`h-3.5 w-3.5 transition-colors ${showHint ? 'text-vice-pink' : 'text-vice-orange'}`}
                       />
                       <span>{t.practice.hintToggle}</span>
                       <ChevronRight
+                        aria-hidden="true"
                         className={`h-3.5 w-3.5 text-ink-subtle transition-transform duration-700 ${
                           showHint ? 'rotate-90 text-ink sm:rotate-180' : ''
                         }`}
@@ -603,7 +616,8 @@ export function DrillPage({
                         </span>
                       </span>
                     </span>
-                  </button>
+                    </button>
+                  </StudioTooltip>
                 </div>
               )}
 
