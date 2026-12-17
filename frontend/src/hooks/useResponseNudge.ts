@@ -43,7 +43,7 @@ interface UseResponseNudgeOptions {
   onNudge?: () => void;
 }
 
-export interface UseResponseNudgeResult extends ResponseNudgeControl {
+interface UseResponseNudgeResult extends ResponseNudgeControl {
   nudgeMessage: string | null;
   resetTimer: () => void;
 }

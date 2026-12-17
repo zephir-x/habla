@@ -1,6 +1,6 @@
 // Priority-file + generative Web Audio soundscape engine with smooth crossfade looping, voice-first ducking, and localStorage persistence.
 
-export type SoundEffectName =
+type SoundEffectName =
   | 'goal'
   | 'drill-perfect'
   | 'drill-almost'
@@ -9,7 +9,7 @@ export type SoundEffectName =
   | 'finish-neutral'
   | 'nudge';
 
-export type VoiceActivityState = 'idle' | 'recording' | 'speaking';
+type VoiceActivityState = 'idle' | 'recording' | 'speaking';
 
 export interface SoundPreferences {
   muted: boolean;

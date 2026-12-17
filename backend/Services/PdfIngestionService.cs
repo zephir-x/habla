@@ -219,8 +219,8 @@ public sealed partial class PdfIngestionService(
                     PdfSanitizerSystemPrompt,
                     [new GeminiContentTurn("user", parts)],
                     GeminiSchemas.PdfIngestionSchema,
-                    CancellationToken.None,
-                    state.SetStatusMessage);
+                    state.SetStatusMessage,
+                    CancellationToken.None);
 
                 var batchLevel = NormalizeLevel(plan.DocumentLevelHint ?? result.DetectedLevel);
                 var batchRank = GetLevelRank(batchLevel);
@@ -323,20 +323,17 @@ public sealed partial class PdfIngestionService(
 
             state.MarkCompleted(completionMessage);
 
-            if (logger.IsEnabled(LogLevel.Information))
-            {
-                logger.LogInformation(
-                    "PDF import job {JobId} completed for {SourceName}: {ImportedCount} imported, {SkippedCount} skipped across {BatchCount} batch(es)",
-                    state.JobId,
-                    sourceName,
-                    snapshot.ImportedTopicsCount,
-                    snapshot.SkippedTopicsCount,
-                    totalBatchCount);
-            }
+            LogImportCompleted(
+                logger,
+                state.JobId,
+                sourceName,
+                snapshot.ImportedTopicsCount,
+                snapshot.SkippedTopicsCount,
+                totalBatchCount);
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "PDF import job {JobId} failed for {SourceName}", state.JobId, sourceName);
+            LogImportFailed(logger, ex, state.JobId, sourceName);
 
             var snapshot = state.ToDto();
             var failureMessage = snapshot.ImportedTopicsCount > 0
@@ -355,10 +352,7 @@ public sealed partial class PdfIngestionService(
                 }
                 catch (Exception profileEx)
                 {
-                    logger.LogWarning(
-                        profileEx,
-                        "Failed to recalculate LearnerProfile after partial PDF import job {JobId}",
-                        state.JobId);
+                    LogLearnerProfileRecalcFailed(logger, profileEx, state.JobId);
                 }
             }
         }
@@ -422,7 +416,7 @@ public sealed partial class PdfIngestionService(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "PdfPig text extraction failed for {SourceName}; falling back to binary PDF chunking", sourceName);
+            LogPdfPigFallback(logger, ex, sourceName);
             var fallbackBatches = SliceBinaryPdfForScanFallback(pdfBytes);
             return new IngestionPlan(
                 fallbackBatches,
@@ -1116,4 +1110,28 @@ public sealed partial class PdfIngestionService(
             }
         }
     }
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "PDF import job {JobId} completed for {SourceName}: {ImportedCount} imported, {SkippedCount} skipped across {BatchCount} batch(es)")]
+    private static partial void LogImportCompleted(
+        ILogger logger,
+        Guid jobId,
+        string sourceName,
+        int importedCount,
+        int skippedCount,
+        int batchCount);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "PDF import job {JobId} failed for {SourceName}")]
+    private static partial void LogImportFailed(ILogger logger, Exception ex, Guid jobId, string sourceName);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Failed to recalculate LearnerProfile after partial PDF import job {JobId}")]
+    private static partial void LogLearnerProfileRecalcFailed(ILogger logger, Exception ex, Guid jobId);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "PdfPig text extraction failed for {SourceName}; falling back to binary PDF chunking")]
+    private static partial void LogPdfPigFallback(ILogger logger, Exception ex, string sourceName);
 }

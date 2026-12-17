@@ -48,8 +48,8 @@ export function MissionCard({
 
       <div className="relative z-10 px-4 py-3.5 sm:px-6 sm:py-4">
         {/* Compact mobile-first utility bar keeping topic and actions uncrushed above centered Lucia */}
-        <div className="mb-3 flex items-center justify-between gap-2 border-b border-[#F4F4F5] pb-2.5 sm:hidden">
-          <div className="min-w-0 truncate font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#18181B]">
+        <div className="mb-3 flex items-center justify-between gap-2 border-b border-surface-soft pb-2.5 sm:hidden">
+          <div className="min-w-0 truncate font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink-strong">
             {topicTitle}
           </div>
 
@@ -87,10 +87,10 @@ export function MissionCard({
           {/* Scenario metadata + desktop primary actions */}
           <div className="min-w-0 w-full flex-1 space-y-1.5">
             <div className="hidden flex-wrap items-center justify-between gap-2 sm:flex">
-              <div className="flex min-w-0 flex-wrap items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#6B7280]">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink-subtle">
                 <span>{t.mission.eyebrow}</span>
-                <span className="text-[#D4D4D8]">/</span>
-                <span className="truncate text-[#18181B]">{topicTitle}</span>
+                <span className="text-hairline-strong">/</span>
+                <span className="truncate text-ink-strong">{topicTitle}</span>
               </div>
 
               <div className="flex items-center gap-1.5">
@@ -118,29 +118,29 @@ export function MissionCard({
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-              <h2 className="font-display text-base font-bold tracking-tight text-[#09090B] sm:text-lg">
+              <h2 className="font-display text-base font-bold tracking-tight text-ink sm:text-lg">
                 {scenario.scenarioTitlePl}
               </h2>
-              <span className="inline-flex items-center gap-1 rounded-full border border-[#E4E4E7] bg-[#FAFAFA] px-2.5 py-0.5 text-[11px] font-medium text-[#18181B]">
-                <UserRound className="h-3 w-3 text-[#EC4899]" />
+              <span className="inline-flex items-center gap-1 rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-[11px] font-medium text-ink-strong">
+                <UserRound className="h-3 w-3 text-vice-pink" />
                 <span>{scenario.aiRole}</span>
               </span>
             </div>
 
-            <p className="hidden text-xs leading-relaxed text-[#52525B] sm:block">{scenario.settingPl}</p>
+            <p className="hidden text-xs leading-relaxed text-ink-muted sm:block">{scenario.settingPl}</p>
 
             {/* Compact mobile toggle for full setting description so chat keeps maximum vertical space */}
             <div className="flex flex-col items-center sm:hidden">
               <button
                 type="button"
                 onClick={() => setMobileDetailsOpen((prev) => !prev)}
-                className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-[#6B7280]"
+                className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-ink-subtle"
               >
                 <span>{mobileDetailsOpen ? t.mission.hideSetting : t.mission.showSetting}</span>
                 {mobileDetailsOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
               </button>
               {mobileDetailsOpen && (
-                <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[#52525B]">{scenario.settingPl}</p>
+                <p className="mt-1.5 max-w-md text-xs leading-relaxed text-ink-muted">{scenario.settingPl}</p>
               )}
             </div>
 
@@ -149,12 +149,12 @@ export function MissionCard({
         </div>
 
         {/* Pinned 3-goal mission strip */}
-        <div className="mt-3 border-t border-[#F4F4F5] pt-3">
+        <div className="mt-3 border-t border-surface-soft pt-3">
           <div className="mb-2 flex items-center justify-between">
-            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B7280]">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
               {t.mission.goalsHeading}
             </span>
-            <span className="font-mono text-[10px] font-semibold text-[#09090B] tabular-nums">
+            <span className="font-mono text-[10px] font-semibold text-ink tabular-nums">
               {completedCount} / {totalGoals}
             </span>
           </div>
@@ -167,16 +167,16 @@ export function MissionCard({
                   key={index}
                   className={`studio-interactive-row flex items-start gap-2 rounded-xl border px-3 py-2 text-left text-xs leading-snug ${
                     isCompleted
-                      ? 'border-[#8B5CF6]/35 bg-[#8B5CF6]/[0.06] text-[#09090B]'
-                      : 'border-[#E4E4E7] bg-[#FAFAFA] text-[#18181B]'
+                      ? 'border-vice-violet/35 bg-vice-violet/6 text-ink'
+                      : 'border-hairline bg-canvas text-ink-strong'
                   }`}
                 >
                   {isCompleted ? (
-                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8B5CF6]" />
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-vice-violet" />
                   ) : (
-                    <Circle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#A1A1AA]" />
+                    <Circle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-icon" />
                   )}
-                  <span className={isCompleted ? 'line-through decoration-[#8B5CF6]/60 text-[#52525B]' : ''}>
+                  <span className={isCompleted ? 'line-through decoration-vice-violet/60 text-ink-muted' : ''}>
                     {goal}
                   </span>
                 </li>

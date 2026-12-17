@@ -77,15 +77,15 @@ export function SegmentedControl<T extends string>({
     <div
       ref={containerRef}
       role="tablist"
-      className="relative inline-flex max-w-full items-center rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] p-1"
+      className="relative inline-flex max-w-full items-center rounded-xl border border-hairline bg-canvas p-1"
     >
       <span
         aria-hidden="true"
-        className={`pointer-events-none absolute top-1 bottom-1 left-0 rounded-lg bg-[#09090B] shadow-sm ${
+        className={`pointer-events-none absolute top-1 bottom-1 left-0 rounded-lg bg-ink shadow-sm ${
           !indicator.ready
             ? 'opacity-0'
             : indicator.animate
-              ? 'opacity-100 transition-[transform,width] duration-[640ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
+              ? 'opacity-100 transition-[transform,width] duration-640 ease-[cubic-bezier(0.22,1,0.36,1)]'
               : 'opacity-100'
         }`}
         style={{
@@ -107,7 +107,7 @@ export function SegmentedControl<T extends string>({
             aria-selected={isActive}
             onClick={() => onChange(option.value)}
             className={`relative z-10 rounded-lg px-2.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors duration-300 sm:px-3 sm:text-xs ${
-              isActive ? 'text-white' : 'text-[#52525B] hover:text-[#09090B]'
+              isActive ? 'text-white' : 'text-ink-muted hover:text-ink'
             }`}
           >
             {option.label}

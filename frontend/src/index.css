@@ -1,17 +1,42 @@
 @import "tailwindcss";
 
-/* Habla Studio design tokens: editorial ink palette, Vice sunset spectrum, and liquid motion physics. */
+/* Single-source-of-truth Habla palette exposed as CSS custom properties and Tailwind v4 utilities. */
+@theme {
+  /* Editorial ink & neutral scale */
+  --color-ink: #09090B;
+  --color-ink-strong: #18181B;
+  --color-ink-body: #27272A;
+  --color-ink-scrollbar: #3F3F46;
+  --color-ink-muted: #52525B;
+  --color-ink-subtle: #6B7280;
+  --color-ink-faint: #71717A;
+  --color-ink-placeholder: #9CA3AF;
+  --color-ink-icon: #A1A1AA;
+  --color-canvas: #FAFAFA;
+  --color-surface: #FFFFFF;
+  --color-surface-soft: #F4F4F5;
+  --color-hairline: #E4E4E7;
+  --color-hairline-strong: #D4D4D8;
+
+  /* Vice sunset accent scale */
+  --color-vice-orange: #FF7A18;
+  --color-vice-orange-deep: #C2410C;
+  --color-vice-orange-ink: #9A3412;
+  --color-vice-orange-dark: #7C2D12;
+  --color-vice-pink: #EC4899;
+  --color-vice-pink-hover: #DB2777;
+  --color-vice-pink-deep: #BE185D;
+  --color-vice-pink-ink: #9D174D;
+  --color-vice-violet: #8B5CF6;
+  --color-vice-violet-deep: #6D28D9;
+}
+
+/* Habla Studio composite tokens: Vice sunset gradients and liquid motion physics. */
 :root {
-  --vice-gradient: linear-gradient(135deg, #FF7A18 0%, #EC4899 52%, #8B5CF6 100%);
-  --vice-gradient-wide: linear-gradient(115deg, #FF7A18 0%, #EC4899 34%, #8B5CF6 68%, #FF7A18 100%);
-  --vice-brand-ink: linear-gradient(118deg, #09090B 10%, #27272A 38%, #EC4899 76%, #8B5CF6 100%);
+  --vice-gradient: linear-gradient(135deg, var(--color-vice-orange) 0%, var(--color-vice-pink) 52%, var(--color-vice-violet) 100%);
+  --vice-gradient-wide: linear-gradient(115deg, var(--color-vice-orange) 0%, var(--color-vice-pink) 34%, var(--color-vice-violet) 68%, var(--color-vice-orange) 100%);
+  --vice-brand-ink: linear-gradient(118deg, var(--color-ink) 10%, var(--color-ink-body) 38%, var(--color-vice-pink) 76%, var(--color-vice-violet) 100%);
   --vice-glow-soft: radial-gradient(circle at 50% 50%, rgba(236, 72, 153, 0.16), rgba(255, 122, 24, 0.08) 45%, transparent 72%);
-  --ink-black: #09090B;
-  --ink-graphite: #18181B;
-  --ink-muted: #52525B;
-  --ink-subtle: #6B7280;
-  --canvas-bg: #FAFAFA;
-  --surface-hairline: #E4E4E7;
   --ease-studio: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-droplet: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -20,7 +45,7 @@
   html {
     min-height: 100%;
     scrollbar-width: thin;
-    scrollbar-color: #27272A transparent;
+    scrollbar-color: var(--color-ink-body) transparent;
   }
 
   html::-webkit-scrollbar {
@@ -33,7 +58,7 @@
   }
 
   html::-webkit-scrollbar-thumb {
-    background: linear-gradient(180deg, #3F3F46 0%, #18181B 100%);
+    background: linear-gradient(180deg, var(--color-ink-scrollbar) 0%, var(--color-ink-strong) 100%);
     border-radius: 999px;
     border: 2px solid transparent;
     background-clip: padding-box;
@@ -48,8 +73,8 @@
   body {
     min-height: 100vh;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: var(--canvas-bg);
-    color: var(--ink-black);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
     overflow-x: hidden;
   }
 
@@ -75,7 +100,7 @@
   font-family: 'Kaushan Script', 'Space Grotesk', cursive;
   background-image: var(--vice-brand-ink);
   background-size: 160% 100%;
-  background-position: 0% 50%;
+  background-position: 0 50%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -161,8 +186,8 @@
 /* Architectural Studio Shell — sharp ink framing with subtle depth, avoiding glassmorphism */
 .studio-frame {
   position: relative;
-  background-color: #FFFFFF;
-  border: 1px solid var(--surface-hairline);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-hairline);
   border-radius: 18px;
   box-shadow:
     0 1px 2px rgba(9, 9, 11, 0.04),
@@ -213,8 +238,8 @@
   overflow: hidden;
   isolation: isolate;
   border-radius: 12px;
-  background-color: var(--ink-black);
-  color: #FFFFFF;
+  background-color: var(--color-ink);
+  color: var(--color-surface);
   font-weight: 500;
   transition:
     transform 240ms var(--ease-droplet),
@@ -261,9 +286,9 @@
 /* Universal secondary button — identical radius, hairline ink border, and subtle Vice hover glow */
 .studio-btn-secondary {
   border-radius: 12px;
-  border: 1px solid var(--surface-hairline);
-  background-color: #FFFFFF;
-  color: var(--ink-muted);
+  border: 1px solid var(--color-hairline);
+  background-color: var(--color-surface);
+  color: var(--color-ink-muted);
   font-weight: 500;
   transition:
     transform 220ms var(--ease-studio),
@@ -275,8 +300,8 @@
 
 .studio-btn-secondary:not(:disabled):hover {
   transform: translateY(-1px);
-  border-color: var(--ink-graphite);
-  color: var(--ink-black);
+  border-color: var(--color-ink-strong);
+  color: var(--color-ink);
   box-shadow:
     0 6px 16px -12px rgba(9, 9, 11, 0.26),
     0 4px 12px -10px rgba(236, 72, 153, 0.2);
@@ -295,8 +320,8 @@
 .studio-btn-danger {
   border-radius: 12px;
   border: 1px solid rgba(236, 72, 153, 0.35);
-  background-color: #FFFFFF;
-  color: #BE185D;
+  background-color: var(--color-surface);
+  color: var(--color-vice-pink-deep);
   font-weight: 500;
   transition:
     transform 220ms var(--ease-studio),
@@ -307,7 +332,7 @@
 
 .studio-btn-danger:not(:disabled):hover {
   transform: translateY(-1px);
-  border-color: #EC4899;
+  border-color: var(--color-vice-pink);
   background-color: rgba(236, 72, 153, 0.06);
   box-shadow: 0 6px 16px -10px rgba(236, 72, 153, 0.32);
 }
@@ -323,9 +348,9 @@
 
 /* Unified obsidian access capsule in navbar and floating SoundDock */
 .studio-access-capsule {
-  background-color: #09090B;
-  color: #FFFFFF;
-  border: 1px solid #27272A;
+  background-color: var(--color-ink);
+  color: var(--color-surface);
+  border: 1px solid var(--color-ink-body);
   transition:
     transform 220ms var(--ease-studio),
     border-color 220ms var(--ease-studio),
@@ -345,7 +370,7 @@
   display: inline-block;
   width: 1px;
   height: 17px;
-  background: linear-gradient(to bottom, transparent, #D4D4D8 26%, #D4D4D8 74%, transparent);
+  background: linear-gradient(to bottom, transparent, var(--color-hairline-strong) 26%, var(--color-hairline-strong) 74%, transparent);
   transform: rotate(22deg);
   flex-shrink: 0;
 }
@@ -374,7 +399,7 @@
 }
 
 .studio-nav-tab:hover {
-  color: var(--ink-black);
+  color: var(--color-ink);
   transform: translateY(-0.5px);
 }
 
@@ -384,7 +409,7 @@
 }
 
 .studio-nav-tab[data-active='true'] {
-  color: var(--ink-black);
+  color: var(--color-ink);
 }
 
 .studio-nav-tab[data-active='true']::after {
@@ -429,7 +454,7 @@
   width: 24px;
   height: 24px;
   border-radius: 9999px;
-  border: 1.5px solid rgba(9, 9, 11, 0.52);
+  border: 2px solid rgba(9, 9, 11, 0.52);
   pointer-events: none;
   z-index: 100;
   opacity: 0;
@@ -457,7 +482,7 @@
 .studio-cursor-ring[data-pressed='true'] {
   width: 19px;
   height: 19px;
-  border-color: #FF7A18;
+  border-color: var(--color-vice-orange);
   background-color: rgba(255, 122, 24, 0.14);
 }
 
@@ -466,7 +491,7 @@
   height: 20px;
   border-radius: 2px;
   border-color: transparent;
-  background-color: #09090B;
+  background-color: var(--color-ink);
 }
 
 .studio-cursor-aura {
@@ -497,7 +522,7 @@
 /* Custom studio scrollbar matching obsidian + Vice sunset identity */
 .studio-scroll {
   scrollbar-width: thin;
-  scrollbar-color: #27272A transparent;
+  scrollbar-color: var(--color-ink-body) transparent;
 }
 
 .studio-scroll::-webkit-scrollbar {
@@ -511,7 +536,7 @@
 }
 
 .studio-scroll::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, #3F3F46 0%, #18181B 100%);
+  background: linear-gradient(180deg, var(--color-ink-scrollbar) 0%, var(--color-ink-strong) 100%);
   border-radius: 999px;
   border: 2px solid transparent;
   background-clip: padding-box;
@@ -550,7 +575,7 @@
 .studio-meta-badge {
   border: 1px solid transparent;
   background-image:
-    linear-gradient(#FFFFFF, #FFFFFF),
+    linear-gradient(var(--color-surface), var(--color-surface)),
     var(--vice-gradient-wide);
   background-origin: padding-box, border-box;
   background-clip: padding-box, border-box;
@@ -673,7 +698,7 @@
 
 @keyframes vice-sheen {
   0%, 100% {
-    background-position: 0% 50%;
+    background-position: 0 50%;
   }
   50% {
     background-position: 100% 50%;

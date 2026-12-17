@@ -296,15 +296,15 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
       {/* Open editorial header directly over static background pattern */}
       <header className="flex flex-col items-center space-y-2 text-center md:items-start md:text-left">
         <div className="flex w-full flex-wrap items-center justify-center gap-2 md:justify-between">
-          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6B7280] sm:text-[11px]">
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-subtle sm:text-[11px]">
             TWOJA BAZA MATERIAŁÓW
           </span>
           <StudioMetaBadge label="KATALOG" value={`${topics.length} TEMATÓW`} />
         </div>
-        <h1 className="font-display text-xl font-bold tracking-tight text-[#09090B] sm:text-3xl">
+        <h1 className="font-display text-xl font-bold tracking-tight text-ink sm:text-3xl">
           Notatki PDF i Twój zakres nauki
         </h1>
-        <div className="h-[2px] w-16 rounded-full vice-gradient-flow" aria-hidden="true" />
+        <div className="h-0.5 w-16 rounded-full vice-gradient-flow" aria-hidden="true" />
       </header>
 
       {/* Standalone grainy-aurora PDF dropzone & live background import progress card */}
@@ -313,10 +313,10 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
 
         <div className="relative z-10 flex flex-col items-center gap-4 text-center lg:flex-row lg:items-center lg:justify-between lg:text-left">
           <div className="max-w-lg space-y-1">
-            <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6B7280]">
+            <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-subtle">
               DODAJ NOWE NOTATKI
             </div>
-            <p className="text-[13px] leading-relaxed text-[#52525B] sm:text-sm">
+            <p className="text-[13px] leading-relaxed text-ink-muted sm:text-sm">
               Wrzuć swoje notatki w PDF (do 15 MB). Habla rozłoży plik na tematy, poprawi literówki z ręcznych zapisków
               i dopisze je do programu - dzięki temu Lucia rozmawia i odpytuje Cię dokładnie z tego, co już znasz.
             </p>
@@ -329,19 +329,19 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
             }}
             onDragLeave={() => setIsDragging(false)}
             onDrop={handleDrop}
-            className={`flex w-full flex-col items-center justify-between gap-3 rounded-xl border-2 border-dashed px-4 py-3.5 transition-colors sm:flex-row lg:w-auto lg:min-w-[380px] ${
+            className={`flex w-full flex-col items-center justify-between gap-3 rounded-xl border-2 border-dashed px-4 py-3.5 transition-colors sm:flex-row lg:w-auto lg:min-w-95 ${
               isDragging
-                ? 'border-[#EC4899] bg-[#EC4899]/5'
-                : 'border-[#E4E4E7] bg-white/85 hover:border-[#D4D4D8]'
+                ? 'border-vice-pink bg-vice-pink/5'
+                : 'border-hairline bg-white/85 hover:border-hairline-strong'
             }`}
           >
             <div className="flex items-center gap-2.5 text-left">
-              <UploadCloud className="h-5 w-5 shrink-0 text-[#52525B]" />
+              <UploadCloud className="h-5 w-5 shrink-0 text-ink-muted" />
               <div>
-                <div className="text-xs font-semibold text-[#09090B]">
+                <div className="text-xs font-semibold text-ink">
                   {hasFinePointer ? 'Upuść plik PDF tutaj' : 'Wybierz plik PDF z urządzenia'}
                 </div>
-                <div className="font-mono text-[10px] uppercase tracking-wider text-[#6B7280]">MAX 15 MB</div>
+                <div className="font-mono text-[10px] uppercase tracking-wider text-ink-subtle">MAX 15 MB</div>
               </div>
             </div>
 
@@ -369,31 +369,31 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
 
         {/* Live background job progress strip */}
         {activeJob && (
-          <div className="studio-enter relative z-10 mt-4 rounded-xl border border-[#E4E4E7] bg-white/95 px-4 py-3">
+          <div className="studio-enter relative z-10 mt-4 rounded-xl border border-hairline bg-white/95 px-4 py-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="inline-flex items-center gap-2 font-medium text-[#09090B]">
-                {isJobRunning && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#EC4899]" />}
-                {activeJob.status === 'Completed' && <CheckCircle2 className="h-3.5 w-3.5 text-[#8B5CF6]" />}
-                {activeJob.status === 'Failed' && <AlertCircle className="h-3.5 w-3.5 text-[#EC4899]" />}
+              <div className="inline-flex items-center gap-2 font-medium text-ink">
+                {isJobRunning && <Loader2 className="h-3.5 w-3.5 animate-spin text-vice-pink" />}
+                {activeJob.status === 'Completed' && <CheckCircle2 className="h-3.5 w-3.5 text-vice-violet" />}
+                {activeJob.status === 'Failed' && <AlertCircle className="h-3.5 w-3.5 text-vice-pink" />}
                 <span>
                   <AnimatedEllipsisText text={formatJobHeadline(activeJob)} />
                 </span>
               </div>
 
-              <span className="font-mono text-[11px] font-semibold text-[#09090B]">{progressPercent}%</span>
+              <span className="font-mono text-[11px] font-semibold text-ink">{progressPercent}%</span>
             </div>
 
-            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#E4E4E7]">
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-hairline">
               <div
                 className={`h-full transition-all duration-500 ${
-                  activeJob.status === 'Failed' ? 'bg-[#EC4899]' : 'vice-gradient-flow'
+                  activeJob.status === 'Failed' ? 'bg-vice-pink' : 'vice-gradient-flow'
                 }`}
                 style={{ width: `${progressPercent}%` }}
               />
             </div>
 
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-              <span className={isRetryNotice ? 'font-medium text-[#C2410C]' : 'text-[#52525B]'}>
+              <span className={isRetryNotice ? 'font-medium text-vice-orange-deep' : 'text-ink-muted'}>
                 <AnimatedEllipsisText
                   text={
                     activeJob.statusMessage ??
@@ -401,7 +401,7 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
                   }
                 />
               </span>
-              <span className="font-mono text-[#6B7280]">
+              <span className="font-mono text-ink-subtle">
                 Zapisano: {activeJob.importedTopicsCount}
                 {activeJob.skippedTopicsCount > 0 ? ` • Pominięto: ${activeJob.skippedTopicsCount}` : ''}
               </span>
@@ -430,27 +430,27 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
                   onClick={() => toggleGroup(group)}
                   className="relative z-10 flex min-w-0 flex-1 items-center gap-2.5 text-left sm:gap-3"
                 >
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] text-[#09090B]">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-hairline bg-canvas text-ink">
                     <FolderOpen className="h-4 w-4" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                      <span className="truncate font-display text-sm font-bold text-[#09090B]">{group.sourceName}</span>
+                      <span className="truncate font-display text-sm font-bold text-ink">{group.sourceName}</span>
                       {group.levels.map((level) => (
                         <span
                           key={level}
-                          className="shrink-0 rounded border border-[#E4E4E7] bg-[#FAFAFA] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#09090B]"
+                          className="shrink-0 rounded border border-hairline bg-canvas px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink"
                         >
                           {level}
                         </span>
                       ))}
                       {!group.isDemoSeed && (
-                        <span className="hidden shrink-0 rounded-full bg-[#09090B] px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-white sm:inline-flex">
+                        <span className="hidden shrink-0 rounded-full bg-ink px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-white sm:inline-flex">
                           Właściciel
                         </span>
                       )}
                     </div>
-                    <div className="mt-0.5 font-mono text-[11px] text-[#6B7280]">
+                    <div className="mt-0.5 font-mono text-[11px] text-ink-subtle">
                       {group.topics.length} tematów · {group.totalVocabulary} zwrotów
                       <span className="hidden sm:inline"> łącznie</span>
                     </div>
@@ -485,7 +485,7 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
                         type="button"
                         onClick={() => void handleConfirmDeleteSource(group.sourceName)}
                         disabled={isDeletingGroup}
-                        className="inline-flex items-center gap-1 rounded-xl bg-[#EC4899] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#DB2777] disabled:opacity-45"
+                        className="inline-flex items-center gap-1 rounded-xl bg-vice-pink px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-vice-pink-hover disabled:opacity-45"
                       >
                         {isDeletingGroup && <Loader2 className="h-3 w-3 animate-spin" />}
                         <span>Potwierdź ({group.topics.length})</span>
@@ -515,14 +515,14 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
 
               {/* Mobile-friendly full-width inline delete confirmation strip for file group */}
               {!group.isDemoSeed && isConfirmingGroup && (
-                <div className="studio-enter flex items-center justify-between gap-2 border-t border-[#F4F4F5] bg-[#FAFAFA] px-3.5 py-2.5 sm:hidden">
-                  <span className="text-xs font-medium text-[#52525B]">Usunąć całą grupę ({group.topics.length})?</span>
+                <div className="studio-enter flex items-center justify-between gap-2 border-t border-surface-soft bg-canvas px-3.5 py-2.5 sm:hidden">
+                  <span className="text-xs font-medium text-ink-muted">Usunąć całą grupę ({group.topics.length})?</span>
                   <div className="inline-flex shrink-0 items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => void handleConfirmDeleteSource(group.sourceName)}
                       disabled={isDeletingGroup}
-                      className="inline-flex items-center gap-1 rounded-xl bg-[#EC4899] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#DB2777] disabled:opacity-45"
+                      className="inline-flex items-center gap-1 rounded-xl bg-vice-pink px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-vice-pink-hover disabled:opacity-45"
                     >
                       {isDeletingGroup && <Loader2 className="h-3 w-3 animate-spin" />}
                       <span>Potwierdź</span>
@@ -539,27 +539,27 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
               )}
 
               <CollapsibleSection isOpen={expanded} showBottomFade>
-                <div className="divide-y divide-[#F4F4F5] border-t border-[#E4E4E7] bg-[#FAFAFA]/40">
+                <div className="divide-y divide-surface-soft border-t border-hairline bg-canvas/40">
                   {visibleTopics.map((topic) => {
                     const isTopicExpanded = expandedTopicId === topic.id;
                     const isConfirming = confirmDeleteId === topic.id;
 
                     return (
                       <div key={topic.id} className="bg-white/95">
-                        <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 transition-colors hover:bg-[#FAFAFA] sm:gap-3 sm:px-5">
+                        <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 transition-colors hover:bg-canvas sm:gap-3 sm:px-5">
                           <button
                             type="button"
                             onClick={() => setExpandedTopicId(isTopicExpanded ? null : topic.id)}
                             className="flex min-w-0 flex-1 items-center gap-2.5 text-left sm:gap-3"
                           >
-                            <span className="shrink-0 rounded border border-[#E4E4E7] bg-[#FAFAFA] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#18181B]">
+                            <span className="shrink-0 rounded border border-hairline bg-canvas px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-strong">
                               {topic.level}
                             </span>
                             <div className="min-w-0 flex-1">
-                              <div className="truncate text-sm font-medium text-[#09090B] sm:whitespace-normal">
+                              <div className="truncate text-sm font-medium text-ink sm:whitespace-normal">
                                 {topic.title}
                               </div>
-                              <div className="mt-0.5 font-mono text-[11px] text-[#6B7280]">
+                              <div className="mt-0.5 font-mono text-[11px] text-ink-subtle">
                                 {topic.grammarFocus.length} gramatyka · {topic.vocabulary.length} zwrotów
                               </div>
                             </div>
@@ -573,7 +573,7 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
                                     type="button"
                                     onClick={() => void handleConfirmDeleteTopic(topic)}
                                     disabled={deletingId === topic.id}
-                                    className="inline-flex items-center gap-1 rounded-xl bg-[#EC4899] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#DB2777] disabled:opacity-45"
+                                    className="inline-flex items-center gap-1 rounded-xl bg-vice-pink px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-vice-pink-hover disabled:opacity-45"
                                   >
                                     {deletingId === topic.id && <Loader2 className="h-3 w-3 animate-spin" />}
                                     <span>Potwierdź</span>
@@ -623,16 +623,16 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
                         </div>
 
                         <CollapsibleSection isOpen={isTopicExpanded} showBottomFade>
-                          <div className="space-y-4 border-t border-[#E4E4E7] bg-[#FAFAFA] px-5 py-4 pb-5">
+                          <div className="space-y-4 border-t border-hairline bg-canvas px-5 py-4 pb-5">
                             <div>
-                              <div className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B7280]">
+                              <div className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
                                 ZAKRES GRAMATYCZNY
                               </div>
                               <div className="flex flex-wrap gap-1.5">
                                 {topic.grammarFocus.map((grammar, idx) => (
                                   <span
                                     key={idx}
-                                    className="rounded-lg border border-[#E4E4E7] bg-white px-2.5 py-1 text-xs font-medium text-[#09090B]"
+                                    className="rounded-lg border border-hairline bg-white px-2.5 py-1 text-xs font-medium text-ink"
                                   >
                                     {grammar}
                                   </span>
@@ -641,17 +641,17 @@ export function TopicsPage({ topics, isActive, onRefreshTopics, onNotify }: Topi
                             </div>
 
                             <div>
-                              <div className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B7280]">
+                              <div className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
                                 SŁOWNICTWO I ZWROTY ({topic.vocabulary.length})
                               </div>
                               <div className="grid gap-1.5 sm:grid-cols-2">
                                 {topic.vocabulary.map((item, idx) => (
                                   <div
                                     key={idx}
-                                    className="flex items-center justify-between gap-2 rounded-lg border border-[#E4E4E7] bg-white px-3 py-2 text-xs"
+                                    className="flex items-center justify-between gap-2 rounded-lg border border-hairline bg-white px-3 py-2 text-xs"
                                   >
-                                    <span className="font-medium text-[#09090B]">{item.es}</span>
-                                    <span className="text-right text-[#6B7280]">{item.pl}</span>
+                                    <span className="font-medium text-ink">{item.es}</span>
+                                    <span className="text-right text-ink-subtle">{item.pl}</span>
                                   </div>
                                 ))}
                               </div>

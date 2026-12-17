@@ -1,6 +1,6 @@
 // Shared single-element audio playback manager with mobile Safari autoplay unlock and live AnalyserNode metering.
 
-export interface PlaybackCallbacks {
+interface PlaybackCallbacks {
   playbackRate?: number;
   onStart?: () => void;
   onLevel?: (level: number) => void;

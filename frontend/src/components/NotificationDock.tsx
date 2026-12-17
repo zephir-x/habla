@@ -25,7 +25,7 @@ export function NotificationDock({ notifications, onDismiss }: NotificationDockP
 
   return (
     <div
-      className="pointer-events-none fixed top-[102px] left-1/2 z-40 flex w-[calc(100%-1.75rem)] max-w-xl -translate-x-1/2 flex-col items-center gap-2 md:top-[70px]"
+      className="pointer-events-none fixed top-25.5 left-1/2 z-40 flex w-[calc(100%-1.75rem)] max-w-xl -translate-x-1/2 flex-col items-center gap-2 md:top-17.5"
       role="region"
       aria-live="polite"
       aria-label={lang === 'en' ? 'App notifications' : 'Powiadomienia aplikacji'}
@@ -33,26 +33,26 @@ export function NotificationDock({ notifications, onDismiss }: NotificationDockP
       {notifications.map((item) => {
         const accentClass =
           item.variant === 'error'
-            ? 'bg-[#EC4899]'
+            ? 'bg-vice-pink'
             : item.variant === 'warning'
-              ? 'bg-[#FF7A18]'
+              ? 'bg-vice-orange'
               : item.variant === 'success'
                 ? 'vice-gradient-bg'
-                : 'bg-[#18181B]';
+                : 'bg-ink-strong';
 
         const iconColor =
           item.variant === 'error'
-            ? 'text-[#EC4899]'
+            ? 'text-vice-pink'
             : item.variant === 'warning'
-              ? 'text-[#FF7A18]'
+              ? 'text-vice-orange'
               : item.variant === 'success'
-                ? 'text-[#8B5CF6]'
-                : 'text-[#18181B]';
+                ? 'text-vice-violet'
+                : 'text-ink-strong';
 
         return (
           <div
             key={item.id}
-            className="studio-toast-enter pointer-events-auto relative w-full overflow-hidden rounded-xl border border-[#D4D4D8] bg-white/95 shadow-[0_14px_34px_-14px_rgba(9,9,11,0.32)]"
+            className="studio-toast-enter pointer-events-auto relative w-full overflow-hidden rounded-xl border border-hairline-strong bg-white/95 shadow-[0_14px_34px_-14px_rgba(9,9,11,0.32)]"
           >
             <div className={`absolute top-0 bottom-0 left-0 w-1 ${accentClass}`} aria-hidden="true" />
 
@@ -67,7 +67,7 @@ export function NotificationDock({ notifications, onDismiss }: NotificationDockP
                 )}
               </div>
 
-              <p className="flex-1 text-xs leading-relaxed font-medium text-[#09090B] sm:text-[13px]">
+              <p className="flex-1 text-xs leading-relaxed font-medium text-ink sm:text-[13px]">
                 <AnimatedEllipsisText text={item.message} />
               </p>
 
@@ -75,14 +75,14 @@ export function NotificationDock({ notifications, onDismiss }: NotificationDockP
                 type="button"
                 onClick={() => onDismiss(item.id)}
                 aria-label={lang === 'en' ? 'Dismiss notice' : 'Zamknij komunikat'}
-                className="shrink-0 rounded-lg p-1 text-[#6B7280] transition-colors hover:bg-[#F4F4F5] hover:text-[#09090B]"
+                className="shrink-0 rounded-lg p-1 text-ink-subtle transition-colors hover:bg-surface-soft hover:text-ink"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
 
             {item.durationMs > 0 && (
-              <div className="h-[2px] w-full bg-[#F4F4F5]">
+              <div className="h-0.5 w-full bg-surface-soft">
                 <div
                   className={`h-full animate-toast-timer ${accentClass}`}
                   style={{ animationDuration: `${item.durationMs}ms` }}

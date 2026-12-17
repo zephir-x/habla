@@ -20,6 +20,7 @@ RUN dotnet publish backend/Habla.Api.csproj -c Release -o /app/publish --no-rest
 
 # Stage 3: Minimal ASP.NET Core runtime serving API and SPA static files from wwwroot.
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS final
+ARG APP_UID=1654
 WORKDIR /app
 
 ENV ASPNETCORE_HTTP_PORTS=8080 \

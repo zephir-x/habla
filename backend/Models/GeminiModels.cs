@@ -1,3 +1,6 @@
+// DTOs serialized/deserialized via System.Text.Json for Gemini structured outputs.
+// ReSharper disable ClassNeverInstantiated.Global
+
 namespace Habla.Api.Models;
 
 // Selects Gemini model tier and thinking budget based on pipeline task.
@@ -57,7 +60,7 @@ public sealed class GeminiInputPart
         return new GeminiInputPart(null, sanitizedMimeType, Convert.ToBase64String(audioBytes));
     }
 
-    public static string SanitizeAudioMimeType(string rawMimeType)
+    private static string SanitizeAudioMimeType(string rawMimeType)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(rawMimeType);
 

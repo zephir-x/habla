@@ -128,14 +128,14 @@ export function WeakSpotsPage({ isActive, onNotify }: WeakSpotsPageProps) {
       {/* Open editorial header directly over static background pattern with gliding segmented filter */}
       <header className="flex flex-col items-center justify-between gap-4 text-center md:flex-row md:items-end md:text-left">
         <div className="flex max-w-xl flex-col items-center space-y-2 md:items-start">
-          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6B7280] sm:text-[11px]">
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-subtle sm:text-[11px]">
             LISTA DO DOPRACOWANIA
           </div>
-          <h1 className="font-display text-xl font-bold tracking-tight text-[#09090B] sm:text-3xl">
+          <h1 className="font-display text-xl font-bold tracking-tight text-ink sm:text-3xl">
             Na czym najczęściej się wykładasz
           </h1>
-          <div className="h-[2px] w-16 rounded-full vice-gradient-flow" aria-hidden="true" />
-          <p className="pt-0.5 text-xs leading-relaxed text-[#52525B]">
+          <div className="h-0.5 w-16 rounded-full vice-gradient-flow" aria-hidden="true" />
+          <p className="pt-0.5 text-xs leading-relaxed text-ink-muted">
             Potknięcia wyłapane w Rozmowie i Treningu lądują tutaj automatycznie, żeby Lucia mogła sprytnie podrzucać
             je w kolejnych sesjach. Dwie dobre odpowiedzi z rzędu w Treningu i wpis sam przeskakuje do opanowanych.
           </p>
@@ -147,16 +147,16 @@ export function WeakSpotsPage({ isActive, onNotify }: WeakSpotsPageProps) {
       {/* Open-canvas paginated weak spots cards */}
       <section>
         {loading ? (
-          <div className="studio-frame flex min-h-[200px] items-center justify-center gap-2 text-xs text-[#6B7280]">
-            <Loader2 className="h-4 w-4 animate-spin text-[#EC4899]" />
+          <div className="studio-frame flex min-h-50 items-center justify-center gap-2 text-xs text-ink-subtle">
+            <Loader2 className="h-4 w-4 animate-spin text-vice-pink" />
             <span className="font-mono uppercase tracking-[0.14em]">
               <AnimatedEllipsisText text="Ładowanie słabych punktów..." />
             </span>
           </div>
         ) : paginatedItems.length === 0 ? (
-          <div className="studio-frame flex min-h-[200px] flex-col items-center justify-center p-8 text-center">
-            <p className="font-display text-sm font-semibold text-[#09090B]">Czyste konto w tej zakładce</p>
-            <p className="mt-1 max-w-sm text-xs leading-relaxed text-[#6B7280]">
+          <div className="studio-frame flex min-h-50 flex-col items-center justify-center p-8 text-center">
+            <p className="font-display text-sm font-semibold text-ink">Czyste konto w tej zakładce</p>
+            <p className="mt-1 max-w-sm text-xs leading-relaxed text-ink-subtle">
               Gdy przytrafi się potknięcie w Rozmowie albo Treningu, zapisze się tutaj automatycznie - nie trzeba nic
               dodawać ręcznie.
             </p>
@@ -171,29 +171,29 @@ export function WeakSpotsPage({ isActive, onNotify }: WeakSpotsPageProps) {
                 <LiquidInkBackdrop subtle />
                 <div className="relative z-10 w-full space-y-2">
                   <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-                    <span className="rounded border border-[#E4E4E7] bg-[#FAFAFA] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#18181B]">
+                    <span className="rounded border border-hairline bg-canvas px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-strong">
                       {CATEGORY_LABELS[item.category] ?? item.category}
                     </span>
-                    <span className="font-mono text-[11px] text-[#6B7280]">
-                      Błędów: <strong className="text-[#09090B]">{item.errorCount}</strong>
+                    <span className="font-mono text-[11px] text-ink-subtle">
+                      Błędów: <strong className="text-ink">{item.errorCount}</strong>
                     </span>
-                    <span className="font-mono text-[11px] text-[#6B7280]">
-                      Seria: <strong className="text-[#09090B]">{item.correctStreak} / 2</strong>
+                    <span className="font-mono text-[11px] text-ink-subtle">
+                      Seria: <strong className="text-ink">{item.correctStreak} / 2</strong>
                     </span>
                     {item.mastered && (
-                      <span className="rounded-full border border-[#8B5CF6]/35 bg-[#8B5CF6]/[0.08] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#6D28D9]">
+                      <span className="rounded-full border border-vice-violet/35 bg-vice-violet/8 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-vice-violet-deep">
                         OPANOWANE
                       </span>
                     )}
                   </div>
 
                   <div className="flex flex-wrap items-baseline justify-center gap-2 text-sm sm:justify-start">
-                    <span className="text-[#BE185D] line-through decoration-[#EC4899]/50">{item.userMistake}</span>
-                    <span className="font-mono text-xs text-[#A1A1AA]">-&gt;</span>
-                    <span className="font-semibold text-[#6D28D9]">{item.correctForm}</span>
+                    <span className="text-vice-pink-deep line-through decoration-vice-pink/50">{item.userMistake}</span>
+                    <span className="font-mono text-xs text-ink-icon">-&gt;</span>
+                    <span className="font-semibold text-vice-violet-deep">{item.correctForm}</span>
                   </div>
 
-                  <p className="text-xs leading-relaxed text-[#52525B]">{item.shortRulePl}</p>
+                  <p className="text-xs leading-relaxed text-ink-muted">{item.shortRulePl}</p>
                 </div>
 
                 <button

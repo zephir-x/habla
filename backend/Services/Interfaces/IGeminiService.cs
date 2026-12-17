@@ -11,8 +11,8 @@ public interface IGeminiService
         string systemInstruction,
         IReadOnlyList<GeminiContentTurn> contents,
         JsonElement responseSchema,
-        CancellationToken ct = default,
-        Action<string>? onStatusUpdate = null);
+        Action<string>? onStatusUpdate = null,
+        CancellationToken ct = default);
 
     Task<TResponse> GenerateStructuredStreamingAsync<TResponse>(
         GeminiTaskProfile profile,

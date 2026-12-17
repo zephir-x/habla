@@ -14,7 +14,7 @@ using Polly.Retry;
 namespace Habla.Api.Services;
 
 // Calls Google Gemini v1beta REST API with SSE streaming, fast secondary-model failover, structured outputs, and latency telemetry.
-public sealed class GeminiService(
+public sealed partial class GeminiService(
     HttpClient httpClient,
     IOptions<GeminiOptions> geminiOptions,
     IQuotaService quotaService,
@@ -44,8 +44,8 @@ public sealed class GeminiService(
         string systemInstruction,
         IReadOnlyList<GeminiContentTurn> contents,
         JsonElement responseSchema,
-        CancellationToken ct = default,
-        Action<string>? onStatusUpdate = null)
+        Action<string>? onStatusUpdate = null,
+        CancellationToken ct = default)
     {
         EnsureConfigured();
 
@@ -141,19 +141,16 @@ public sealed class GeminiService(
                 totalStopwatch.Stop();
                 await quotaService.RecordGeminiCallAsync(ct);
 
-                if (logger.IsEnabled(LogLevel.Information))
-                {
-                    logger.LogInformation(
-                        "Gemini {Profile} completed: model={Model}, streaming={Streaming}, attempts={Attempts}, ttftMs={TtftMs}, totalMs={TotalMs}, promptTok={PromptTok}, outTok={OutTok}",
-                        profile,
-                        currentModel,
-                        streaming,
-                        attempts,
-                        result.TtftMs,
-                        totalStopwatch.ElapsedMilliseconds,
-                        result.PromptTokens,
-                        result.OutputTokens);
-                }
+                LogGeminiCompleted(
+                    logger,
+                    profile,
+                    currentModel,
+                    streaming,
+                    attempts,
+                    result.TtftMs,
+                    totalStopwatch.ElapsedMilliseconds,
+                    result.PromptTokens,
+                    result.OutputTokens);
 
                 return result.Payload;
             }
@@ -168,17 +165,14 @@ public sealed class GeminiService(
                     primaryFailures++;
                 }
 
-                if (logger.IsEnabled(LogLevel.Warning))
-                {
-                    logger.LogWarning(
-                        "Gemini {Profile} transient failure on model={Model} (attempt {Attempt}/{MaxAttempts}, {AttemptMs}ms): {Reason}",
-                        profile,
-                        currentModel,
-                        attempts,
-                        maxTotalAttempts,
-                        attemptStopwatch.ElapsedMilliseconds,
-                        ex.Reason);
-                }
+                LogGeminiTransientFailure(
+                    logger,
+                    profile,
+                    currentModel,
+                    attempts,
+                    maxTotalAttempts,
+                    attemptStopwatch.ElapsedMilliseconds,
+                    ex.Reason);
 
                 if (attempts >= maxTotalAttempts)
                 {
@@ -303,11 +297,7 @@ public sealed class GeminiService(
                         upstreamEx);
                 }
 
-                logger.LogError(
-                    "Gemini API non-retryable error ({StatusCode}) for model {Model}: {Snippet}",
-                    (int)response.StatusCode,
-                    model,
-                    snippet);
+                LogGeminiNonRetryableError(logger, (int)response.StatusCode, model, snippet);
                 throw upstreamEx;
             }
 
@@ -508,7 +498,7 @@ public sealed class GeminiService(
         }
         catch (TimeoutException ex)
         {
-            logger.LogWarning(ex, "Gemini ingestion request timed out for model {Model}", model);
+            LogGeminiIngestionTimeout(logger, ex, model);
             throw new UpstreamApiException(
                 StatusCodes.Status503ServiceUnavailable,
                 "Gemini",
@@ -517,7 +507,7 @@ public sealed class GeminiService(
         }
         catch (HttpRequestException ex)
         {
-            logger.LogError(ex, "Gemini ingestion network error for model {Model}", model);
+            LogGeminiIngestionNetworkError(logger, ex, model);
             throw new UpstreamApiException(
                 StatusCodes.Status503ServiceUnavailable,
                 "Gemini",
@@ -531,11 +521,7 @@ public sealed class GeminiService(
             if (!response.IsSuccessStatusCode)
             {
                 var snippet = rawBody.Length <= 500 ? rawBody : rawBody[..500];
-                logger.LogError(
-                    "Gemini ingestion API error ({StatusCode}) for model {Model}: {Snippet}",
-                    (int)response.StatusCode,
-                    model,
-                    snippet);
+                LogGeminiIngestionApiError(logger, (int)response.StatusCode, model, snippet);
 
                 var mappedStatus = response.StatusCode == HttpStatusCode.TooManyRequests
                     ? StatusCodes.Status429TooManyRequests
@@ -791,4 +777,46 @@ public sealed class GeminiService(
         public string Reason { get; } = reason;
         public UpstreamApiException UpstreamException { get; } = upstreamException;
     }
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Gemini {Profile} completed: model={Model}, streaming={Streaming}, attempts={Attempts}, ttftMs={TtftMs}, totalMs={TotalMs}, promptTok={PromptTok}, outTok={OutTok}")]
+    private static partial void LogGeminiCompleted(
+        ILogger logger,
+        GeminiTaskProfile profile,
+        string model,
+        bool streaming,
+        int attempts,
+        long ttftMs,
+        long totalMs,
+        int? promptTok,
+        int? outTok);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Gemini {Profile} transient failure on model={Model} (attempt {Attempt}/{MaxAttempts}, {AttemptMs}ms): {Reason}")]
+    private static partial void LogGeminiTransientFailure(
+        ILogger logger,
+        GeminiTaskProfile profile,
+        string model,
+        int attempt,
+        int maxAttempts,
+        long attemptMs,
+        string reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Gemini API non-retryable error ({StatusCode}) for model {Model}: {Snippet}")]
+    private static partial void LogGeminiNonRetryableError(ILogger logger, int statusCode, string model, string snippet);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Gemini ingestion request timed out for model {Model}")]
+    private static partial void LogGeminiIngestionTimeout(ILogger logger, Exception ex, string model);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Gemini ingestion network error for model {Model}")]
+    private static partial void LogGeminiIngestionNetworkError(ILogger logger, Exception ex, string model);
+
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Gemini ingestion API error ({StatusCode}) for model {Model}: {Snippet}")]
+    private static partial void LogGeminiIngestionApiError(ILogger logger, int statusCode, string model, string snippet);
 }

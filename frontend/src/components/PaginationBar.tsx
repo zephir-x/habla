@@ -35,7 +35,7 @@ export function PaginationBar({
         compact ? 'px-4 py-3 sm:px-5' : 'px-4 py-2.5 sm:px-6'
       }`}
     >
-      <span className="font-mono text-[11px] text-[#6B7280]">
+      <span className="font-mono text-[11px] text-ink-subtle">
         {t.pagination.range(startItem, endItem, totalItems)}
       </span>
 
@@ -52,7 +52,7 @@ export function PaginationBar({
 
         {visiblePages.map((entry, idx) =>
           entry === 'ellipsis' ? (
-            <span key={`e-${idx}`} className="px-1.5 font-mono text-xs text-[#9CA3AF]">
+            <span key={`e-${idx}`} className="px-1.5 font-mono text-xs text-ink-placeholder">
               /
             </span>
           ) : (

@@ -11,7 +11,7 @@ using Polly.Retry;
 namespace Habla.Api.Services;
 
 // Calls Azure AI Speech REST API directly with XML-escaped SSML payloads using es-ES-ElviraNeural.
-public sealed class AzureTtsService(
+public sealed partial class AzureTtsService(
     HttpClient httpClient,
     IOptions<AzureSpeechOptions> speechOptions,
     IQuotaService quotaService,
@@ -82,7 +82,7 @@ public sealed class AzureTtsService(
         }
         catch (HttpRequestException ex)
         {
-            logger.LogError(ex, "Azure TTS network error in region {Region}", _options.Region);
+            LogTtsNetworkError(logger, ex, _options.Region);
             throw new UpstreamApiException(
                 StatusCodes.Status503ServiceUnavailable,
                 "AzureSpeech",
@@ -96,11 +96,7 @@ public sealed class AzureTtsService(
             {
                 var errorBody = await response.Content.ReadAsStringAsync(ct);
                 var snippet = errorBody.Length <= 400 ? errorBody : errorBody[..400];
-                logger.LogError(
-                    "Azure TTS error ({StatusCode}) in region {Region}: {Snippet}",
-                    (int)response.StatusCode,
-                    _options.Region,
-                    snippet);
+                LogTtsHttpError(logger, (int)response.StatusCode, _options.Region, snippet);
 
                 var mappedStatus = response.StatusCode == HttpStatusCode.TooManyRequests
                     ? StatusCodes.Status429TooManyRequests
@@ -130,4 +126,10 @@ public sealed class AzureTtsService(
     {
         return $"<speak version='1.0' xml:lang='es-ES'><voice xml:lang='es-ES' name='{VoiceName}'><prosody rate='{rate}'>{escapedText}</prosody></voice></speak>";
     }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Azure TTS network error in region {Region}")]
+    private static partial void LogTtsNetworkError(ILogger logger, Exception ex, string region);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Azure TTS error ({StatusCode}) in region {Region}: {Snippet}")]
+    private static partial void LogTtsHttpError(ILogger logger, int statusCode, string region, string snippet);
 }

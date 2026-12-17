@@ -16,13 +16,13 @@ export function LuciaNudgeBubble({ message, centered = false, reserveSpace = tru
 
   return (
     <div
-      className={`mt-2.5 flex min-h-[40px] items-center ${centered ? 'justify-center sm:justify-start' : 'justify-start'}`}
+      className={`mt-2.5 flex min-h-10 items-center ${centered ? 'justify-center sm:justify-start' : 'justify-start'}`}
       role="status"
       aria-live="polite"
     >
       <div
         aria-hidden={!message}
-        className={`inline-flex max-w-full items-center gap-2 rounded-2xl rounded-tl-sm border border-[#EC4899]/35 bg-gradient-to-r from-[#FF7A18]/[0.07] via-[#EC4899]/[0.07] to-[#8B5CF6]/[0.07] px-3.5 py-2 text-left text-xs font-medium text-[#18181B] shadow-[0_8px_20px_-14px_rgba(236,72,153,0.45)] transition-all duration-300 ${
+        className={`inline-flex max-w-full items-center gap-2 rounded-2xl rounded-tl-sm border border-vice-pink/35 bg-linear-to-r from-vice-orange/[0.07] via-vice-pink/[0.07] to-vice-violet/[0.07] px-3.5 py-2 text-left text-xs font-medium text-ink-strong shadow-[0_8px_20px_-14px_rgba(236,72,153,0.45)] transition-all duration-300 ${
           message ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-1 opacity-0 select-none'
         }`}
       >
@@ -55,14 +55,14 @@ export function SessionPaceSummary({ nudgeCount, timerEnabled, centered = false 
         centered ? 'w-full max-w-xl text-left' : ''
       } ${
         isFast
-          ? 'border-[#8B5CF6]/30 bg-[#8B5CF6]/[0.06] text-[#09090B]'
-          : 'border-[#FF7A18]/35 bg-[#FF7A18]/[0.06] text-[#7C2D12]'
+          ? 'border-vice-violet/30 bg-vice-violet/6 text-ink'
+          : 'border-vice-orange/35 bg-vice-orange/6 text-vice-orange-dark'
       }`}
     >
       {isFast ? (
-        <Zap className="mt-0.5 h-4 w-4 shrink-0 text-[#8B5CF6]" />
+        <Zap className="mt-0.5 h-4 w-4 shrink-0 text-vice-violet" />
       ) : (
-        <Timer className="mt-0.5 h-4 w-4 shrink-0 text-[#FF7A18]" />
+        <Timer className="mt-0.5 h-4 w-4 shrink-0 text-vice-orange" />
       )}
       <span>{isFast ? t.nudge.summaryFast : t.nudge.summarySlow(nudgeCount)}</span>
     </div>

@@ -114,8 +114,8 @@ export function App() {
   }, []);
 
   const i18nValue = useMemo(
-    () => ({ lang: effectiveLang, t, setDemoLang }),
-    [effectiveLang, setDemoLang, t],
+    () => ({ lang: effectiveLang, t }),
+    [effectiveLang, t],
   );
 
   const dismissNotification = useCallback((id: string) => {
@@ -227,11 +227,15 @@ export function App() {
     [demoLang, effectiveLang, navigateToTab, notify],
   );
 
+  const hasBootstrappedRef = useRef(false);
+
   useEffect(() => {
+    if (hasBootstrappedRef.current) {
+      return;
+    }
+    hasBootstrappedRef.current = true;
     void bootstrap();
-    // Run initial bootstrap once on mount; demo language switches refresh topics cleanly below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [bootstrap]);
 
   const handleToggleDemoLang = async () => {
     if (auth.isOwner) {
@@ -291,7 +295,7 @@ export function App() {
         />
 
         {/* Sticky editorial studio navbar with handwritten brand wordmark and diagonal-slash tab dividers */}
-        <header className="sticky top-0 z-30 border-b border-[#E4E4E7] bg-white">
+        <header className="sticky top-0 z-30 border-b border-hairline bg-white">
           <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-2 px-3.5 py-2 sm:gap-3 sm:px-6 sm:py-2.5">
             {/* Brand lockup */}
             <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
@@ -319,9 +323,9 @@ export function App() {
                       type="button"
                       data-active={isActive}
                       onClick={() => handleTabChange(item.id)}
-                      className="studio-nav-tab inline-flex shrink-0 items-center gap-1.5 px-3 py-2 text-[13px] font-medium text-[#6B7280]"
+                      className="studio-nav-tab inline-flex shrink-0 items-center gap-1.5 px-3 py-2 text-[13px] font-medium text-ink-subtle"
                     >
-                      <Icon className={`h-3.5 w-3.5 ${isActive ? 'text-[#EC4899]' : ''}`} />
+                      <Icon className={`h-3.5 w-3.5 ${isActive ? 'text-vice-pink' : ''}`} />
                       <span>{t.nav[item.labelKey]}</span>
                     </button>
                   </Fragment>
@@ -342,7 +346,7 @@ export function App() {
                     </span>
                   </div>
                   <span
-                    className="mx-0.5 inline-block h-3.5 w-px shrink-0 rotate-[22deg] bg-gradient-to-b from-transparent via-zinc-500 to-transparent sm:h-4"
+                    className="mx-0.5 inline-block h-3.5 w-px shrink-0 rotate-22 bg-linear-to-b from-transparent via-zinc-500 to-transparent sm:h-4"
                     aria-hidden="true"
                   />
                   <button
@@ -350,7 +354,7 @@ export function App() {
                     onClick={() => void handleLogout()}
                     title={t.nav.logoutTitle}
                     aria-label={t.nav.logoutTitle}
-                    className="inline-flex h-full items-center justify-center px-2.5 text-zinc-400 transition-all duration-200 hover:scale-110 hover:text-[#EC4899] active:scale-95"
+                    className="inline-flex h-full items-center justify-center px-2.5 text-zinc-400 transition-all duration-200 hover:scale-110 hover:text-vice-pink active:scale-95"
                   >
                     <LogOut className="h-3.5 w-3.5" />
                   </button>
@@ -390,7 +394,7 @@ export function App() {
                     </span>
                   </button>
                   <span
-                    className="mx-0.5 inline-block h-3.5 w-px shrink-0 rotate-[22deg] bg-gradient-to-b from-transparent via-zinc-500 to-transparent sm:h-4"
+                    className="mx-0.5 inline-block h-3.5 w-px shrink-0 rotate-22 bg-linear-to-b from-transparent via-zinc-500 to-transparent sm:h-4"
                     aria-hidden="true"
                   />
                   <button
@@ -399,7 +403,7 @@ export function App() {
                     className="group inline-flex h-full items-center gap-1.5 pr-3 pl-2 font-mono text-[10px] font-medium tracking-wide text-zinc-200 transition-colors duration-200 hover:text-white sm:gap-2 sm:pr-3.5 sm:pl-2.5 sm:text-[11px]"
                     title={t.nav.demoUnlockTitle}
                   >
-                    <Lock className="h-3 w-3 shrink-0 text-[#EC4899] transition-all duration-200 group-hover:scale-110 group-hover:text-[#FF7A18]" />
+                    <Lock className="h-3 w-3 shrink-0 text-vice-pink transition-all duration-200 group-hover:scale-110 group-hover:text-vice-orange" />
                     <span className="hidden sm:inline">
                       {auth.sandboxAvailable
                         ? t.nav.demoTurns(auth.sandboxRemainingTurns, auth.sandboxMaxTurns)
@@ -418,7 +422,7 @@ export function App() {
 
           {/* Centered mobile diagonal-slash navigation row with hidden horizontal scrollbar */}
           <nav
-            className="no-scrollbar mx-auto w-full max-w-5xl overflow-x-auto border-t border-[#F4F4F5] px-1.5 md:hidden"
+            className="no-scrollbar mx-auto w-full max-w-5xl overflow-x-auto border-t border-surface-soft px-1.5 md:hidden"
             aria-label={t.nav.appModesMobileAria}
           >
             <div className="mx-auto flex w-max min-w-full items-center justify-center gap-0.5 px-1.5">
@@ -432,9 +436,9 @@ export function App() {
                       type="button"
                       data-active={isActive}
                       onClick={() => handleTabChange(item.id)}
-                      className="studio-nav-tab inline-flex shrink-0 items-center gap-1.5 px-2 py-2.5 text-xs font-medium text-[#6B7280] sm:px-2.5"
+                      className="studio-nav-tab inline-flex shrink-0 items-center gap-1.5 px-2 py-2.5 text-xs font-medium text-ink-subtle sm:px-2.5"
                     >
-                      <Icon className={`h-3.5 w-3.5 ${isActive ? 'text-[#EC4899]' : ''}`} />
+                      <Icon className={`h-3.5 w-3.5 ${isActive ? 'text-vice-pink' : ''}`} />
                       <span>{t.nav[item.labelKey]}</span>
                     </button>
                   </Fragment>
@@ -450,8 +454,8 @@ export function App() {
         {/* Unified open-canvas workspace with natural full-page scrolling */}
         <main className="mx-auto w-full max-w-5xl flex-1 px-3.5 pt-4 pb-10 sm:px-6 sm:pt-6 sm:pb-16">
           {loadingBootstrap ? (
-            <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-xs text-[#6B7280]">
-              <span className="h-9 w-9 animate-spin rounded-full border-2 border-[#E4E4E7] border-t-[#EC4899]" />
+            <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-xs text-ink-subtle">
+              <span className="h-9 w-9 animate-spin rounded-full border-2 border-hairline border-t-vice-pink" />
               <span className="font-mono uppercase tracking-[0.16em]">
                 <AnimatedEllipsisText text={t.nav.loading} />
               </span>

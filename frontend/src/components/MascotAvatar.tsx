@@ -88,7 +88,7 @@ export function MascotAvatar({
           }}
         />
         <div
-          className="pointer-events-none absolute inset-2.5 rounded-full bg-gradient-to-tr from-[#FF7A18]/35 via-[#EC4899]/40 to-[#8B5CF6]/35 blur-md"
+          className="pointer-events-none absolute inset-2.5 rounded-full bg-linear-to-tr from-vice-orange/35 via-vice-pink/40 to-vice-violet/35 blur-md"
           style={{ opacity: Math.min(0.85, auraOpacity + 0.12) }}
         />
 
@@ -120,20 +120,20 @@ export function MascotAvatar({
             aria-label={`Lucia - ${t.mascot[state]}`}
           >
             <div
-              className={`absolute inset-0 rounded-full p-[2px] vice-gradient-bg ${
+              className={`absolute inset-0 rounded-full p-0.5 vice-gradient-bg ${
                 isActivePulse ? 'animate-vice-orbit' : ''
               }`}
             >
               <div className="h-full w-full rounded-full bg-white" />
             </div>
 
-            <div className="relative z-10 flex h-[76%] w-[76%] items-center justify-center rounded-full border border-[#E4E4E7] bg-[#FAFAFA] text-[#18181B]">
-              {state === 'listening' && <Headphones className="h-7 w-7 text-[#EC4899]" />}
-              {state === 'thinking' && <Loader2 className="h-7 w-7 animate-spin text-[#8B5CF6]" />}
-              {state === 'speaking' && <Volume2 className="h-7 w-7 text-[#FF7A18]" />}
-              {state === 'happy' && <Check className="h-7 w-7 text-[#8B5CF6]" />}
-              {state === 'waiting' && <Clock className="h-7 w-7 text-[#FF7A18]" />}
-              {state === 'idle' && <Sparkles className="h-7 w-7 text-[#18181B]" />}
+            <div className="relative z-10 flex h-[76%] w-[76%] items-center justify-center rounded-full border border-hairline bg-canvas text-ink-strong">
+              {state === 'listening' && <Headphones className="h-7 w-7 text-vice-pink" />}
+              {state === 'thinking' && <Loader2 className="h-7 w-7 animate-spin text-vice-violet" />}
+              {state === 'speaking' && <Volume2 className="h-7 w-7 text-vice-orange" />}
+              {state === 'happy' && <Check className="h-7 w-7 text-vice-violet" />}
+              {state === 'waiting' && <Clock className="h-7 w-7 text-vice-orange" />}
+              {state === 'idle' && <Sparkles className="h-7 w-7 text-ink-strong" />}
             </div>
           </div>
         )}
@@ -142,7 +142,7 @@ export function MascotAvatar({
       {showStatusLabel && (
         <span
           className={`font-mono text-[11px] font-semibold tracking-[0.2em] uppercase ${
-            state === 'idle' ? 'text-[#52525B]' : 'vice-gradient-text-flow'
+            state === 'idle' ? 'text-ink-muted' : 'vice-gradient-text-flow'
           }`}
         >
           <AnimatedEllipsisText text={t.mascot[state]} />

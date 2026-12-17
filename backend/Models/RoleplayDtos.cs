@@ -1,3 +1,7 @@
+// DTOs serialized/deserialized via System.Text.Json and ASP.NET Core Minimal APIs.
+// ReSharper disable ClassNeverInstantiated.Global
+// ReSharper disable NotAccessedPositionalProperty.Global
+
 namespace Habla.Api.Models;
 
 // DTOs for Roleplay scenario initialization, voice turns, silent auditing, translations, and goal-aware session summaries.

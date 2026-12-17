@@ -87,17 +87,17 @@ export function SoundDock({ variant = 'floating' }: SoundDockProps) {
         <span className="flex h-3.5 items-end gap-[2.5px]" aria-hidden="true">
           <span
             className={`w-[2.5px] rounded-full vice-gradient-bg ${
-              isActivelyPlaying ? 'sound-eq-bar sound-eq-bar-1' : 'h-[5px] opacity-55'
+              isActivelyPlaying ? 'sound-eq-bar sound-eq-bar-1' : 'h-1.25 opacity-55'
             }`}
           />
           <span
             className={`w-[2.5px] rounded-full vice-gradient-bg ${
-              isActivelyPlaying ? 'sound-eq-bar sound-eq-bar-2' : 'h-[9px] opacity-55'
+              isActivelyPlaying ? 'sound-eq-bar sound-eq-bar-2' : 'h-2.25 opacity-55'
             }`}
           />
           <span
             className={`w-[2.5px] rounded-full vice-gradient-bg ${
-              isActivelyPlaying ? 'sound-eq-bar sound-eq-bar-3' : 'h-[6px] opacity-55'
+              isActivelyPlaying ? 'sound-eq-bar sound-eq-bar-3' : 'h-1.5 opacity-55'
             }`}
           />
         </span>

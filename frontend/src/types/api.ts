@@ -16,7 +16,7 @@ export interface AuthActionResponse {
   isOwner: boolean;
 }
 
-export interface VocabularyItemDto {
+interface VocabularyItemDto {
   es: string;
   pl: string;
 }
@@ -106,7 +106,7 @@ export interface RoleplayTurnResponse {
   silentAuditNote: SilentAuditNoteDto | null;
 }
 
-export interface RoleplayGoalAuditDto {
+interface RoleplayGoalAuditDto {
   goalPl: string;
   completed: boolean;
 }
@@ -166,7 +166,7 @@ export interface GrammarCardDto {
   conjugationOrPattern?: string | null;
 }
 
-export interface WeakSpotNoteDto {
+interface WeakSpotNoteDto {
   category: string;
   userMistake: string;
   correctForm: string;

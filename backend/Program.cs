@@ -79,9 +79,13 @@ EnsureSqliteDirectoryExists(connectionString);
 builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlite(connectionString));
 
 // Persist ASP.NET Core DataProtection keys alongside SQLite so Owner cookies survive container rebuilds.
-var keysPath = StripSurroundingQuotes(
-    builder.Configuration.GetValue<string>($"{DataProtectionStorageOptions.SectionName}:KeysPath")
-    ?? (builder.Environment.IsDevelopment() ? "../data/keys" : "/app/data/keys"));
+var dataProtectionOptions = builder.Configuration
+    .GetSection(DataProtectionStorageOptions.SectionName)
+    .Get<DataProtectionStorageOptions>() ?? new DataProtectionStorageOptions();
+var configuredKeysPath = string.IsNullOrWhiteSpace(dataProtectionOptions.KeysPath)
+    ? builder.Environment.IsDevelopment() ? "../data/keys" : "/app/data/keys"
+    : dataProtectionOptions.KeysPath;
+var keysPath = StripSurroundingQuotes(configuredKeysPath);
 Directory.CreateDirectory(keysPath);
 builder.Services.AddDataProtection()
     .SetApplicationName("Habla")
@@ -196,7 +200,7 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await db.Database.MigrateAsync();
-    await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;");
+    await db.Database.ExecuteSqlRawAsync(/* language=SQLite */ "PRAGMA journal_mode=WAL;");
     await DemoSeeder.SeedAsync(db);
 }
 
@@ -231,18 +235,11 @@ app.UseExceptionHandler(exceptionApp =>
 
         if (exception is UpstreamApiException upstream)
         {
-            if (exceptionLogger.IsEnabled(LogLevel.Warning))
-            {
-                exceptionLogger.LogWarning(
-                    upstream,
-                    "Handled upstream {Provider} error mapped to HTTP {StatusCode}",
-                    upstream.Provider,
-                    statusCode);
-            }
+            GlobalExceptionLogs.LogUpstreamError(exceptionLogger, upstream, upstream.Provider, statusCode);
         }
         else if (statusCode >= StatusCodes.Status500InternalServerError && exception is not null)
         {
-            exceptionLogger.LogError(exception, "Unhandled server exception mapped to HTTP {StatusCode}", statusCode);
+            GlobalExceptionLogs.LogUnhandledError(exceptionLogger, exception, statusCode);
         }
 
         context.Response.StatusCode = statusCode;
@@ -308,4 +305,13 @@ static void EnsureSqliteDirectoryExists(string connectionString)
     {
         Directory.CreateDirectory(directory);
     }
+}
+
+internal static partial class GlobalExceptionLogs
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Handled upstream {Provider} error mapped to HTTP {StatusCode}")]
+    public static partial void LogUpstreamError(ILogger logger, Exception ex, string provider, int statusCode);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Unhandled server exception mapped to HTTP {StatusCode}")]
+    public static partial void LogUnhandledError(ILogger logger, Exception ex, int statusCode);
 }

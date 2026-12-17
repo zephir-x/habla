@@ -183,7 +183,7 @@ export function AudioPlayer({
         onClick={() => void handleNormalClick()}
         disabled={loadingNormal}
         className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs ${
-          activeMode === 'normal' ? 'studio-btn-primary' : 'studio-btn-secondary text-[#09090B]'
+          activeMode === 'normal' ? 'studio-btn-primary' : 'studio-btn-secondary text-ink'
         }`}
       >
         {loadingNormal ? (

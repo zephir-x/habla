@@ -17,7 +17,7 @@ export function CollapsibleSection({
   return (
     <div
       aria-hidden={!isOpen}
-      className={`grid transition-[grid-template-rows,opacity] duration-[760ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+      className={`grid transition-[grid-template-rows,opacity] duration-760 ease-[cubic-bezier(0.22,1,0.36,1)] ${
         isOpen ? 'grid-rows-[1fr] opacity-100' : 'pointer-events-none grid-rows-[0fr] opacity-0'
       } ${className}`}
     >

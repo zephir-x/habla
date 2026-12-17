@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Habla.Api.Data;
@@ -10,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Habla.Api.Services;
 
 // Implements Roleplay (Dual-Loop) and Voice Drill pipelines with SSE speculative TTS, compact prompts, and Owner/Sandbox isolation.
-public sealed class SessionService(
+public sealed partial class SessionService(
     AppDbContext db,
     IGeminiService geminiService,
     ITtsService ttsService,
@@ -109,15 +110,12 @@ public sealed class SessionService(
             ct);
         ttsWaitSw.Stop();
 
-        if (logger.IsEnabled(LogLevel.Information))
-        {
-            logger.LogInformation(
-                "RoleplayStart pipeline: geminiMs={GeminiMs}, ttsWaitMs={TtsWaitMs}, speculativeTts={Speculative}, totalMs={TotalMs}",
-                geminiSw.ElapsedMilliseconds,
-                ttsWaitSw.ElapsedMilliseconds,
-                usedSpeculativeTts,
-                totalSw.ElapsedMilliseconds);
-        }
+        LogRoleplayStartPipeline(
+            logger,
+            geminiSw.ElapsedMilliseconds,
+            ttsWaitSw.ElapsedMilliseconds,
+            usedSpeculativeTts,
+            totalSw.ElapsedMilliseconds);
 
         if (!isOwner)
         {
@@ -303,14 +301,11 @@ public sealed class SessionService(
         if (string.IsNullOrWhiteSpace(userTranscript))
         {
             ObserveFaultedTask(speculativeTtsTask);
-            if (logger.IsEnabled(LogLevel.Information))
-            {
-                logger.LogInformation(
-                    "RoleplayTurn no_speech: audioBytes={AudioBytes}, geminiMs={GeminiMs}, totalMs={TotalMs}",
-                    input.AudioBytes.Length,
-                    geminiSw.ElapsedMilliseconds,
-                    totalSw.ElapsedMilliseconds);
-            }
+            LogRoleplayTurnNoSpeech(
+                logger,
+                input.AudioBytes.Length,
+                geminiSw.ElapsedMilliseconds,
+                totalSw.ElapsedMilliseconds);
 
             return new RoleplayTurnResponse(
                 string.Empty,
@@ -336,16 +331,13 @@ public sealed class SessionService(
             ct);
         ttsWaitSw.Stop();
 
-        if (logger.IsEnabled(LogLevel.Information))
-        {
-            logger.LogInformation(
-                "RoleplayTurn pipeline: audioBytes={AudioBytes}, geminiMs={GeminiMs}, ttsWaitMs={TtsWaitMs}, speculativeTts={Speculative}, totalMs={TotalMs}",
-                input.AudioBytes.Length,
-                geminiSw.ElapsedMilliseconds,
-                ttsWaitSw.ElapsedMilliseconds,
-                usedSpeculativeTts,
-                totalSw.ElapsedMilliseconds);
-        }
+        LogRoleplayTurnPipeline(
+            logger,
+            input.AudioBytes.Length,
+            geminiSw.ElapsedMilliseconds,
+            ttsWaitSw.ElapsedMilliseconds,
+            usedSpeculativeTts,
+            totalSw.ElapsedMilliseconds);
 
         var auditNote = NormalizeSilentAuditNote(turnOutput.SilentAuditNote);
 
@@ -625,14 +617,11 @@ public sealed class SessionService(
         if (string.IsNullOrWhiteSpace(userTranscript))
         {
             ObserveFaultedTask(speculativeTtsTask);
-            if (logger.IsEnabled(LogLevel.Information))
-            {
-                logger.LogInformation(
-                    "DrillEvaluate no_speech: audioBytes={AudioBytes}, geminiMs={GeminiMs}, totalMs={TotalMs}",
-                    input.AudioBytes.Length,
-                    geminiSw.ElapsedMilliseconds,
-                    totalSw.ElapsedMilliseconds);
-            }
+            LogDrillEvaluateNoSpeech(
+                logger,
+                input.AudioBytes.Length,
+                geminiSw.ElapsedMilliseconds,
+                totalSw.ElapsedMilliseconds);
 
             return new DrillEvaluateResponse(
                 string.Empty,
@@ -656,16 +645,13 @@ public sealed class SessionService(
             ct);
         ttsWaitSw.Stop();
 
-        if (logger.IsEnabled(LogLevel.Information))
-        {
-            logger.LogInformation(
-                "DrillEvaluate pipeline: audioBytes={AudioBytes}, geminiMs={GeminiMs}, ttsWaitMs={TtsWaitMs}, speculativeTts={Speculative}, totalMs={TotalMs}",
-                input.AudioBytes.Length,
-                geminiSw.ElapsedMilliseconds,
-                ttsWaitSw.ElapsedMilliseconds,
-                usedSpeculativeTts,
-                totalSw.ElapsedMilliseconds);
-        }
+        LogDrillEvaluatePipeline(
+            logger,
+            input.AudioBytes.Length,
+            geminiSw.ElapsedMilliseconds,
+            ttsWaitSw.ElapsedMilliseconds,
+            usedSpeculativeTts,
+            totalSw.ElapsedMilliseconds);
 
         var normalizedVerdict = evaluation.Verdict.Trim().ToLowerInvariant();
         var normalizedWeakSpot = NormalizeWeakSpotNote(evaluation.WeakSpot);
@@ -941,26 +927,26 @@ public sealed class SessionService(
             : "'Recepcjonistka w małym hotelu w Sewilli'";
 
         var sb = new StringBuilder();
-        sb.AppendLine($"You design compact, practical European Spanish (es-ES) speaking roleplay scenarios for an {lang}-speaking learner.");
-        sb.AppendLine($"TOPIC: {topicTitle} (Level: {topicLevel})");
-        sb.AppendLine($"MAX_LEVEL: {maxLevel}");
-        sb.AppendLine($"ALLOWED_GRAMMAR: {string.Join(", ", allowedGrammar)}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"You design compact, practical European Spanish (es-ES) speaking roleplay scenarios for an {lang}-speaking learner.");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"TOPIC: {topicTitle} (Level: {topicLevel})");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"MAX_LEVEL: {maxLevel}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"ALLOWED_GRAMMAR: {string.Join(", ", allowedGrammar)}");
         sb.AppendLine("FORBIDDEN: NEVER use vocabulary or grammar above level A2. Do NOT use Pluscuamperfecto, complex subjunctive clauses (unless explicitly in ALLOWED_GRAMMAR), or obscure idioms.");
-        sb.AppendLine($"TOPIC_VOCABULARY: {FormatVocabulary(vocab)}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"TOPIC_VOCABULARY: {FormatVocabulary(vocab)}");
 
         if (weakSpots.Count > 0)
         {
-            sb.AppendLine($"ACTIVE_WEAKSPOTS_TO_ELICIT: {FormatWeakSpots(weakSpots)}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"ACTIVE_WEAKSPOTS_TO_ELICIT: {FormatWeakSpots(weakSpots)}");
         }
 
         sb.AppendLine("REQUIREMENTS:");
-        sb.AppendLine($"- scenarioTitlePl: short, vivid {lang} title.");
-        sb.AppendLine($"- settingPl: 1-2 sentences describing the situation in {lang}.");
-        sb.AppendLine($"- aiRole: persona in {lang} (e.g. {roleExample}).");
-        sb.AppendLine($"- goalsPl: array of EXACTLY 3 concrete, actionable mission goals in {lang}.");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"- scenarioTitlePl: short, vivid {lang} title.");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"- settingPl: 1-2 sentences describing the situation in {lang}.");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"- aiRole: persona in {lang} (e.g. {roleExample}).");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"- goalsPl: array of EXACTLY 3 concrete, actionable mission goals in {lang}.");
         sb.AppendLine("- openingLineEs: 1 short, natural European Spanish greeting spoken by the AI persona to start the conversation.");
-        sb.AppendLine($"- openingLinePl: natural, concise {lang} translation of openingLineEs.");
-        sb.AppendLine($"- Keep every {lang} field 100% pure {lang} (no mixed English/Polish borrowings). Do NOT use emojis anywhere.");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"- openingLinePl: natural, concise {lang} translation of openingLineEs.");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"- Keep every {lang} field 100% pure {lang} (no mixed English/Polish borrowings). Do NOT use emojis anywhere.");
         return sb.ToString();
     }
 
@@ -975,24 +961,24 @@ public sealed class SessionService(
     {
         var lang = isEnglish ? "English" : "Polish";
         var sb = new StringBuilder();
-        sb.AppendLine($"Live European Spanish (es-ES) roleplay with an {lang}-speaking A1-A2 learner.");
-        sb.AppendLine($"ROLE: {scenario.AiRole} | SCENE: {scenario.ScenarioTitlePl} - {scenario.SettingPl}");
-        sb.AppendLine($"MAX_LEVEL: {maxLevel} | ALLOWED: {string.Join(", ", allowedGrammar)}");
-        sb.AppendLine($"VOCAB: {FormatVocabulary(vocab)}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Live European Spanish (es-ES) roleplay with an {lang}-speaking A1-A2 learner.");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"ROLE: {scenario.AiRole} | SCENE: {scenario.ScenarioTitlePl} - {scenario.SettingPl}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"MAX_LEVEL: {maxLevel} | ALLOWED: {string.Join(", ", allowedGrammar)}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"VOCAB: {FormatVocabulary(vocab)}");
 
         if (weakSpots.Count > 0)
         {
-            sb.AppendLine($"WEAKSPOTS: {FormatWeakSpots(weakSpots)}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"WEAKSPOTS: {FormatWeakSpots(weakSpots)}");
         }
 
         sb.AppendLine("GOALS:");
         for (var i = 0; i < scenario.GoalsPl.Count; i++)
         {
             var status = completedGoalIndexes.Contains(i) ? "[DONE]" : "[TODO]";
-            sb.AppendLine($" {i}:{status} {scenario.GoalsPl[i]}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $" {i}:{status} {scenario.GoalsPl[i]}");
         }
 
-        sb.AppendLine($"RULES: Stay strictly <=A2, never lecture in assistantReplyEs (1-2 short natural es-ES sentences). Put concise pure {lang} translation in assistantReplyPl (no English/Polish mixing). Transcribe ONLY the learner's latest Spanish audio verbatim into userTranscript (empty string if silent/unintelligible, never echo prompt text). Log actual Spanish errors silently in silentAuditNote (hasError=true + short pure {lang} rule in shortRulePl). Add newly met TODO goal indexes to newlyCompletedGoalIndexes; conversationShouldWrapUp=true when all goals are done. No emojis.");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"RULES: Stay strictly <=A2, never lecture in assistantReplyEs (1-2 short natural es-ES sentences). Put concise pure {lang} translation in assistantReplyPl (no English/Polish mixing). Transcribe ONLY the learner's latest Spanish audio verbatim into userTranscript (empty string if silent/unintelligible, never echo prompt text). Log actual Spanish errors silently in silentAuditNote (hasError=true + short pure {lang} rule in shortRulePl). Add newly met TODO goal indexes to newlyCompletedGoalIndexes; conversationShouldWrapUp=true when all goals are done. No emojis.");
         return sb.ToString();
     }
 
@@ -1007,24 +993,24 @@ public sealed class SessionService(
     {
         var lang = isEnglish ? "English" : "Polish";
         var sb = new StringBuilder();
-        sb.AppendLine($"You create spoken {lang}-to-Spanish translation drills (European Spanish es-ES) for an {lang}-speaking A1-A2 learner.");
-        sb.AppendLine($"TOPIC: {topicTitle} (Level: {topicLevel})");
-        sb.AppendLine($"MAX_LEVEL: {maxLevel}");
-        sb.AppendLine($"ALLOWED_GRAMMAR: {string.Join(", ", allowedGrammar)}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"You create spoken {lang}-to-Spanish translation drills (European Spanish es-ES) for an {lang}-speaking A1-A2 learner.");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"TOPIC: {topicTitle} (Level: {topicLevel})");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"MAX_LEVEL: {maxLevel}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"ALLOWED_GRAMMAR: {string.Join(", ", allowedGrammar)}");
         sb.AppendLine("FORBIDDEN: NEVER require grammar or vocabulary above level A2 unless explicitly listed in ALLOWED_GRAMMAR.");
-        sb.AppendLine($"TOPIC_VOCABULARY: {FormatVocabulary(vocab)}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"TOPIC_VOCABULARY: {FormatVocabulary(vocab)}");
 
         if (weakSpots.Count > 0)
         {
             sb.AppendLine("ACTIVE_WEAKSPOTS (include 2-3 sentences specifically practicing these and set targetWeakSpotId to the matching integer ID):");
             foreach (var ws in weakSpots)
             {
-                sb.AppendLine($"  ID={ws.Id}: category={ws.Category}, mistake='{ws.UserMistake}', correct='{ws.CorrectForm}'");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"  ID={ws.Id}: category={ws.Category}, mistake='{ws.UserMistake}', correct='{ws.CorrectForm}'");
             }
         }
 
-        sb.AppendLine($"Generate EXACTLY 10 natural, practical everyday {lang} sentences (short to medium length, suitable for speaking aloud in 1 breath).");
-        sb.AppendLine($"Each item must have sequential index (0..N-1), polishPrompt (written strictly in pure {lang} without English/Polish mixing), short grammarHintPl (canonical Spanish grammar term or pure {lang}, e.g. 'Pretérito Indefinido: ir'), and 100% grammatically correct European Spanish referenceSpanish with full diacritics.");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Generate EXACTLY 10 natural, practical everyday {lang} sentences (short to medium length, suitable for speaking aloud in 1 breath).");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Each item must have sequential index (0..N-1), polishPrompt (written strictly in pure {lang} without English/Polish mixing), short grammarHintPl (canonical Spanish grammar term or pure {lang}, e.g. 'Pretérito Indefinido: ir'), and 100% grammatically correct European Spanish referenceSpanish with full diacritics.");
         sb.AppendLine("Do NOT use emojis anywhere.");
         return sb.ToString();
     }
@@ -1383,4 +1369,54 @@ public sealed class SessionService(
         string Verdict,
         string OptimalSpanish,
         WeakSpotNoteDto? WeakSpot);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "RoleplayStart pipeline: geminiMs={GeminiMs}, ttsWaitMs={TtsWaitMs}, speculativeTts={Speculative}, totalMs={TotalMs}")]
+    private static partial void LogRoleplayStartPipeline(
+        ILogger logger,
+        long geminiMs,
+        long ttsWaitMs,
+        bool speculative,
+        long totalMs);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "RoleplayTurn no_speech: audioBytes={AudioBytes}, geminiMs={GeminiMs}, totalMs={TotalMs}")]
+    private static partial void LogRoleplayTurnNoSpeech(
+        ILogger logger,
+        int audioBytes,
+        long geminiMs,
+        long totalMs);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "RoleplayTurn pipeline: audioBytes={AudioBytes}, geminiMs={GeminiMs}, ttsWaitMs={TtsWaitMs}, speculativeTts={Speculative}, totalMs={TotalMs}")]
+    private static partial void LogRoleplayTurnPipeline(
+        ILogger logger,
+        int audioBytes,
+        long geminiMs,
+        long ttsWaitMs,
+        bool speculative,
+        long totalMs);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "DrillEvaluate no_speech: audioBytes={AudioBytes}, geminiMs={GeminiMs}, totalMs={TotalMs}")]
+    private static partial void LogDrillEvaluateNoSpeech(
+        ILogger logger,
+        int audioBytes,
+        long geminiMs,
+        long totalMs);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "DrillEvaluate pipeline: audioBytes={AudioBytes}, geminiMs={GeminiMs}, ttsWaitMs={TtsWaitMs}, speculativeTts={Speculative}, totalMs={TotalMs}")]
+    private static partial void LogDrillEvaluatePipeline(
+        ILogger logger,
+        int audioBytes,
+        long geminiMs,
+        long ttsWaitMs,
+        bool speculative,
+        long totalMs);
 }

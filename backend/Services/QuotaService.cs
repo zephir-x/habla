@@ -35,11 +35,12 @@ public sealed class QuotaService(
         var isTtsAvailable = ttsCharsUsed < _options.MaxDailyTtsChars;
         var isSandboxAvailable = remainingTurns > 0 && isTtsAvailable;
 
-        return new SandboxQuotaStatus(
-            remainingTurns,
-            _options.MaxTurnsPerIpDaily,
-            isTtsAvailable,
-            isSandboxAvailable);
+        return new SandboxQuotaStatus
+        {
+            RemainingTurns = remainingTurns,
+            MaxTurnsPerDay = _options.MaxTurnsPerIpDaily,
+            IsSandboxAvailable = isSandboxAvailable
+        };
     }
 
     public async Task<bool> TryConsumeSandboxTurnAsync(string clientIp, CancellationToken ct = default)

@@ -23,7 +23,7 @@ import type {
 } from '../types/api';
 
 // Typed fetch wrapper for Habla backend API with cookie auth and localized user-facing error mapping.
-export class ApiError extends Error {
+class ApiError extends Error {
   public readonly status: number;
   public readonly rawMessage: string;
 

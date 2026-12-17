@@ -1,3 +1,6 @@
+// DTOs serialized/deserialized via System.Text.Json and ASP.NET Core Minimal APIs.
+// ReSharper disable NotAccessedPositionalProperty.Global
+
 namespace Habla.Api.Models;
 
 // DTOs for study topics, vocabulary pairs, source-group deletion, and asynchronous PDF import job status.

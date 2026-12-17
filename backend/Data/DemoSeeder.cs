@@ -185,7 +185,7 @@ public static class DemoSeeder
         else
         {
             var legacyDemoTopics = await db.Topics
-                .Where(t => t.IsDemoSeed && t.Title.Contains('\u2014'))
+                .Where(t => t.IsDemoSeed && EF.Functions.Like(t.Title, "%\u2014%"))
                 .ToListAsync(ct);
             foreach (var legacy in legacyDemoTopics)
             {

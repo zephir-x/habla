@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type SubmitEvent } from 'react';
 import { Loader2, Lock, X } from 'lucide-react';
 import { api, getFriendlyErrorMessage } from '../api/client';
 import { useI18n } from '../i18n/I18nContext';
@@ -35,7 +35,7 @@ export function OwnerLoginModal({ isOpen, onClose, onUnlocked }: OwnerLoginModal
     return null;
   }
 
-  const handleSubmit = async (event: FormEvent) => {
+  const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!password.trim() || submitting) {
       return;
@@ -57,7 +57,7 @@ export function OwnerLoginModal({ isOpen, onClose, onUnlocked }: OwnerLoginModal
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#09090B]/45 px-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 px-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="owner-login-title"
@@ -67,12 +67,12 @@ export function OwnerLoginModal({ isOpen, onClose, onUnlocked }: OwnerLoginModal
         className="studio-frame studio-enter vice-hairline-top w-full max-w-sm overflow-hidden"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[#E4E4E7] px-5 py-4">
+        <div className="flex items-center justify-between border-b border-hairline px-5 py-4">
           <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#09090B] text-white">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-ink text-white">
               <Lock className="h-3.5 w-3.5" />
             </span>
-            <h2 id="owner-login-title" className="font-display text-sm font-semibold text-[#09090B]">
+            <h2 id="owner-login-title" className="font-display text-sm font-semibold text-ink">
               {t.ownerModal.title}
             </h2>
           </div>
@@ -80,19 +80,19 @@ export function OwnerLoginModal({ isOpen, onClose, onUnlocked }: OwnerLoginModal
             type="button"
             onClick={onClose}
             aria-label={t.ownerModal.closeAria}
-            className="rounded-lg p-1 text-[#6B7280] transition-colors hover:bg-[#F4F4F5] hover:text-[#09090B]"
+            className="rounded-lg p-1 text-ink-subtle transition-colors hover:bg-surface-soft hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 p-5">
-          <p className="text-xs leading-relaxed text-[#52525B]">{t.ownerModal.description}</p>
+          <p className="text-xs leading-relaxed text-ink-muted">{t.ownerModal.description}</p>
 
           <div className="space-y-1.5">
             <label
               htmlFor="owner-password-input"
-              className="block font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#6B7280]"
+              className="block font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink-subtle"
             >
               {t.ownerModal.passwordLabel}
             </label>
@@ -104,12 +104,12 @@ export function OwnerLoginModal({ isOpen, onClose, onUnlocked }: OwnerLoginModal
               autoFocus
               autoComplete="current-password"
               placeholder={t.ownerModal.passwordPlaceholder}
-              className="w-full rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-3.5 py-2.5 text-sm text-[#09090B] outline-none transition-colors focus:border-[#09090B] focus:bg-white"
+              className="w-full rounded-xl border border-hairline bg-canvas px-3.5 py-2.5 text-sm text-ink outline-none transition-colors focus:border-ink focus:bg-white"
             />
           </div>
 
           {error && (
-            <div className="rounded-xl border border-[#EC4899]/35 bg-[#EC4899]/[0.07] px-3 py-2 text-xs font-medium text-[#9D174D]">
+            <div className="rounded-xl border border-vice-pink/35 bg-vice-pink/[0.07] px-3 py-2 text-xs font-medium text-vice-pink-ink">
               {error}
             </div>
           )}

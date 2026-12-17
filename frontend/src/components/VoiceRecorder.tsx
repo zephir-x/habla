@@ -428,12 +428,12 @@ export function VoiceRecorder({
               })}
             </div>
 
-            <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#18181B] tabular-nums">
+            <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-ink-strong tabular-nums">
               {remainingSeconds}S / {MAX_RECORDING_SECONDS}S
             </span>
           </div>
 
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E4E4E7]">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-hairline">
             <div
               className="h-full vice-gradient-flow transition-all duration-100"
               style={{ width: `${progressPercent}%` }}
@@ -451,18 +451,18 @@ export function VoiceRecorder({
               className={`relative inline-flex items-center gap-1.5 overflow-hidden rounded-full border px-3 py-1.5 font-mono text-[10px] font-semibold tracking-[0.12em] uppercase transition-all duration-200 ${
                 nudge.enabled
                   ? nudge.isWaiting
-                    ? 'border-[#EC4899]/50 bg-[#EC4899]/[0.07] text-[#09090B]'
-                    : 'border-[#E4E4E7] bg-[#FAFAFA] text-[#18181B] hover:border-[#D4D4D8]'
-                  : 'border-[#E4E4E7] bg-white text-[#A1A1AA] hover:text-[#52525B]'
+                    ? 'border-vice-pink/50 bg-vice-pink/[0.07] text-ink'
+                    : 'border-hairline bg-canvas text-ink-strong hover:border-hairline-strong'
+                  : 'border-hairline bg-white text-ink-icon hover:text-ink-muted'
               }`}
             >
               <Timer
                 className={`h-3 w-3 shrink-0 transition-colors ${
                   !nudge.enabled
-                    ? 'text-[#A1A1AA]'
+                    ? 'text-ink-icon'
                     : nudge.isWaiting || nudge.secondsLeft <= 3
-                      ? 'text-[#FF7A18]'
-                      : 'text-[#EC4899]'
+                      ? 'text-vice-orange'
+                      : 'text-vice-pink'
                 }`}
               />
               <span className="tabular-nums">
@@ -475,7 +475,7 @@ export function VoiceRecorder({
 
               {nudge.enabled && nudge.armed && (
                 <span
-                  className="pointer-events-none absolute right-0 bottom-0 left-0 h-[2px] bg-[#E4E4E7]"
+                  className="pointer-events-none absolute right-0 bottom-0 left-0 h-0.5 bg-hairline"
                   aria-hidden="true"
                 >
                   <span
@@ -489,7 +489,7 @@ export function VoiceRecorder({
             </button>
           )}
 
-          <p className="text-center font-mono text-[10px] uppercase tracking-[0.11em] text-[#6B7280] sm:text-right sm:text-[11px] sm:tracking-[0.12em]">
+          <p className="text-center font-mono text-[10px] uppercase tracking-[0.11em] text-ink-subtle sm:text-right sm:text-[11px] sm:tracking-[0.12em]">
             {hasFinePointer
               ? t.recorder.hintDesktop(MAX_RECORDING_SECONDS)
               : t.recorder.hintTouch(MAX_RECORDING_SECONDS)}

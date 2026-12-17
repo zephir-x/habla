@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Habla.Api.Services;
 
 // Periodic background job pruning operational IP quotas, usage counters, expired sessions, and stale weak spots older than 14 days.
-public sealed class DatabaseRetentionService(
+public sealed partial class DatabaseRetentionService(
     IServiceScopeFactory scopeFactory,
     ILogger<DatabaseRetentionService> logger) : BackgroundService
 {
@@ -32,7 +32,7 @@ public sealed class DatabaseRetentionService(
         }
     }
 
-    public async Task<RetentionCleanupResult> RunCleanupOnceAsync(CancellationToken ct = default)
+    private async Task<RetentionCleanupResult> RunCleanupOnceAsync(CancellationToken ct = default)
     {
         var cutoffUtc = DateTime.UtcNow.Subtract(RetentionPeriod);
         var cutoffDateUtc = cutoffUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -40,6 +40,8 @@ public sealed class DatabaseRetentionService(
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
+        // EF Core SQLite translates two-argument string.Compare to SQL '<' (binary UTF-8 comparison); 3-argument StringComparison is not translatable.
+#pragma warning disable CA1309
         var deletedIpRows = await db.SandboxIpDailyUsages
             .Where(x => string.Compare(x.DateUtc, cutoffDateUtc) < 0)
             .ExecuteDeleteAsync(ct);
@@ -47,6 +49,7 @@ public sealed class DatabaseRetentionService(
         var deletedUsageRows = await db.DailyUsageCounters
             .Where(x => string.Compare(x.DateUtc, cutoffDateUtc) < 0)
             .ExecuteDeleteAsync(ct);
+#pragma warning restore CA1309
 
         var deletedWeakSpots = await db.WeakSpots
             .Where(x => x.LastSeenAt < cutoffUtc)
@@ -65,10 +68,10 @@ public sealed class DatabaseRetentionService(
         try
         {
             var result = await RunCleanupOnceAsync(ct);
-            if (result.TotalDeleted > 0 && logger.IsEnabled(LogLevel.Information))
+            if (result.TotalDeleted > 0)
             {
-                logger.LogInformation(
-                    "14-day retention cleanup removed {IpRows} IP quota rows, {UsageRows} usage counters, {WeakSpots} weak spots, and {Sessions} expired sessions.",
+                LogRetentionCompleted(
+                    logger,
                     result.DeletedIpRows,
                     result.DeletedUsageRows,
                     result.DeletedWeakSpots,
@@ -81,16 +84,31 @@ public sealed class DatabaseRetentionService(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "14-day SQLite retention cleanup encountered a transient error.");
+            LogRetentionFailed(logger, ex);
         }
     }
-}
 
-public sealed record RetentionCleanupResult(
-    int DeletedIpRows,
-    int DeletedUsageRows,
-    int DeletedWeakSpots,
-    int DeletedSessions)
-{
-    public int TotalDeleted => DeletedIpRows + DeletedUsageRows + DeletedWeakSpots + DeletedSessions;
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "14-day retention cleanup removed {IpRows} IP quota rows, {UsageRows} usage counters, {WeakSpots} weak spots, and {Sessions} expired sessions")]
+    private static partial void LogRetentionCompleted(
+        ILogger logger,
+        int ipRows,
+        int usageRows,
+        int weakSpots,
+        int sessions);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "14-day SQLite retention cleanup encountered a transient error")]
+    private static partial void LogRetentionFailed(ILogger logger, Exception ex);
+
+    private sealed record RetentionCleanupResult(
+        int DeletedIpRows,
+        int DeletedUsageRows,
+        int DeletedWeakSpots,
+        int DeletedSessions)
+    {
+        public int TotalDeleted => DeletedIpRows + DeletedUsageRows + DeletedWeakSpots + DeletedSessions;
+    }
 }
