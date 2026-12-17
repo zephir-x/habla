@@ -5,4 +5,5 @@
     <File Path="README.md" />
   </Folder>
   <Project Path="backend/Habla.Api.csproj" />
+  <Project Path="tests/Habla.Api.Tests/Habla.Api.Tests.csproj" />
 </Solution>

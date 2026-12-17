@@ -32,6 +32,9 @@ jobs:
       - name: Build backend solution (Release)
         run: dotnet build Habla.slnx -c Release
 
+      - name: Run backend test suite
+        run: dotnet test tests/Habla.Api.Tests/Habla.Api.Tests.csproj -c Release --no-build --verbosity normal
+
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:

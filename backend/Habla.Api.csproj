@@ -20,4 +20,8 @@
     <PackageReference Include="Polly" Version="8.*" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Habla.Api.Tests" />
+  </ItemGroup>
+
 </Project>

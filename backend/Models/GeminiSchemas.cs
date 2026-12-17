@@ -72,6 +72,7 @@ public static class GeminiSchemas
             "assistantReplyPl": { "type": "STRING" },
             "newlyCompletedGoalIndexes": {
               "type": "ARRAY",
+              "description": "ONLY indexes of [TODO] goals that the LEARNER explicitly accomplished in userTranscript in this turn. NEVER include goals only mentioned, offered, or anticipated by assistantReplyEs.",
               "items": { "type": "INTEGER" }
             },
             "conversationShouldWrapUp": { "type": "BOOLEAN" },
@@ -103,6 +104,8 @@ public static class GeminiSchemas
           "properties": {
             "items": {
               "type": "ARRAY",
+              "minItems": 10,
+              "maxItems": 10,
               "items": {
                 "type": "OBJECT",
                 "properties": {

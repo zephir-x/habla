@@ -498,7 +498,7 @@ public sealed partial class SessionService(
         var batch = await geminiService.GenerateStructuredStreamingAsync<DrillBatchModelOutput>(
             GeminiTaskProfile.HeavyPlanning,
             systemInstruction,
-            [new GeminiContentTurn("user", [GeminiInputPart.FromText(isEnglish ? "Generate 8-10 English-to-Spanish spoken translation drill items." : "Generate 8-10 Polish-to-Spanish spoken translation drill items.")])],
+            [new GeminiContentTurn("user", [GeminiInputPart.FromText(isEnglish ? "Generate EXACTLY 10 English-to-Spanish spoken translation drill items." : "Generate EXACTLY 10 Polish-to-Spanish spoken translation drill items.")])],
             GeminiSchemas.DrillBatchSchema,
             onPartialJsonUpdated: null,
             ct);
@@ -943,8 +943,8 @@ public sealed partial class SessionService(
         sb.AppendLine(CultureInfo.InvariantCulture, $"- scenarioTitlePl: short, vivid {lang} title.");
         sb.AppendLine(CultureInfo.InvariantCulture, $"- settingPl: 1-2 sentences describing the situation in {lang}.");
         sb.AppendLine(CultureInfo.InvariantCulture, $"- aiRole: persona in {lang} (e.g. {roleExample}).");
-        sb.AppendLine(CultureInfo.InvariantCulture, $"- goalsPl: array of EXACTLY 3 concrete, actionable mission goals in {lang}.");
-        sb.AppendLine("- openingLineEs: 1 short, natural European Spanish greeting spoken by the AI persona to start the conversation.");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"- goalsPl: array of EXACTLY 3 concrete, actionable speaking tasks for the LEARNER to initiate in {lang}.");
+        sb.AppendLine("- openingLineEs: 1 short, natural European Spanish greeting spoken by the AI persona to start the conversation without fulfilling or giving away any of the 3 learner goals.");
         sb.AppendLine(CultureInfo.InvariantCulture, $"- openingLinePl: natural, concise {lang} translation of openingLineEs.");
         sb.AppendLine(CultureInfo.InvariantCulture, $"- Keep every {lang} field 100% pure {lang} (no mixed English/Polish borrowings). Do NOT use emojis anywhere.");
         return sb.ToString();
@@ -971,14 +971,15 @@ public sealed partial class SessionService(
             sb.AppendLine(CultureInfo.InvariantCulture, $"WEAKSPOTS: {FormatWeakSpots(weakSpots)}");
         }
 
-        sb.AppendLine("GOALS:");
+        sb.AppendLine("GOALS (LEARNER TASKS):");
         for (var i = 0; i < scenario.GoalsPl.Count; i++)
         {
             var status = completedGoalIndexes.Contains(i) ? "[DONE]" : "[TODO]";
             sb.AppendLine(CultureInfo.InvariantCulture, $" {i}:{status} {scenario.GoalsPl[i]}");
         }
 
-        sb.AppendLine(CultureInfo.InvariantCulture, $"RULES: Stay strictly <=A2, never lecture in assistantReplyEs (1-2 short natural es-ES sentences). Put concise pure {lang} translation in assistantReplyPl (no English/Polish mixing). Transcribe ONLY the learner's latest Spanish audio verbatim into userTranscript (empty string if silent/unintelligible, never echo prompt text). Log actual Spanish errors silently in silentAuditNote (hasError=true + short pure {lang} rule in shortRulePl). Add newly met TODO goal indexes to newlyCompletedGoalIndexes; conversationShouldWrapUp=true when all goals are done. No emojis.");
+        sb.AppendLine("GOAL_COMPLETION_RULE: Add a [TODO] index to newlyCompletedGoalIndexes STRICTLY AND EXCLUSIVELY if the LEARNER explicitly stated or accomplished that goal in their own spoken userTranscript in THIS turn. NEVER mark a goal done because the assistant (assistantReplyEs or earlier model messages) mentioned, offered, or anticipated it. Never fulfill remaining [TODO] goals on the learner's behalf. When in doubt, leave newlyCompletedGoalIndexes empty [].");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"RULES: Stay strictly <=A2, never lecture in assistantReplyEs (1-2 short natural es-ES sentences). Put concise pure {lang} translation in assistantReplyPl (no English/Polish mixing). Transcribe ONLY the learner's latest Spanish audio verbatim into userTranscript (empty string if silent/unintelligible, never echo prompt text). Log actual Spanish errors silently in silentAuditNote (hasError=true + short pure {lang} rule in shortRulePl). Set conversationShouldWrapUp=true ONLY when all goals are done (existing [DONE] + newly completed by the learner). No emojis.");
         return sb.ToString();
     }
 
@@ -1010,7 +1011,7 @@ public sealed partial class SessionService(
         }
 
         sb.AppendLine(CultureInfo.InvariantCulture, $"Generate EXACTLY 10 natural, practical everyday {lang} sentences (short to medium length, suitable for speaking aloud in 1 breath).");
-        sb.AppendLine(CultureInfo.InvariantCulture, $"Each item must have sequential index (0..N-1), polishPrompt (written strictly in pure {lang} without English/Polish mixing), short grammarHintPl (canonical Spanish grammar term or pure {lang}, e.g. 'Pretérito Indefinido: ir'), and 100% grammatically correct European Spanish referenceSpanish with full diacritics.");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Each item must have sequential index (0..9), polishPrompt (written strictly in pure {lang} without English/Polish mixing), short grammarHintPl (canonical Spanish grammar term or pure {lang}, e.g. 'Pretérito Indefinido: ir'), and 100% grammatically correct European Spanish referenceSpanish with full diacritics.");
         sb.AppendLine("Do NOT use emojis anywhere.");
         return sb.ToString();
     }

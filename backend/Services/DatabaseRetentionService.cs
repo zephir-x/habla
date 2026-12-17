@@ -32,7 +32,7 @@ public sealed partial class DatabaseRetentionService(
         }
     }
 
-    private async Task<RetentionCleanupResult> RunCleanupOnceAsync(CancellationToken ct = default)
+    internal async Task<RetentionCleanupResult> RunCleanupOnceAsync(CancellationToken ct = default)
     {
         var cutoffUtc = DateTime.UtcNow.Subtract(RetentionPeriod);
         var cutoffDateUtc = cutoffUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -103,7 +103,7 @@ public sealed partial class DatabaseRetentionService(
         Message = "14-day SQLite retention cleanup encountered a transient error")]
     private static partial void LogRetentionFailed(ILogger logger, Exception ex);
 
-    private sealed record RetentionCleanupResult(
+    internal sealed record RetentionCleanupResult(
         int DeletedIpRows,
         int DeletedUsageRows,
         int DeletedWeakSpots,
