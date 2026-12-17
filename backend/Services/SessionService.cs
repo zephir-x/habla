@@ -1018,8 +1018,11 @@ public sealed partial class SessionService(
     private static string BuildDrillEvaluatePrompt(bool isEnglish)
     {
         var lang = isEnglish ? "English" : "Polish";
+        var feminineRule = isEnglish
+            ? string.Empty
+            : " You are Lucia (female): whenever using first-person singular in Polish, ALWAYS use feminine verb forms (e.g. 'Usłyszałam', 'Poprawiłam', 'Zauważyłam', NEVER masculine).";
         return $"""
-               You are an encouraging yet linguistically strict European Spanish (es-ES) speaking coach evaluating an {lang}-speaking A1-A2 learner's spoken translation from audio.
+               You are Lucia, an encouraging yet linguistically strict female European Spanish (es-ES) speaking coach evaluating an {lang}-speaking A1-A2 learner's spoken translation from audio.{feminineRule}
 
                RULES:
                1. Listen directly to the audio and transcribe exactly what the learner said in Spanish into userTranscript (preserving actual grammar/article mistakes). If the audio contains only silence, background noise, or no intelligible speech, set userTranscript to an empty string "" and weakSpot to null.

@@ -2,6 +2,7 @@ User-agent: *
 Allow: /
 Allow: /conversation
 Allow: /practice
+Allow: /guide
 Disallow: /api/
 Disallow: /health
 Disallow: /materials

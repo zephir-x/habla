@@ -265,6 +265,7 @@ app.UseExceptionHandler(exceptionApp =>
         {
             ServiceOperationException opEx => (opEx.StatusCode, opEx.Message),
             UpstreamApiException upstreamEx => (upstreamEx.StatusCode, upstreamEx.Message),
+            BadHttpRequestException badReq => (badReq.StatusCode, "Invalid request payload."),
             TimeoutException => (
                 StatusCodes.Status503ServiceUnavailable,
                 "Upstream AI service timed out. Please try again in a moment."),
@@ -351,6 +352,11 @@ app.MapGet("/sitemap.xml", (HttpContext context) =>
             <changefreq>weekly</changefreq>
             <priority>0.9</priority>
           </url>
+          <url>
+            <loc>https://habla.com.pl/guide</loc>
+            <changefreq>weekly</changefreq>
+            <priority>0.85</priority>
+          </url>
         </urlset>
         """;
     return Results.Content(sitemapXml, "application/xml; charset=utf-8");
@@ -372,6 +378,7 @@ app.MapRoleplayEndpoints();
 app.MapDrillEndpoints();
 app.MapWeakSpotEndpoints();
 app.MapTtsEndpoints();
+app.MapLanguageEndpoints();
 
 // Return 404 JSON for unknown /api paths before falling back to the React SPA index.html.
 app.Map("/api/{**path}", (string? path) =>

@@ -8,9 +8,10 @@ namespace Habla.Api.Endpoints;
 // Minimal API endpoint for cached normal/slow European Spanish TTS replay.
 public static class TtsEndpoints
 {
-    private const int MaxReplayTextLength = 300;
-    private static readonly TimeSpan ReplayCacheSlidingExpiration = TimeSpan.FromMinutes(30);
-    private static readonly TimeSpan ReplayCacheAbsoluteExpiration = TimeSpan.FromHours(2);
+    private const int MaxOwnerReplayTextLength = 300;
+    private const int MaxSandboxReplayTextLength = 220;
+    private static readonly TimeSpan ReplayCacheSlidingExpiration = TimeSpan.FromHours(6);
+    private static readonly TimeSpan ReplayCacheAbsoluteExpiration = TimeSpan.FromHours(24);
 
     public static IEndpointRouteBuilder MapTtsEndpoints(this IEndpointRouteBuilder app)
     {
@@ -24,16 +25,20 @@ public static class TtsEndpoints
             IMemoryCache memoryCache,
             CancellationToken ct) =>
         {
+            var isOwner = httpContext.User.IsOwner();
+            var maxLength = isOwner ? MaxOwnerReplayTextLength : MaxSandboxReplayTextLength;
             var trimmedText = request.Text.Trim();
-            switch (trimmedText.Length)
+            if (trimmedText.Length == 0)
             {
-                case 0:
-                    return Results.BadRequest(new { error = "Text is required." });
-                case > MaxReplayTextLength:
-                    return Results.BadRequest(new
-                    {
-                        error = $"Replay text exceeds the {MaxReplayTextLength}-character maximum limit."
-                    });
+                return Results.BadRequest(new { error = "Text is required." });
+            }
+
+            if (trimmedText.Length > maxLength)
+            {
+                return Results.BadRequest(new
+                {
+                    error = $"Replay text exceeds the {maxLength}-character maximum limit."
+                });
             }
 
             var speedKey = request.Slow ? "slow" : "normal";
@@ -45,7 +50,6 @@ public static class TtsEndpoints
                 return Results.Ok(new TtsReplayResponse(cachedAudio, Cached: true));
             }
 
-            var isOwner = httpContext.User.IsOwner();
             if (!isOwner && !await quotaService.IsSandboxTtsAvailableAsync(ct))
             {
                 return Results.Json(

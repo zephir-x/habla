@@ -158,6 +158,24 @@ public static class GeminiSchemas
         }
         """);
 
+    public static JsonElement LanguageCheckSchema { get; } = ParseSchema(
+        """
+        {
+          "type": "OBJECT",
+          "properties": {
+            "status": { "type": "STRING", "enum": ["perfect", "corrected", "translated", "rejected"] },
+            "detectedDirection": { "type": "STRING", "enum": ["es_to_ui", "ui_to_es", "invalid"] },
+            "correctedSpanish": { "type": "STRING" },
+            "translation": { "type": "STRING" },
+            "note": { "type": "STRING" },
+            "exampleEs": { "type": "STRING", "nullable": true },
+            "exampleTranslation": { "type": "STRING", "nullable": true }
+          },
+          "propertyOrdering": ["status", "detectedDirection", "correctedSpanish", "translation", "note", "exampleEs", "exampleTranslation"],
+          "required": ["status", "detectedDirection", "correctedSpanish", "translation", "note"]
+        }
+        """);
+
     private static JsonElement ParseSchema(string json)
     {
         using var document = JsonDocument.Parse(json);

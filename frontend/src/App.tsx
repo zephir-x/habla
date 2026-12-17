@@ -1,6 +1,7 @@
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
+  Compass,
   Lock,
   LogOut,
   MessageSquare,
@@ -24,7 +25,10 @@ import { DrillPage } from './pages/DrillPage';
 import { RoleplayPage } from './pages/RoleplayPage';
 import type { AppTab, AuthMeResponse, TopicDto, UiLang } from './types/api';
 
-// Code-split Owner-only pages and modal so Public Demo visitors download zero unused management code.
+// Code-split Guide and Owner-only views so initial /conversation startup bundle stays razor-thin.
+const GuidePage = lazy(() =>
+  import('./pages/GuidePage').then((mod) => ({ default: mod.GuidePage })),
+);
 const TopicsPage = lazy(() =>
   import('./pages/TopicsPage').then((mod) => ({ default: mod.TopicsPage })),
 );
@@ -48,7 +52,7 @@ interface TabConfig {
   id: AppTab;
   path: string;
   aliases: readonly string[];
-  labelKey: 'conversation' | 'practice' | 'materials' | 'weakSpots';
+  labelKey: 'conversation' | 'practice' | 'guide' | 'materials' | 'weakSpots';
   icon: typeof MessageSquare;
   ownerOnly?: boolean;
 }
@@ -59,6 +63,7 @@ const DEMO_LANG_STORAGE_KEY = 'habla_demo_lang_v1';
 const NAV_TABS: readonly TabConfig[] = [
   { id: 'roleplay', path: '/conversation', aliases: ['/roleplay', '/talk'], labelKey: 'conversation', icon: MessageSquare },
   { id: 'drill', path: '/practice', aliases: ['/voice-drill', '/drill'], labelKey: 'practice', icon: Zap },
+  { id: 'guide', path: '/guide', aliases: ['/teoria', '/sciagawka', '/cheat-sheet', '/grammar'], labelKey: 'guide', icon: Compass },
   { id: 'topics', path: '/materials', aliases: ['/materialy', '/topics'], labelKey: 'materials', icon: BookOpen, ownerOnly: true },
   { id: 'weakspots', path: '/weak-spots', aliases: ['/slabe-punkty', '/weakspots'], labelKey: 'weakSpots', icon: Target, ownerOnly: true },
 ];
@@ -103,6 +108,9 @@ function clearEphemeralSessionStorage(): void {
 // Open-canvas studio shell with permanent English URLs, dynamic localized tab titles, Demo PL/EN toggle, and Owner isolation.
 export function App() {
   const [activeTab, setActiveTab] = useState<AppTab>(() => resolveTabFromPath(window.location.pathname));
+  const [guideLoaded, setGuideLoaded] = useState<boolean>(
+    () => resolveTabFromPath(window.location.pathname) === 'guide',
+  );
   const [demoLang, setDemoLangState] = useState<UiLang>(() => loadInitialDemoLang());
   const [auth, setAuth] = useState<AuthMeResponse>({
     isOwner: false,
@@ -178,6 +186,9 @@ export function App() {
       }
     }
     setActiveTab(nextTab);
+    if (nextTab === 'guide') {
+      setGuideLoaded(true);
+    }
   }, []);
 
   useEffect(() => {
@@ -198,11 +209,13 @@ export function App() {
     const seoDescription =
       activeTab === 'drill'
         ? t.seo.practiceDesc
-        : activeTab === 'topics'
-          ? t.seo.materialsDesc
-          : activeTab === 'weakspots'
-            ? t.seo.weakSpotsDesc
-            : t.seo.conversationDesc;
+        : activeTab === 'guide'
+          ? t.seo.guideDesc
+          : activeTab === 'topics'
+            ? t.seo.materialsDesc
+            : activeTab === 'weakspots'
+              ? t.seo.weakSpotsDesc
+              : t.seo.conversationDesc;
     const canonicalUrl = `${SITE_ORIGIN}${config.path}`;
 
     setMetaContent('meta[name="description"]', seoDescription);
@@ -581,35 +594,49 @@ export function App() {
                 />
               </div>
 
-              {auth.isOwner && (
-                <Suspense
-                  fallback={
-                    <div
-                      role="status"
-                      aria-live="polite"
-                      className="flex min-h-[40vh] flex-col items-center justify-center gap-3 text-xs text-ink-subtle"
-                    >
-                      <span className="h-8 w-8 animate-spin rounded-full border-2 border-hairline border-t-vice-pink" aria-hidden="true" />
-                      <span className="font-mono uppercase tracking-[0.16em]">
-                        <AnimatedEllipsisText text={t.nav.loading} />
-                      </span>
-                    </div>
-                  }
-                >
-                  <div className={activeTab === 'topics' ? 'studio-blur-reveal block' : 'hidden'}>
-                    <TopicsPage
-                      topics={topics}
-                      isActive={activeTab === 'topics'}
-                      onRefreshTopics={refreshTopics}
+              <Suspense
+                fallback={
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="flex min-h-[40vh] flex-col items-center justify-center gap-3 text-xs text-ink-subtle"
+                  >
+                    <span className="h-8 w-8 animate-spin rounded-full border-2 border-hairline border-t-vice-pink" aria-hidden="true" />
+                    <span className="font-mono uppercase tracking-[0.16em]">
+                      <AnimatedEllipsisText text={t.nav.loading} />
+                    </span>
+                  </div>
+                }
+              >
+                {guideLoaded && (
+                  <div className={activeTab === 'guide' ? 'studio-blur-reveal block' : 'hidden'}>
+                    <GuidePage
+                      isActive={activeTab === 'guide'}
+                      isOwner={auth.isOwner}
+                      sandboxAvailable={auth.sandboxAvailable}
+                      onRefreshAuth={refreshAuth}
                       onNotify={notify}
                     />
                   </div>
+                )}
 
-                  <div className={activeTab === 'weakspots' ? 'studio-blur-reveal block' : 'hidden'}>
-                    <WeakSpotsPage isActive={activeTab === 'weakspots'} onNotify={notify} />
-                  </div>
-                </Suspense>
-              )}
+                {auth.isOwner && (
+                  <>
+                    <div className={activeTab === 'topics' ? 'studio-blur-reveal block' : 'hidden'}>
+                      <TopicsPage
+                        topics={topics}
+                        isActive={activeTab === 'topics'}
+                        onRefreshTopics={refreshTopics}
+                        onNotify={notify}
+                      />
+                    </div>
+
+                    <div className={activeTab === 'weakspots' ? 'studio-blur-reveal block' : 'hidden'}>
+                      <WeakSpotsPage isActive={activeTab === 'weakspots'} onNotify={notify} />
+                    </div>
+                  </>
+                )}
+              </Suspense>
             </>
           )}
         </main>

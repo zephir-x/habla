@@ -2,7 +2,7 @@
 
 export type MascotState = 'idle' | 'listening' | 'thinking' | 'speaking' | 'happy' | 'waiting';
 
-export type AppTab = 'roleplay' | 'drill' | 'topics' | 'weakspots';
+export type AppTab = 'roleplay' | 'drill' | 'guide' | 'topics' | 'weakspots';
 export type UiLang = 'pl' | 'en';
 
 export interface AuthMeResponse {
@@ -202,5 +202,21 @@ export interface TtsReplayRequest {
 
 export interface TtsReplayResponse {
   audioBase64: string;
+  cached: boolean;
+}
+
+export interface LanguageCheckRequest {
+  text: string;
+  uiLang?: UiLang;
+}
+
+export interface LanguageCheckResponse {
+  status: 'perfect' | 'corrected' | 'translated' | 'rejected';
+  detectedDirection: 'es_to_ui' | 'ui_to_es' | 'invalid';
+  correctedSpanish: string;
+  translation: string;
+  note: string;
+  exampleEs: string | null;
+  exampleTranslation: string | null;
   cached: boolean;
 }

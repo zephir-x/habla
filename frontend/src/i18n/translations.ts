@@ -5,6 +5,7 @@ export interface AppDictionary {
   nav: {
     conversation: string;
     practice: string;
+    guide: string;
     materials: string;
     weakSpots: string;
     appModesAria: string;
@@ -193,6 +194,7 @@ export interface AppDictionary {
   seo: {
     conversationDesc: string;
     practiceDesc: string;
+    guideDesc: string;
     materialsDesc: string;
     weakSpotsDesc: string;
   };
@@ -232,6 +234,69 @@ export interface AppDictionary {
     drillHintBody: string;
     drillScoreHeading: string;
     drillScoreBody: string;
+    smartCheckHeading: string;
+    smartCheckBody: string;
+    tenseCompareBody: string;
+  };
+  guide: {
+    eyebrow: string;
+    title: string;
+    badgeLabel: string;
+    badgeValue: string;
+    intro: string;
+    checkerEyebrow: string;
+    checkerTitle: string;
+    checkerPlaceholder: string;
+    checkerSubmit: string;
+    checkerLoading: string;
+    checkerTryLabel: string;
+    checkerQuickSamples: readonly string[];
+    checkerDemoLimit: string;
+    checkerCachedTag: string;
+    checkerStatusPerfect: string;
+    checkerStatusCorrected: string;
+    checkerStatusTranslated: string;
+    checkerStatusRejected: string;
+    checkerSpanishLabel: string;
+    checkerTranslationLabel: string;
+    checkerExampleLabel: string;
+    checkerNoteLabel: string;
+    timelineEyebrow: string;
+    timelineTitle: string;
+    timelineSubtitle: string;
+    scenarioLabel: string;
+    levelAll: string;
+    compareToggleOn: string;
+    compareToggleOff: string;
+    compareSecondLabel: string;
+    zonePast: string;
+    zonePresent: string;
+    zoneFuture: string;
+    zoneMood: string;
+    formulaLabel: string;
+    markersLabel: string;
+    compassEyebrow: string;
+    compassTitle: string;
+    compassSubtitle: string;
+    tabSerEstar: string;
+    tabPorPara: string;
+    tabPastThree: string;
+    tabGustar: string;
+    contrastsHeading: string;
+    gustarPersonLabel: string;
+    gustarVerbLabel: string;
+    gustarObjectLabel: string;
+    gustarResultLabel: string;
+    gustarRuleHint: string;
+    syntaxEyebrow: string;
+    syntaxTitle: string;
+    syntaxSubtitle: string;
+    endingsEyebrow: string;
+    endingsTitle: string;
+    endingsSubtitle: string;
+    personColumn: string;
+    periphrasisEyebrow: string;
+    periphrasisTitle: string;
   };
 }
 
@@ -239,6 +304,7 @@ const PL_DICTIONARY: AppDictionary = {
   nav: {
     conversation: 'Rozmowa',
     practice: 'Trening',
+    guide: 'Ściągawka',
     materials: 'Materiały',
     weakSpots: 'Słabe punkty',
     appModesAria: 'Tryby aplikacji',
@@ -497,6 +563,8 @@ const PL_DICTIONARY: AppDictionary = {
       'Habla - głosowe rozmowy sytuacyjne po hiszpańsku (A1-A2) z Lucią, celami misji na żywo i cichym raportem błędów po zakończeniu.',
     practiceDesc:
       'Habla - szybki głosowy trening tłumaczeń 10 codziennych zdań z polskiego na hiszpański z natychmiastową wymową Lucii i ściągawką gramatyczną.',
+    guideDesc:
+      'Habla - interaktywna ściągawka z hiszpańskiego A1-A2: oś 10 czasów, kompas Ser/Estar/Hay i Por/Para, kreator Gustar, szyk zdania oraz szybki tłumacz i korektor z głosem Lucii.',
     materialsDesc: 'Habla - prywatna biblioteka materiałów PDF i oczyszczonego sylabusa tematów hiszpańskiego A1-A2.',
     weakSpotsDesc: 'Habla - dziennik słabych punktów gramatycznych i leksykalnych z regułą dwóch bezbłędnych powtórek.',
   },
@@ -543,6 +611,73 @@ const PL_DICTIONARY: AppDictionary = {
     drillScoreHeading: 'Skala oceny serii',
     drillScoreBody:
       'Świetnie = naturalnie i poprawnie; Blisko = sens zachowany, drobny szczegół do szlifu; Do poprawy = wyraźny błąd gramatyczny lub leksykalny.',
+    smartCheckHeading: 'Szybki korektor i tłumacz',
+    smartCheckBody:
+      'Wpisz słowo albo krótkie zdanie po hiszpańsku (do poprawy) lub po polsku (do tłumaczenia). Głos Lucii generuje się dopiero po kliknięciu Odtwórz, a powtarzane frazy lecą z pamięci 24 h.',
+    tenseCompareBody: 'Włącz widok dwóch czasów obok siebie, żeby od razu zobaczyć różnicę w końcówce i znaczeniu.',
+  },
+  guide: {
+    eyebrow: 'KIESZONKOWA GRAMATYKA A1-A2',
+    title: 'Ściągawka przed rozmową',
+    badgeLabel: 'ZAKRES',
+    badgeValue: 'A1 + A2',
+    intro:
+      'Mówienie zawsze jest na pierwszym miejscu, ale czasem wystarczy rzucić okiem przez 20 sekund, żeby ułożyć w głowie różnicę między Indefinido a Imperfecto albo sprawdzić jedno zdanie. Wszystko poniżej pochodzi prosto z moich materiałów A1-A2 - bez podręcznikowych ścian tekstu.',
+    checkerEyebrow: 'SPRAWDŹ U LUCII · PL <-> ES',
+    checkerTitle: 'Szybki tłumacz i korektor z wymową',
+    checkerPlaceholder: 'Wpisz słowo lub zdanie po hiszpańsku albo po polsku...',
+    checkerSubmit: 'Sprawdź',
+    checkerLoading: 'Sprawdzam...',
+    checkerTryLabel: 'Szybki test:',
+    checkerQuickSamples: ['yo quero un cafe con lece', 'poproszę rachunek bez lodu', 'Ayer fui al cine con amigos'],
+    checkerDemoLimit: 'Dzienny limit trybu Demo został wykorzystany. Wróć po północy UTC albo zaloguj się jako właściciel.',
+    checkerCachedTag: 'Z pamięci 24 h',
+    checkerStatusPerfect: 'Naturalnie i poprawnie',
+    checkerStatusCorrected: 'Poprawiono pisownię / formę',
+    checkerStatusTranslated: 'Przetłumaczono na es-ES',
+    checkerStatusRejected: 'Poza zakresem',
+    checkerSpanishLabel: 'PO HISZPAŃSKU (ES-ES)',
+    checkerTranslationLabel: 'ZNACZENIE PO POLSKU',
+    checkerExampleLabel: 'PRZYKŁAD W ZDANIU',
+    checkerNoteLabel: 'KOMENTARZ LUCII',
+    timelineEyebrow: 'INTERAKTYWNA OŚ CZASU',
+    timelineTitle: 'Jedno zdanie przez wszystkie czasy A1-A2',
+    timelineSubtitle:
+      'Wybierz codzienną sytuację i przeklikaj oś od przeszłości po przyszłość i tryby. Od razu widzisz, jak zmienia się czasownik i jakie słowa-klucze go zdradzają.',
+    scenarioLabel: 'WYBIERZ ZDANIE',
+    levelAll: 'A1 + A2',
+    compareToggleOn: 'Ukryj porównanie',
+    compareToggleOff: 'Porównaj 2 czasy',
+    compareSecondLabel: 'DRUGI CZAS DO PORÓWNANIA',
+    zonePast: 'PRZESZŁOŚĆ',
+    zonePresent: 'TERAZ',
+    zoneFuture: 'PRZYSZŁOŚĆ / GDYBANIE',
+    zoneMood: 'TRYBY',
+    formulaLabel: 'SCHEMAT',
+    markersLabel: 'SŁOWA-KLUCZE',
+    compassEyebrow: 'KOMPASY DECYZYJNE',
+    compassTitle: 'Cztery najczęstsze pułapki Polaków',
+    compassSubtitle: 'Krótka mapa zamiast długich wyjaśnień - co wybrać w 3 sekundy w trakcie mówienia.',
+    tabSerEstar: 'Ser / Estar / Hay',
+    tabPorPara: 'Por / Para',
+    tabPastThree: '3 czasy przeszłe',
+    tabGustar: 'Kreator Gustar',
+    contrastsHeading: 'PARY, KTÓRE ZMIENIAJĄ SENS',
+    gustarPersonLabel: 'KTO? (ODBIORCA)',
+    gustarVerbLabel: 'CZASOWNIK',
+    gustarObjectLabel: 'CO? (PODMIOT ZDANIA!)',
+    gustarResultLabel: 'GOTOWE ZDANIE',
+    gustarRuleHint:
+      'W konstrukcjach typu gustar / apetecer / doler końcówka (-a albo -an) zależy od tego, CO Ci się podoba (l.poj. czy l.mn.), a NIE od osoby!',
+    syntaxEyebrow: 'KLOCKI SKŁADNIOWE',
+    syntaxTitle: 'Jak układać hiszpańskie zdanie',
+    syntaxSubtitle: 'Kliknij typ zdania i zobacz, gdzie wskakuje „no”, zaimek zwrotny „me/te/se” i znak „¿”.',
+    endingsEyebrow: 'KOŃCÓWKI REGULARNE',
+    endingsTitle: 'Wzory odmiany -AR / -ER / -IR',
+    endingsSubtitle: 'Szybki podgląd końcówek, który ratuje w rozmowie.',
+    personColumn: 'Osoba',
+    periphrasisEyebrow: 'GOTOWE KONSTRUKCJE A1-A2',
+    periphrasisTitle: 'Sześć peryfraz, które brzmią naturalnie od razu',
   },
 };
 
@@ -550,6 +685,7 @@ const EN_DICTIONARY: AppDictionary = {
   nav: {
     conversation: 'Conversation',
     practice: 'Practice',
+    guide: 'Cheat Sheet',
     materials: 'Materials',
     weakSpots: 'Weak spots',
     appModesAria: 'App modes',
@@ -807,6 +943,8 @@ const EN_DICTIONARY: AppDictionary = {
       'Habla - voice-first European Spanish (A1-A2) situational conversations with Lucia, live mission goals, and quiet post-session grammar audit.',
     practiceDesc:
       'Habla - rapid 10-sentence voice translation drills into European Spanish with instant native audio feedback and compact grammar cheat sheets.',
+    guideDesc:
+      'Habla - interactive A1-A2 European Spanish visual cheat sheet: 10-form tense timeline, Ser/Estar/Hay and Por/Para compass, Gustar builder, word order, and instant AI phrase checker with voice playback.',
     materialsDesc: 'Habla - private PDF curriculum library and sanitized A1-A2 Spanish study topics.',
     weakSpotsDesc: 'Habla - personal Spanish weak-spot tracker with a 2-in-a-row mastery streak.',
   },
@@ -853,6 +991,73 @@ const EN_DICTIONARY: AppDictionary = {
     drillScoreHeading: 'Drill scoring scale',
     drillScoreBody:
       'Nailed it = natural and accurate; Close = clear meaning with a minor tweak; Needs work = noticeable grammar or vocabulary slip.',
+    smartCheckHeading: 'Quick phrase checker & translator',
+    smartCheckBody:
+      'Type a word or short sentence in Spanish (for instant polish) or English (for natural es-ES translation). Audio is generated on demand when you hit Play, with 24h caching.',
+    tenseCompareBody: 'Put two tenses side by side to spot the verb-ending and meaning shift immediately.',
+  },
+  guide: {
+    eyebrow: 'POCKET A1-A2 GRAMMAR',
+    title: 'Quick pre-chat cheat sheet',
+    badgeLabel: 'SCOPE',
+    badgeValue: 'A1 + A2',
+    intro:
+      'Speaking always comes first, yet a 20-second visual glance can untangle Indefinido vs Imperfecto or verify a phrase right before you talk. Everything here is distilled straight from A1-A2 notes - zero textbook walls of text.',
+    checkerEyebrow: 'ASK LUCIA · EN <-> ES',
+    checkerTitle: 'Instant Spanish checker, translator & pronunciation',
+    checkerPlaceholder: 'Type a word or short phrase in Spanish or English...',
+    checkerSubmit: 'Check',
+    checkerLoading: 'Checking...',
+    checkerTryLabel: 'Quick try:',
+    checkerQuickSamples: ['yo quero un cafe con lece', 'could I get the bill please', 'Ayer fui al cine con amigos'],
+    checkerDemoLimit: 'Public Demo daily turn limit reached. Come back after midnight UTC or unlock Owner mode.',
+    checkerCachedTag: 'Cached 24h',
+    checkerStatusPerfect: 'Natural & spot-on',
+    checkerStatusCorrected: 'Polished spelling / grammar',
+    checkerStatusTranslated: 'Translated to es-ES',
+    checkerStatusRejected: 'Outside Spanish scope',
+    checkerSpanishLabel: 'EUROPEAN SPANISH (ES-ES)',
+    checkerTranslationLabel: 'ENGLISH MEANING',
+    checkerExampleLabel: 'IN A SENTENCE',
+    checkerNoteLabel: "LUCIA'S NOTE",
+    timelineEyebrow: 'INTERACTIVE TENSE TIMELINE',
+    timelineTitle: 'One sentence across all A1-A2 tenses',
+    timelineSubtitle:
+      'Pick an everyday action and click along the timeline from past to future and moods. Watch the verb ending shift alongside its trigger words.',
+    scenarioLabel: 'PICK A SENTENCE',
+    levelAll: 'A1 + A2',
+    compareToggleOn: 'Hide comparison',
+    compareToggleOff: 'Compare 2 tenses',
+    compareSecondLabel: 'SECOND TENSE TO COMPARE',
+    zonePast: 'PAST',
+    zonePresent: 'NOW',
+    zoneFuture: 'FUTURE / WOULD',
+    zoneMood: 'MOODS',
+    formulaLabel: 'PATTERN',
+    markersLabel: 'TRIGGER WORDS',
+    compassEyebrow: 'DECISION COMPASSES',
+    compassTitle: 'Four classic Spanish A1-A2 crossroads',
+    compassSubtitle: 'Visual cheat tables built for 3-second decisions mid-conversation.',
+    tabSerEstar: 'Ser / Estar / Hay',
+    tabPorPara: 'Por / Para',
+    tabPastThree: '3 past tenses',
+    tabGustar: 'Gustar builder',
+    contrastsHeading: 'PAIRS THAT FLIP THE MEANING',
+    gustarPersonLabel: 'WHO? (EXPERIENCER)',
+    gustarVerbLabel: 'VERB',
+    gustarObjectLabel: 'WHAT? (GRAMMATICAL SUBJECT!)',
+    gustarResultLabel: 'BUILT SENTENCE',
+    gustarRuleHint:
+      'With gustar / apetecer / doler, the ending (-a vs -an) matches the THING liked or hurting (singular vs plural), NOT the person!',
+    syntaxEyebrow: 'SENTENCE BUILDING BLOCKS',
+    syntaxTitle: 'How Spanish word order clicks together',
+    syntaxSubtitle: 'Switch sentence modes to see where "no", reflexive "me/te/se", and "¿" land.',
+    endingsEyebrow: 'REGULAR ENDINGS',
+    endingsTitle: '-AR / -ER / -IR conjugation matrix',
+    endingsSubtitle: 'Compact endings grid you can scan in five seconds.',
+    personColumn: 'Person',
+    periphrasisEyebrow: 'HIGH-LEVERAGE A1-A2 PATTERNS',
+    periphrasisTitle: 'Six everyday verb phrases that sound native fast',
   },
 };
 

@@ -8,6 +8,8 @@ import type {
   DrillSessionSummaryDto,
   DrillStartRequest,
   DrillStartResponse,
+  LanguageCheckRequest,
+  LanguageCheckResponse,
   PdfImportAcceptedResponse,
   PdfImportJobStatusDto,
   RoleplayFinishRequest,
@@ -248,6 +250,14 @@ export const api = {
 
   replayTts(payload: TtsReplayRequest): Promise<TtsReplayResponse> {
     return requestJson<TtsReplayResponse>('/api/tts/replay', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  checkLanguage(payload: LanguageCheckRequest): Promise<LanguageCheckResponse> {
+    return requestJson<LanguageCheckResponse>('/api/language/check', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
