@@ -308,7 +308,7 @@ server {
 }
 ```
 
-Kontener posiada wbudowany healthcheck bez dodatkowych narzędzi (`dotnet Habla.Api.dll --healthcheck` odpytujący `http://127.0.0.1:8080/health`) i korzysta z `DOTNET_gcServer=0`, mieszcząc się swobodnie w limicie `256 MB` RAM.
+Kontener wykorzystuje lekką, natywną sondę HTTP `curl` (`curl -fsS --max-time 4 -o /dev/null http://127.0.0.1:8080/health`, interwał 60 s), unikając uruchamiania drugiego procesu `.NET` podczas healthchecku, oraz korzysta z `DOTNET_gcServer=0`, mieszcząc się swobodnie w limicie `256 MB` RAM.
 
 ---
 

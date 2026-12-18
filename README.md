@@ -308,7 +308,7 @@ server {
 }
 ```
 
-The container exposes a built-in dependency-free health probe (`dotnet Habla.Api.dll --healthcheck` checking `http://127.0.0.1:8080/health`) and uses `DOTNET_gcServer=0` to stay comfortably within its `256 MB` RAM budget.
+The container runs a lightweight native `curl` HTTP health probe (`curl -fsS --max-time 4 -o /dev/null http://127.0.0.1:8080/health`, 60s interval) to avoid spawning a second `.NET` runtime during health checks, and uses `DOTNET_gcServer=0` to stay comfortably within its `256 MB` RAM budget.
 
 ---
 

@@ -18,42 +18,18 @@ using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
-// Handle standalone CLI utilities (--hash-password, --healthcheck) before initializing host or SQLite.
-if (args.Length > 0)
+// Handle standalone CLI utility (--hash-password) before initializing host or SQLite.
+if (args.Length > 0 && string.Equals(args[0], "--hash-password", StringComparison.Ordinal))
 {
-    switch (args[0])
+    if (args.Length < 2 || string.IsNullOrWhiteSpace(args[1]))
     {
-        case "--hash-password":
-        {
-            if (args.Length < 2 || string.IsNullOrWhiteSpace(args[1]))
-            {
-                Console.Error.WriteLine("Usage: dotnet run -- --hash-password \"<plainPassword>\"");
-                return 1;
-            }
-
-            var cliHasher = new PasswordHasher<object>();
-            Console.WriteLine(cliHasher.HashPassword(new object(), args[1]));
-            return 0;
-        }
-        case "--healthcheck":
-        {
-            try
-            {
-                var rawPorts = Environment.GetEnvironmentVariable("ASPNETCORE_HTTP_PORTS");
-                var port = string.IsNullOrWhiteSpace(rawPorts)
-                    ? "8080"
-                    : rawPorts.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)[0];
-                using var client = new HttpClient();
-                client.Timeout = TimeSpan.FromSeconds(5);
-                using var response = await client.GetAsync($"http://127.0.0.1:{port}/health");
-                return response.IsSuccessStatusCode ? 0 : 1;
-            }
-            catch
-            {
-                return 1;
-            }
-        }
+        Console.Error.WriteLine("Usage: dotnet run -- --hash-password \"<plainPassword>\"");
+        return 1;
     }
+
+    var cliHasher = new PasswordHasher<object>();
+    Console.WriteLine(cliHasher.HashPassword(new object(), args[1]));
+    return 0;
 }
 
 var builder = WebApplication.CreateBuilder(args);

@@ -26,15 +26,19 @@ WORKDIR /app
 ENV ASPNETCORE_HTTP_PORTS=8080 \
     DOTNET_gcServer=0
 
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /app/data/keys \
+    && chown -R ${APP_UID}:${APP_UID} /app/data
+
 COPY --from=backend-build /app/publish ./
 COPY --from=frontend-build /src/frontend/dist ./wwwroot
-
-RUN mkdir -p /app/data/keys && chown -R ${APP_UID}:${APP_UID} /app/data
 
 USER ${APP_UID}
 EXPOSE 8080
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD ["dotnet", "Habla.Api.dll", "--healthcheck"]
+HEALTHCHECK --interval=60s --timeout=10s --start-period=20s --retries=3 \
+  CMD ["curl", "-fsS", "--max-time", "4", "-o", "/dev/null", "http://127.0.0.1:8080/health"]
 
 ENTRYPOINT ["dotnet", "Habla.Api.dll"]
