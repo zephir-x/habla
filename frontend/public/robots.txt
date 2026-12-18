@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
+Allow: /studio
 Allow: /conversation
 Allow: /practice
 Allow: /guide

@@ -2,15 +2,16 @@ import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useS
 import {
   BookOpen,
   Compass,
+  Home,
   Lock,
   LogOut,
-  MessageSquare,
+  Mic,
   Target,
-  Zap,
 } from 'lucide-react';
 import { audioPlayback } from './api/audioPlayback';
 import { api, getFriendlyErrorMessage } from './api/client';
 import { AnimatedEllipsisText } from './components/AnimatedEllipsisText';
+import { LivingBlueprintBackdrop } from './components/LivingBlueprintBackdrop';
 import {
   NotificationDock,
   type AppNotification,
@@ -22,9 +23,9 @@ import { StudioFooter } from './components/StudioFooter';
 import { StudioTooltip } from './components/StudioTooltip';
 import { I18nContext } from './i18n/I18nContext';
 import { getDictionary } from './i18n/translations';
-import { DrillPage } from './pages/DrillPage';
-import { RoleplayPage } from './pages/RoleplayPage';
-import type { AppTab, AuthMeResponse, TopicDto, UiLang } from './types/api';
+import { HomePage } from './pages/HomePage';
+import { StudioPage } from './pages/StudioPage';
+import type { AppTab, AuthMeResponse, StudioMode, TopicDto, UiLang } from './types/api';
 
 // Code-split Guide and Owner-only views so initial /conversation startup bundle stays razor-thin.
 const GuidePage = lazy(() =>
@@ -53,30 +54,44 @@ interface TabConfig {
   id: AppTab;
   path: string;
   aliases: readonly string[];
-  labelKey: 'conversation' | 'practice' | 'guide' | 'materials' | 'weakSpots';
-  icon: typeof MessageSquare;
+  labelKey: 'home' | 'studio' | 'guide' | 'materials' | 'weakSpots';
+  icon: typeof Home;
   ownerOnly?: boolean;
 }
 
 const DEMO_LANG_STORAGE_KEY = 'habla_demo_lang_v1';
 
-// Universal permanent English URLs with legacy alias resolution so old bookmarks keep working seamlessly.
+// Universal permanent English URLs with legacy alias resolution so old bookmarks and deep links keep working seamlessly.
 const NAV_TABS: readonly TabConfig[] = [
-  { id: 'roleplay', path: '/conversation', aliases: ['/roleplay', '/talk'], labelKey: 'conversation', icon: MessageSquare },
-  { id: 'drill', path: '/practice', aliases: ['/voice-drill', '/drill'], labelKey: 'practice', icon: Zap },
+  { id: 'home', path: '/', aliases: ['/home', '/start'], labelKey: 'home', icon: Home },
+  {
+    id: 'studio',
+    path: '/studio',
+    aliases: ['/conversation', '/practice', '/roleplay', '/talk', '/voice-drill', '/drill'],
+    labelKey: 'studio',
+    icon: Mic,
+  },
   { id: 'guide', path: '/guide', aliases: ['/teoria', '/sciagawka', '/cheat-sheet', '/grammar'], labelKey: 'guide', icon: Compass },
   { id: 'topics', path: '/materials', aliases: ['/materialy', '/topics'], labelKey: 'materials', icon: BookOpen, ownerOnly: true },
-  { id: 'weakspots', path: '/weak-spots', aliases: ['/slabe-punkty', '/weakspots'], labelKey: 'weakSpots', icon: Target, ownerOnly: true },
+  { id: 'weakspots', path: '/weak-spots', aliases: ['/slabe-punkty', '/weakspots', '/wtopy'], labelKey: 'weakSpots', icon: Target, ownerOnly: true },
 ];
+
+const DRILL_DEEP_LINKS = new Set(['/practice', '/voice-drill', '/drill']);
 
 function getTabConfig(tab: AppTab): TabConfig {
   return NAV_TABS.find((item) => item.id === tab) ?? NAV_TABS[0];
 }
 
-function resolveTabFromPath(pathname: string): AppTab {
-  const normalized = pathname.replace(/\/+$/, '').toLowerCase();
+function resolveRouteFromPath(pathname: string): { tab: AppTab; studioMode?: StudioMode } {
+  const normalized = pathname.replace(/\/+$/, '').toLowerCase() || '/';
   const matched = NAV_TABS.find((item) => item.path === normalized || item.aliases.includes(normalized));
-  return matched ? matched.id : 'roleplay';
+  if (!matched) {
+    return { tab: 'home' };
+  }
+  if (matched.id === 'studio') {
+    return { tab: 'studio', studioMode: DRILL_DEEP_LINKS.has(normalized) ? 'drill' : 'roleplay' };
+  }
+  return { tab: matched.id };
 }
 
 function loadInitialDemoLang(): UiLang {
@@ -108,9 +123,12 @@ function clearEphemeralSessionStorage(): void {
 
 // Open-canvas studio shell with permanent English URLs, dynamic localized tab titles, Demo PL/EN toggle, and Owner isolation.
 export function App() {
-  const [activeTab, setActiveTab] = useState<AppTab>(() => resolveTabFromPath(window.location.pathname));
+  const [activeTab, setActiveTab] = useState<AppTab>(() => resolveRouteFromPath(window.location.pathname).tab);
+  const [studioMode, setStudioMode] = useState<StudioMode>(
+    () => resolveRouteFromPath(window.location.pathname).studioMode ?? 'roleplay',
+  );
   const [guideLoaded, setGuideLoaded] = useState<boolean>(
-    () => resolveTabFromPath(window.location.pathname) === 'guide',
+    () => resolveRouteFromPath(window.location.pathname).tab === 'guide',
   );
   const [demoLang, setDemoLangState] = useState<UiLang>(() => loadInitialDemoLang());
   const [auth, setAuth] = useState<AuthMeResponse>({
@@ -177,7 +195,7 @@ export function App() {
     [dismissNotification],
   );
 
-  const navigateToTab = useCallback((nextTab: AppTab, replace = false) => {
+  const navigateToTab = useCallback((nextTab: AppTab, replace = false, nextStudioMode?: StudioMode) => {
     const targetPath = getTabConfig(nextTab).path;
     if (window.location.pathname !== targetPath) {
       if (replace) {
@@ -185,6 +203,9 @@ export function App() {
       } else {
         window.history.pushState(null, '', targetPath);
       }
+    }
+    if (nextTab === 'studio' && nextStudioMode) {
+      setStudioMode(nextStudioMode);
     }
     setActiveTab(nextTab);
     if (nextTab === 'guide') {
@@ -208,15 +229,17 @@ export function App() {
     document.documentElement.lang = effectiveLang;
 
     const seoDescription =
-      activeTab === 'drill'
-        ? t.seo.practiceDesc
-        : activeTab === 'guide'
-          ? t.seo.guideDesc
-          : activeTab === 'topics'
-            ? t.seo.materialsDesc
-            : activeTab === 'weakspots'
-              ? t.seo.weakSpotsDesc
-              : t.seo.conversationDesc;
+      activeTab === 'home'
+        ? t.seo.homeDesc
+        : activeTab === 'studio'
+          ? studioMode === 'drill'
+            ? t.seo.practiceDesc
+            : t.seo.studioDesc
+          : activeTab === 'guide'
+            ? t.seo.guideDesc
+            : activeTab === 'topics'
+              ? t.seo.materialsDesc
+              : t.seo.weakSpotsDesc;
     const canonicalUrl = `${SITE_ORIGIN}${config.path}`;
 
     setMetaContent('meta[name="description"]', seoDescription);
@@ -234,18 +257,24 @@ export function App() {
     if (window.location.pathname !== config.path) {
       window.history.replaceState(null, '', config.path);
     }
-  }, [activeTab, effectiveLang, t]);
+  }, [activeTab, effectiveLang, studioMode, t]);
 
   // Support browser Back/Forward navigation cleanly with Owner-route guard.
   useEffect(() => {
     const handlePopState = () => {
       audioPlayback.stop();
-      const requested = resolveTabFromPath(window.location.pathname);
-      const config = getTabConfig(requested);
+      const resolved = resolveRouteFromPath(window.location.pathname);
+      const config = getTabConfig(resolved.tab);
       if (config.ownerOnly && !auth.isOwner) {
-        navigateToTab('roleplay', true);
+        navigateToTab('home', true);
       } else {
-        setActiveTab(requested);
+        if (resolved.studioMode) {
+          setStudioMode(resolved.studioMode);
+        }
+        if (resolved.tab === 'guide') {
+          setGuideLoaded(true);
+        }
+        setActiveTab(resolved.tab);
       }
     };
 
@@ -277,8 +306,8 @@ export function App() {
           targetLang === speculativeLang ? initialTopics : await api.getTopics(targetLang);
         setAuth(me);
         setTopics(topicList);
-        if (!me.isOwner && getTabConfig(resolveTabFromPath(window.location.pathname)).ownerOnly) {
-          navigateToTab('roleplay', true);
+        if (!me.isOwner && getTabConfig(resolveRouteFromPath(window.location.pathname).tab).ownerOnly) {
+          navigateToTab('home', true);
         }
       } catch (err) {
         notify(getFriendlyErrorMessage(err, effectiveLang), 'error');
@@ -313,9 +342,9 @@ export function App() {
     }
   };
 
-  const handleTabChange = (nextTab: AppTab) => {
+  const handleTabChange = (nextTab: AppTab, nextStudioMode?: StudioMode) => {
     audioPlayback.stop();
-    navigateToTab(nextTab);
+    navigateToTab(nextTab, false, nextStudioMode);
     window.scrollTo(0, 0);
   };
 
@@ -331,7 +360,7 @@ export function App() {
       await api.logoutOwner();
       clearEphemeralSessionStorage();
       if (getTabConfig(activeTab).ownerOnly) {
-        navigateToTab('roleplay', true);
+        navigateToTab('home', true);
       }
       await bootstrap(demoLang);
       setAuthRevision((prev) => prev + 1);
@@ -362,33 +391,44 @@ export function App() {
         {/* Lightweight GPU ring-only cursor and whisper-soft ambient background aura */}
         <StudioCursor />
 
-        {/* Static full-viewport background pattern anchored while page content scrolls over it */}
-        <div
-          className="pointer-events-none fixed inset-0 -z-10 bg-cover bg-top bg-no-repeat bg-pattern-fade"
-          style={{ backgroundImage: "url('/bg-pattern.webp')" }}
-          aria-hidden="true"
-        />
+        {/* Lightweight vector Canvas 2D acoustic blueprint backdrop with water-surface cursor ripples and subtle idle signals */}
+        <LivingBlueprintBackdrop />
 
-        {/* Sticky editorial studio navbar with handwritten brand wordmark and diagonal-slash tab dividers */}
-        <header className="sticky top-0 z-30 border-b border-hairline bg-white">
-          <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-2 px-3.5 py-2 sm:gap-3 sm:px-6 sm:py-2.5">
-            {/* Brand lockup */}
-            <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+        {/* Sticky editorial studio navbar with delicate Vice center filament */}
+        <header className="sticky top-0 z-30 border-b border-hairline bg-white/98">
+          <div className="relative mx-auto flex w-full max-w-5xl items-center justify-between gap-2 px-3.5 py-2 sm:gap-3 sm:px-6 sm:py-2.5">
+            <span
+              className="pointer-events-none absolute bottom-0 left-1/2 hidden h-px w-48 -translate-x-1/2 bg-linear-to-r from-transparent via-vice-pink/35 to-transparent md:block"
+              aria-hidden="true"
+            />
+
+            {/* Brand lockup — returns to Start (/) or smooth-scrolls to top when already on Start */}
+            <button
+              type="button"
+              onClick={() => {
+                if (activeTab === 'home') {
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                } else {
+                  handleTabChange('home');
+                }
+              }}
+              className="group flex shrink-0 items-center gap-2 rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-vice-pink/50 sm:gap-2.5"
+            >
               <img
                 src="/logo.webp"
                 alt={t.a11y.logoAlt}
                 width={34}
                 height={34}
                 decoding="async"
-                className="h-7 w-7 shrink-0 object-contain sm:h-9 sm:w-9"
+                className="h-7 w-7 shrink-0 object-contain transition-transform duration-300 group-hover:scale-105 sm:h-8.5 sm:w-8.5"
               />
               <span className="habla-wordmark pr-1 text-[21px] leading-none tracking-normal select-none sm:text-[26px]">
                 Habla
               </span>
-            </div>
+            </button>
 
             {/* Desktop diagonal-slash navigation */}
-            <nav className="hidden items-center gap-1 md:flex" aria-label={t.nav.appModesAria}>
+            <nav className="hidden items-center gap-0.5 md:flex" aria-label={t.nav.appModesAria}>
               {visibleNavItems.map((item, idx) => {
                 const Icon = item.icon;
                 const isActive = activeTab === item.id;
@@ -400,9 +440,12 @@ export function App() {
                       data-active={isActive}
                       aria-current={isActive ? 'page' : undefined}
                       onClick={() => handleTabChange(item.id)}
-                      className="studio-nav-tab inline-flex shrink-0 items-center gap-1.5 px-3 py-2 text-[13px] font-medium text-ink-subtle"
+                      className="studio-nav-tab inline-flex shrink-0 items-center gap-1.5 px-3 py-2 text-[13px] font-medium whitespace-nowrap text-ink-subtle"
                     >
-                      <Icon className={`h-3.5 w-3.5 ${isActive ? 'text-vice-pink' : ''}`} aria-hidden="true" />
+                      <Icon
+                        className={`h-3.5 w-3.5 transition-colors duration-200 ${isActive ? 'text-vice-pink' : ''}`}
+                        aria-hidden="true"
+                      />
                       <span>{t.nav[item.labelKey]}</span>
                     </button>
                   </Fragment>
@@ -550,104 +593,105 @@ export function App() {
         {/* Global centered floating notification dock (zero layout shift) */}
         <NotificationDock notifications={notifications} onDismiss={dismissNotification} />
 
-        {/* Unified open-canvas workspace with natural full-page scrolling */}
-        <main
-          id="main-content"
-          tabIndex={-1}
-          className="mx-auto w-full max-w-5xl flex-1 px-3.5 pt-4 pb-10 focus:outline-none sm:px-6 sm:pt-6 sm:pb-16"
-        >
-          {loadingBootstrap ? (
-            <div
-              role="status"
-              aria-live="polite"
-              className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-xs text-ink-subtle"
-            >
-              <span className="h-9 w-9 animate-spin rounded-full border-2 border-hairline border-t-vice-pink" aria-hidden="true" />
-              <span className="font-mono uppercase tracking-[0.16em]">
-                <AnimatedEllipsisText text={t.nav.loading} />
-              </span>
+        {/* Full-bleed workspace for Start (/), Studio (/studio), and Guide (/guide); Owner vault tabs share max-w-6xl */}
+        <main id="main-content" tabIndex={-1} className="w-full flex-1 focus:outline-none">
+          <div className={activeTab === 'home' ? 'studio-blur-reveal block' : 'hidden'}>
+            <HomePage
+              isActive={activeTab === 'home'}
+              isOwner={auth.isOwner}
+              onNavigate={handleTabChange}
+              onOpenLogin={() => setLoginModalOpen(true)}
+            />
+          </div>
+
+          {!loadingBootstrap && (
+            <div className={activeTab === 'studio' ? 'studio-blur-reveal block' : 'hidden'}>
+              <StudioPage
+                key={`studio-${authRevision}`}
+                mode={studioMode}
+                onModeChange={setStudioMode}
+                topics={topics}
+                isActive={activeTab === 'studio'}
+                isOwner={auth.isOwner}
+                sandboxAvailable={auth.sandboxAvailable}
+                isModalOpen={loginModalOpen}
+                onRefreshAuth={refreshAuth}
+                onNotify={notify}
+              />
             </div>
-          ) : (
-            <>
-              <div className={activeTab === 'roleplay' ? 'studio-blur-reveal block' : 'hidden'}>
-                <RoleplayPage
-                  key={`roleplay-${authRevision}`}
-                  topics={topics}
-                  isActive={activeTab === 'roleplay'}
-                  isOwner={auth.isOwner}
-                  sandboxAvailable={auth.sandboxAvailable}
-                  isModalOpen={loginModalOpen}
-                  onRefreshAuth={refreshAuth}
-                  onNotify={notify}
-                />
-              </div>
-
-              <div className={activeTab === 'drill' ? 'studio-blur-reveal block' : 'hidden'}>
-                <DrillPage
-                  key={`drill-${authRevision}`}
-                  topics={topics}
-                  isActive={activeTab === 'drill'}
-                  isOwner={auth.isOwner}
-                  sandboxAvailable={auth.sandboxAvailable}
-                  isModalOpen={loginModalOpen}
-                  onRefreshAuth={refreshAuth}
-                  onNotify={notify}
-                />
-              </div>
-
-              <Suspense
-                fallback={
-                  <div
-                    role="status"
-                    aria-live="polite"
-                    className="flex min-h-[40vh] flex-col items-center justify-center gap-3 text-xs text-ink-subtle"
-                  >
-                    <span className="h-8 w-8 animate-spin rounded-full border-2 border-hairline border-t-vice-pink" aria-hidden="true" />
-                    <span className="font-mono uppercase tracking-[0.16em]">
-                      <AnimatedEllipsisText text={t.nav.loading} />
-                    </span>
-                  </div>
-                }
-              >
-                {guideLoaded && (
-                  <div className={activeTab === 'guide' ? 'studio-blur-reveal block' : 'hidden'}>
-                    <GuidePage
-                      isActive={activeTab === 'guide'}
-                      isOwner={auth.isOwner}
-                      sandboxAvailable={auth.sandboxAvailable}
-                      onRefreshAuth={refreshAuth}
-                      onNotify={notify}
-                    />
-                  </div>
-                )}
-
-                {auth.isOwner && (
-                  <>
-                    <div className={activeTab === 'topics' ? 'studio-blur-reveal block' : 'hidden'}>
-                      <TopicsPage
-                        topics={topics}
-                        isActive={activeTab === 'topics'}
-                        onRefreshTopics={refreshTopics}
-                        onNotify={notify}
-                      />
-                    </div>
-
-                    <div className={activeTab === 'weakspots' ? 'studio-blur-reveal block' : 'hidden'}>
-                      <WeakSpotsPage isActive={activeTab === 'weakspots'} onNotify={notify} />
-                    </div>
-                  </>
-                )}
-              </Suspense>
-            </>
           )}
+
+          <div
+            className={
+              activeTab === 'home' || (activeTab === 'studio' && !loadingBootstrap)
+                ? 'hidden'
+                : activeTab === 'guide' && !loadingBootstrap
+                  ? 'w-full'
+                  : 'mx-auto w-full max-w-6xl px-3.5 pt-4 pb-10 sm:px-6 sm:pt-6 sm:pb-16'
+            }
+          >
+            {loadingBootstrap ? (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-xs text-ink-subtle"
+                >
+                  <span className="h-9 w-9 animate-spin rounded-full border-2 border-hairline border-t-vice-pink" aria-hidden="true" />
+                  <span className="font-mono uppercase tracking-[0.16em]">
+                    <AnimatedEllipsisText text={t.nav.loading} />
+                  </span>
+                </div>
+              ) : (
+                <>
+                  <Suspense
+                    fallback={
+                      <div
+                        role="status"
+                        aria-live="polite"
+                        className="flex min-h-[40vh] flex-col items-center justify-center gap-3 text-xs text-ink-subtle"
+                      >
+                        <span className="h-8 w-8 animate-spin rounded-full border-2 border-hairline border-t-vice-pink" aria-hidden="true" />
+                        <span className="font-mono uppercase tracking-[0.16em]">
+                          <AnimatedEllipsisText text={t.nav.loading} />
+                        </span>
+                      </div>
+                    }
+                  >
+                    {guideLoaded && (
+                      <div className={activeTab === 'guide' ? 'studio-blur-reveal block' : 'hidden'}>
+                        <GuidePage
+                          isActive={activeTab === 'guide'}
+                          isOwner={auth.isOwner}
+                          sandboxAvailable={auth.sandboxAvailable}
+                          onRefreshAuth={refreshAuth}
+                          onNotify={notify}
+                        />
+                      </div>
+                    )}
+
+                    {auth.isOwner && (
+                      <>
+                        <div className={activeTab === 'topics' ? 'studio-blur-reveal block' : 'hidden'}>
+                          <TopicsPage
+                            topics={topics}
+                            isActive={activeTab === 'topics'}
+                            onRefreshTopics={refreshTopics}
+                            onNotify={notify}
+                          />
+                        </div>
+
+                        <div className={activeTab === 'weakspots' ? 'studio-blur-reveal block' : 'hidden'}>
+                          <WeakSpotsPage isActive={activeTab === 'weakspots'} onNotify={notify} />
+                        </div>
+                      </>
+                    )}
+                  </Suspense>
+                </>
+              )}
+          </div>
         </main>
 
-        <StudioFooter
-          items={visibleNavItems.map((item) => ({ id: item.id, label: t.nav[item.labelKey] }))}
-          activeTab={activeTab}
-          isOwner={auth.isOwner}
-          onNavigate={handleTabChange}
-        />
+        <StudioFooter />
 
         <SoundDock />
 

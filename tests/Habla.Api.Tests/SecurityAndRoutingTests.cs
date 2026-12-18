@@ -35,6 +35,8 @@ public sealed class SecurityAndRoutingTests(HablaApiFactory factory) : IClassFix
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("application/xml", response.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("https://habla.com.pl/", xml, StringComparison.Ordinal);
+        Assert.Contains("https://habla.com.pl/studio", xml, StringComparison.Ordinal);
         Assert.Contains("https://habla.com.pl/conversation", xml, StringComparison.Ordinal);
         Assert.Contains("https://habla.com.pl/practice", xml, StringComparison.Ordinal);
         Assert.Contains("https://habla.com.pl/guide", xml, StringComparison.Ordinal);

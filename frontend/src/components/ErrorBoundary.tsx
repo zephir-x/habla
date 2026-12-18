@@ -58,8 +58,11 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     return (
       <main className="relative flex min-h-dvh items-center justify-center bg-canvas px-4 py-10 text-ink">
         <div
-          className="pointer-events-none fixed inset-0 -z-10 bg-cover bg-top bg-no-repeat bg-pattern-fade"
-          style={{ backgroundImage: "url('/bg-pattern.webp')" }}
+          className="pointer-events-none fixed inset-0 -z-10"
+          style={{
+            background:
+              'radial-gradient(circle at 50% 0%, rgba(236, 72, 153, 0.08), rgba(139, 92, 246, 0.04) 38%, transparent 70%)',
+          }}
           aria-hidden="true"
         />
         <div className="studio-frame vice-hairline-top w-full max-w-md overflow-hidden p-6 text-center sm:p-7">

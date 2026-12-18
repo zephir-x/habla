@@ -115,6 +115,25 @@ export interface PeriphrasisCard {
   translation: BilingualText;
 }
 
+export interface CommonTrapItem {
+  level: 'A1' | 'A2';
+  wrongEs: string;
+  rightEs: string;
+  why: BilingualText;
+}
+
+export interface IrregularSnapshotGroup {
+  title: BilingualText;
+  level: 'A1' | 'A2';
+  subtitle: BilingualText;
+  entries: readonly { base: string; forms: string }[];
+}
+
+export interface StreetExpression {
+  phraseEs: string;
+  meaning: BilingualText;
+}
+
 export function pickText(text: BilingualText, lang: UiLang): string {
   return lang === 'en' ? text.en : text.pl;
 }
@@ -826,7 +845,9 @@ export const GUSTAR_PERSONS: readonly GustarPerson[] = [
 
 export const GUSTAR_VERBS: readonly GustarVerb[] = [
   { id: 'gustar', singular: 'gusta', plural: 'gustan', meaning: { pl: 'podoba się / lubić', en: 'like' } },
+  { id: 'encantar', singular: 'encanta', plural: 'encantan', meaning: { pl: 'uwielbiać', en: 'love' } },
   { id: 'apetecer', singular: 'apetece', plural: 'apetecen', meaning: { pl: 'mieć ochotę na', en: 'feel like' } },
+  { id: 'importar', singular: 'importa', plural: 'importan', meaning: { pl: 'obchodzić / zależeć', en: 'matter to' } },
   { id: 'doler', singular: 'duele', plural: 'duelen', meaning: { pl: 'boli / bolą', en: 'hurts / ache' } },
 ];
 
@@ -902,7 +923,7 @@ export const SYNTAX_PATTERNS: readonly SyntaxPattern[] = [
     id: 'reflexive',
     label: { pl: 'Zwrotny (se)', en: 'Reflexive (se)' },
     summary: {
-      pl: 'Zaimek zwrotny (me / te / se / nos / os / se) wskakuje przed odmieniony czasownik — a „no” stoi przed nim.',
+      pl: 'Zaimek zwrotny (me / te / se / nos / os / se) wskakuje przed odmieniony czasownik - a „no” stoi przed nim.',
       en: 'Reflexive pronouns (me / te / se / nos / os / se) go right before the verb, with "no" in front.',
     },
     blocks: [
@@ -969,6 +990,18 @@ export const CONJUGATION_GROUPS: readonly ConjugationGroup[] = [
       en: 'Append the same endings to the full infinitive (hablaré). Shortened stems: tendré, podré, haré, saldré.',
     },
   },
+  {
+    tenseLabel: 'Subjuntivo',
+    level: 'A2',
+    persons: ['yo', 'tú', 'él / ella', 'nosotros', 'vosotros', 'ellos'],
+    ar: ['-e', '-es', '-e', '-emos', '-éis', '-en'],
+    er: ['-a', '-as', '-a', '-amos', '-áis', '-an'],
+    ir: ['-a', '-as', '-a', '-amos', '-áis', '-an'],
+    note: {
+      pl: 'Zasada „zamiany samogłosek”: -AR dostaje -e, a -ER/-IR dostają -a. Odpalasz po zmianie podmiotu (quiero que vengas), po ojalá i quizás.',
+      en: 'The "vowel swap" rule: -AR takes -e, while -ER/-IR take -a. Triggered by a subject switch (quiero que vengas), ojalá, and quizás.',
+    },
+  },
 ];
 
 export const PERIPHRASIS_CARDS: readonly PeriphrasisCard[] = [
@@ -983,22 +1016,36 @@ export const PERIPHRASIS_CARDS: readonly PeriphrasisCard[] = [
     formulaEs: 'Hay que + infinitivo',
     level: 'A1',
     meaning: { pl: 'Ogólna zasada („trzeba...”)', en: 'General rule ("one must...")' },
-    exampleEs: 'En verano hay que beber mucha agua.',
-    translation: { pl: 'Latem trzeba pić dużo wody.', en: 'In summer you have to drink plenty of water.' },
+    exampleEs: 'Cada día hay que beber dos litros de agua.',
+    translation: { pl: 'Codziennie trzeba pić dwa litry wody.', en: 'Every day you should drink two liters of water.' },
+  },
+  {
+    formulaEs: 'Deber + infinitivo',
+    level: 'A1',
+    meaning: { pl: 'Powinność lub rada („powinieneś...”)', en: 'Advice or duty ("should...")' },
+    exampleEs: 'Debes escuchar al médico, tiene razón.',
+    translation: { pl: 'Powinieneś posłuchać lekarza, ma rację.', en: 'You should listen to the doctor, they are right.' },
+  },
+  {
+    formulaEs: 'Acabar de + infinitivo',
+    level: 'A2',
+    meaning: { pl: 'Właśnie / dopiero co coś zrobić', en: 'Have just done something' },
+    exampleEs: 'Acabo de volver a casa.',
+    translation: { pl: 'Właśnie wróciłem do domu.', en: 'I have just got back home.' },
   },
   {
     formulaEs: 'Soler + infinitivo',
     level: 'A2',
     meaning: { pl: 'Zwyczaj („zazwyczaj robię...”)', en: 'Habit ("usually do...")' },
-    exampleEs: 'Suelo cenar tarde en España.',
-    translation: { pl: 'Zazwyczaj jem w Hiszpanii późną kolację.', en: 'I usually have dinner late in Spain.' },
+    exampleEs: 'Suelo levantarme a las siete.',
+    translation: { pl: 'Zazwyczaj wstaję o siódmej.', en: 'I usually get up at seven.' },
   },
   {
     formulaEs: 'Volver a + infinitivo',
     level: 'A2',
-    meaning: { pl: 'Ponownie coś zrobić („znowu...”)', en: 'Do something again' },
-    exampleEs: '¿Puedes volver a repetir eso?',
-    translation: { pl: 'Możesz powtórzyć to jeszcze raz?', en: 'Can you say that again?' },
+    meaning: { pl: 'Zrobić coś ponownie („znowu...”)', en: 'Do something again' },
+    exampleEs: '¿Puedes volver a ayudarme mañana?',
+    translation: { pl: 'Możesz pomóc mi jeszcze raz jutro?', en: 'Can you help me again tomorrow?' },
   },
   {
     formulaEs: 'Empezar a + infinitivo',
@@ -1008,10 +1055,229 @@ export const PERIPHRASIS_CARDS: readonly PeriphrasisCard[] = [
     translation: { pl: 'Zaczynam rozumieć znacznie więcej.', en: 'I am starting to understand much more.' },
   },
   {
-    formulaEs: 'Llevar + czas + gerundio',
+    formulaEs: 'Dejar de + infinitivo',
+    level: 'A2',
+    meaning: { pl: 'Przestać coś robić (rzucić nawyk)', en: 'Stop doing something (quit a habit)' },
+    exampleEs: 'Tienes que dejar de fumar.',
+    translation: { pl: 'Musisz przestać palić.', en: 'You have to stop smoking.' },
+  },
+  {
+    formulaEs: 'Llevar + tiempo + gerundio',
     level: 'A2',
     meaning: { pl: 'Robić coś już od jakiegoś czasu', en: 'Have been doing for [duration]' },
-    exampleEs: 'Llevo seis meses estudiando español.',
-    translation: { pl: 'Uczę się hiszpańskiego już od 6 miesięcy.', en: 'I have been studying Spanish for six months.' },
+    exampleEs: 'Llevo tres años estudiando español.',
+    translation: { pl: 'Uczę się hiszpańskiego już trzy lata.', en: 'I have been studying Spanish for three years.' },
   },
+  {
+    formulaEs: 'Tardar + tiempo + en + inf.',
+    level: 'A2',
+    meaning: { pl: 'Coś zajmuje komuś ileś czasu', en: 'Take [duration] to do something' },
+    exampleEs: 'Tardo una hora en llegar a casa.',
+    translation: { pl: 'Dotarcie do domu zajmuje mi godzinę.', en: 'It takes me an hour to get home.' },
+  },
+  {
+    formulaEs: 'Tener ganas de + infinitivo',
+    level: 'A2',
+    meaning: { pl: 'Mieć na coś ochotę', en: 'Feel like / look forward to' },
+    exampleEs: 'Tenemos ganas de ir a las montañas.',
+    translation: { pl: 'Mamy ochotę pojechać w góry.', en: 'We feel like heading to the mountains.' },
+  },
+  {
+    formulaEs: 'Antes / después de + inf.',
+    level: 'A2',
+    meaning: { pl: 'Przed / po zrobieniu czegoś', en: 'Before / after doing something' },
+    exampleEs: 'Después de correr voy a ducharme.',
+    translation: { pl: 'Po bieganiu idę pod prysznic.', en: 'After running I am going to take a shower.' },
+  },
+];
+
+// Six frequently confused A1-A2 word pairs sourced directly from espanol-A1.pdf and espanol-A2.pdf.
+export const COMMON_PAIR_CONTRASTS: readonly ContrastPair[] = [
+  {
+    leftLabel: 'SABER',
+    leftEs: 'Sé nadar / Sé la hora',
+    leftMeaning: { pl: 'Umieć coś albo znać fakt', en: 'Know a fact or skill' },
+    rightLabel: 'CONOCER',
+    rightEs: 'Conozco Madrid',
+    rightMeaning: { pl: 'Znać osobę, miasto lub miejsce', en: 'Know a person or place' },
+  },
+  {
+    leftLabel: 'PEDIR',
+    leftEs: 'Pido la cuenta',
+    leftMeaning: { pl: 'Prosić o coś / zamawiać', en: 'Ask for / order something' },
+    rightLabel: 'PREGUNTAR',
+    rightEs: 'Pregunto la hora',
+    rightMeaning: { pl: 'Pytać o informację', en: 'Ask a question' },
+  },
+  {
+    leftLabel: 'MUY',
+    leftEs: 'Es muy simpática',
+    leftMeaning: { pl: 'Bardzo (+ przymiotnik / przysłówek)', en: 'Very (+ adjective / adverb)' },
+    rightLabel: 'MUCHO',
+    rightEs: 'Viajo mucho / mucho café',
+    rightMeaning: { pl: 'Dużo (+ rzeczownik lub po czasowniku)', en: 'A lot (+ noun or after a verb)' },
+  },
+  {
+    leftLabel: 'TAMBIÉN',
+    leftEs: 'Yo también quiero té',
+    leftMeaning: { pl: 'Też (wyłącznie w twierdzeniu)', en: 'Also / too (affirmative only)' },
+    rightLabel: 'TAMPOCO',
+    rightEs: 'Yo tampoco bebo vino',
+    rightMeaning: { pl: 'Też nie (zawsze w przeczeniu)', en: 'Neither / not either (negative)' },
+  },
+  {
+    leftLabel: 'LLEVAR',
+    leftEs: 'Llevo el libro contigo',
+    leftMeaning: { pl: 'Zabierać stąd / nosić (ubrania, brodę)', en: 'Take away / wear' },
+    rightLabel: 'TRAER',
+    rightEs: '¿Me trae la cuenta?',
+    rightMeaning: { pl: 'Przynosić tutaj (do mówiącego)', en: 'Bring here (toward speaker)' },
+  },
+  {
+    leftLabel: 'HACE',
+    leftEs: 'Vine hace dos días',
+    leftMeaning: { pl: 'Temu (cofamy się w przeszłość)', en: 'Ago (looking back)' },
+    rightLabel: 'DENTRO DE',
+    rightEs: 'Salgo dentro de dos días',
+    rightMeaning: { pl: 'Za... (idziemy w przyszłość)', en: 'In... (looking ahead)' },
+  },
+];
+
+// Ten classic A1-A2 mistakes drawn directly from Polish-speaker notes in espanol-A1.pdf and espanol-A2.pdf.
+export const COMMON_TRAPS: readonly CommonTrapItem[] = [
+  {
+    level: 'A1',
+    wrongEs: 'Soy calor / Estoy frío',
+    rightEs: 'Tengo calor / Tengo frío',
+    why: {
+      pl: 'Gorąco, zimno, głód, pragnienie, sen, strach i racja idą zawsze z tener (mieć), nie z ser/estar.',
+      en: 'Heat, cold, hunger, thirst, sleepiness, fear, and being right always use tener, not ser/estar.',
+    },
+  },
+  {
+    level: 'A1',
+    wrongEs: 'Tengo veinticinco',
+    rightEs: 'Tengo veinticinco años',
+    why: {
+      pl: 'Podając wiek po hiszpańsku nie ucinamy słowa años (chyba że ktoś właśnie zapytał o liczbę lat).',
+      en: 'Always include años when stating your age in Spanish.',
+    },
+  },
+  {
+    level: 'A1',
+    wrongEs: 'Mis cumpleaños son mañana',
+    rightEs: 'Mi cumpleaños es mañana',
+    why: {
+      pl: 'El cumpleaños kończy się na -s, ale w hiszpańskim jest w liczbie pojedynczej!',
+      en: 'El cumpleaños ends in -s yet stays grammatically singular in Spanish.',
+    },
+  },
+  {
+    level: 'A1',
+    wrongEs: 'Un rojo coche',
+    rightEs: 'Un coche rojo',
+    why: {
+      pl: 'Przymiotnik (kolor, cecha, narodowość) stawiamy po rzeczowniku i uzgadniamy rodzajem oraz liczbą.',
+      en: 'Descriptive adjectives follow the noun and match its gender and number.',
+    },
+  },
+  {
+    level: 'A1',
+    wrongEs: 'Yo gusto el café',
+    rightEs: 'Me gusta el café',
+    why: {
+      pl: 'Dosłownie „kawa podoba się mnie” - czasownik dopasowujesz do rzeczy, a nie do osoby.',
+      en: 'Literally "coffee pleases me" - conjugate gustar for the thing liked, not the person.',
+    },
+  },
+  {
+    level: 'A1',
+    wrongEs: 'Insincero y irresponsable',
+    rightEs: 'Insincero e irresponsable',
+    why: {
+      pl: 'Przed wyrazem na i- lub hi- zmieniamy y na e (a przed o- lub ho- zmieniamy o na u).',
+      en: 'Before words starting with i-/hi-, y turns into e (and o turns into u before o-/ho-).',
+    },
+  },
+  {
+    level: 'A1',
+    wrongEs: 'Soy casado',
+    rightEs: 'Estoy casado',
+    why: {
+      pl: 'Stan cywilny (casado, soltero, divorciado) oraz muerto w hiszpańskim łączą się z estar.',
+      en: 'Marital status (casado, divorciado) and muerto pair with estar rather than ser.',
+    },
+  },
+  {
+    level: 'A1',
+    wrongEs: 'Me he levantado no / He roto me',
+    rightEs: 'Hoy no me he levantado temprano',
+    why: {
+      pl: 'Zaimek zwrotny (me/te/se) stoi przed całą formą złożoną, a „no” zawsze przed nim.',
+      en: 'Reflexive pronouns sit before the entire compound verb, with "no" placed right in front.',
+    },
+  },
+  {
+    level: 'A1',
+    wrongEs: 'El tren sale en diez minutos',
+    rightEs: 'El tren sale dentro de diez minutos',
+    why: {
+      pl: '„Za ileś czasu” w przyszłości wyrażamy naturalnie przez dentro de, nie przez en.',
+      en: 'For "in [time]" referring to the future, European Spanish prefers dentro de over en.',
+    },
+  },
+  {
+    level: 'A2',
+    wrongEs: 'También no quiero ir',
+    rightEs: 'Tampoco quiero ir',
+    why: {
+      pl: 'Po przeczeniu „też nie” to zawsze tampoco (nigdy zbitka también no).',
+      en: 'In negative sentences, "neither / not either" is always tampoco, never también no.',
+    },
+  },
+];
+
+export const IRREGULAR_SNAPSHOTS: readonly IrregularSnapshotGroup[] = [
+  {
+    title: { pl: 'Oboczności w Presente (bez nosotros / vosotros)', en: 'Presente stem changes (not nosotros / vosotros)' },
+    level: 'A1',
+    subtitle: { pl: 'Rdzeń zmienia się w 4 osobach, ale w nosotros i vosotros wraca do bezokolicznika.', en: 'Only four forms shift; nosotros and vosotros stay untouched.' },
+    entries: [
+      { base: 'e → ie', forms: 'pensar → pienso · querer → quiero · entender → entiendo · tener → tengo / tienes' },
+      { base: 'o → ue', forms: 'poder → puedo · volver → vuelvo · dormir → duermo · encontrar → encuentro' },
+      { base: 'e → i', forms: 'pedir → pido · repetir → repito · seguir → sigo · reírse → río' },
+    ],
+  },
+  {
+    title: { pl: '8 nieregularnych w Pretérito Perfecto', en: '8 key irregular Pretérito Perfecto participles' },
+    level: 'A1',
+    subtitle: { pl: 'Używasz ich po odmienionym haber (he / has / ha / hemos / habéis / han).', en: 'Pair directly with conjugated haber (he / has / ha / hemos / habéis / han).' },
+    entries: [
+      { base: 'hacer / decir', forms: 'hecho · dicho' },
+      { base: 'ver / escribir', forms: 'visto · escrito' },
+      { base: 'abrir / volver', forms: 'abierto · vuelto' },
+      { base: 'romper / morir', forms: 'roto · muerto' },
+    ],
+  },
+  {
+    title: { pl: 'Krótkie nieregularne: Imperativo (tú) i Indefinido', en: 'High-frequency irregulars: Imperativo (tú) & Indefinido' },
+    level: 'A2',
+    subtitle: { pl: 'Najczęstsze formy ratujące w codziennej rozmowie.', en: 'The forms you hear in almost every conversation.' },
+    entries: [
+      { base: 'Imperativo (tú)', forms: 'tener → ten · hacer → haz · decir → di · ir → ve · ser → sé · salir → sal · venir → ven' },
+      { base: 'Indefinido (yo)', forms: 'ir/ser → fui · tener → tuve · hacer → hice · poder → pude · querer → quise · saber → supe · venir → vine · decir → dije' },
+    ],
+  },
+];
+
+// Clean, everyday European Spanish conversational reactions from espanol-A2.pdf (Temat 5).
+export const STREET_EXPRESSIONS: readonly StreetExpression[] = [
+  { phraseEs: '¡Qué guay!', meaning: { pl: 'Ale super!', en: 'How cool!' } },
+  { phraseEs: '¡Qué chulo!', meaning: { pl: 'Ale fajne!', en: 'So neat!' } },
+  { phraseEs: '¡Qué rollo!', meaning: { pl: 'Ale nuda / lipa!', en: 'What a drag!' } },
+  { phraseEs: '¡Qué va!', meaning: { pl: 'Nie ma mowy / skądże!', en: 'No way!' } },
+  { phraseEs: '¡Jolín!', meaning: { pl: 'Kurczę / kurde!', en: 'Darn / oh man!' } },
+  { phraseEs: 'Es muy majo', meaning: { pl: 'Jest bardzo sympatyczny', en: 'He is super nice' } },
+  { phraseEs: 'Bueno, pues venga', meaning: { pl: 'Dobra, no to dalej', en: 'Alright, come on then' } },
+  { phraseEs: '¡Vaya!', meaning: { pl: 'No, no / o rany!', en: 'Whoa / well!' } },
 ];

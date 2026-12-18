@@ -7,9 +7,10 @@ type SoundEffectName =
   | 'drill-incorrect'
   | 'finish-happy'
   | 'finish-neutral'
-  | 'nudge';
+  | 'nudge'
+  | 'pop';
 
-type VoiceActivityState = 'idle' | 'recording' | 'speaking';
+export type VoiceActivityState = 'idle' | 'recording' | 'speaking';
 
 export interface SoundPreferences {
   muted: boolean;
@@ -73,6 +74,10 @@ class AdaptiveSoundEngine {
   private customCycleBaseOffsetSec = 0;
   private generativeIntervalId: number | null = null;
   private generativeChordIndex = 0;
+
+  getVoiceActivity(): VoiceActivityState {
+    return this.voiceActivity;
+  }
 
   getPreferences(): SoundPreferences {
     const isRunning = this.ctx?.state === 'running';
@@ -621,6 +626,10 @@ class AdaptiveSoundEngine {
       case 'nudge':
         playTone(392.0, 0, 0.11, 'triangle', 0.22); // G4 soft double knock
         playTone(523.25, 0.13, 0.15, 'sine', 0.24); // C5 gentle chime
+        break;
+      case 'pop':
+        playTone(620.0, 0, 0.08, 'sine', 0.16);
+        playTone(880.0, 0.04, 0.1, 'sine', 0.14);
         break;
     }
   }

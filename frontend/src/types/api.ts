@@ -2,7 +2,8 @@
 
 export type MascotState = 'idle' | 'listening' | 'thinking' | 'speaking' | 'happy' | 'waiting';
 
-export type AppTab = 'roleplay' | 'drill' | 'guide' | 'topics' | 'weakspots';
+export type AppTab = 'home' | 'studio' | 'guide' | 'topics' | 'weakspots';
+export type StudioMode = 'roleplay' | 'drill';
 export type UiLang = 'pl' | 'en';
 
 export interface AuthMeResponse {

@@ -34,6 +34,7 @@ export interface ResponseNudgeControl {
   totalSeconds: number;
   isWaiting: boolean;
   armed: boolean;
+  cycleId: number;
 }
 
 interface UseResponseNudgeOptions {
@@ -59,6 +60,7 @@ export function useResponseNudge({
   const [secondsLeft, setSecondsLeft] = useState<number>(NUDGE_TOTAL_SECONDS);
   const [quoteIndex, setQuoteIndex] = useState<number | null>(null);
   const [manualResetTick, setManualResetTick] = useState<number>(0);
+  const [cycleId, setCycleId] = useState<number>(0);
 
   const lastQuoteIndexRef = useRef<number>(-1);
   const quotesCountRef = useRef<number>(quotes.length);
@@ -95,6 +97,7 @@ export function useResponseNudge({
       return;
     }
 
+    setCycleId((prev) => prev + 1);
     const deadlineMs = Date.now() + NUDGE_TOTAL_SECONDS * 1000;
     let nudged = false;
 
@@ -137,6 +140,7 @@ export function useResponseNudge({
     totalSeconds: NUDGE_TOTAL_SECONDS,
     isWaiting,
     armed: enabled && armed,
+    cycleId,
     nudgeMessage,
     resetTimer,
   };

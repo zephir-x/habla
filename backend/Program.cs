@@ -319,19 +319,29 @@ app.MapGet("/sitemap.xml", (HttpContext context) =>
         <?xml version="1.0" encoding="UTF-8"?>
         <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
           <url>
-            <loc>https://habla.com.pl/conversation</loc>
+            <loc>https://habla.com.pl/</loc>
             <changefreq>weekly</changefreq>
             <priority>1.0</priority>
           </url>
           <url>
+            <loc>https://habla.com.pl/studio</loc>
+            <changefreq>weekly</changefreq>
+            <priority>0.95</priority>
+          </url>
+          <url>
+            <loc>https://habla.com.pl/conversation</loc>
+            <changefreq>weekly</changefreq>
+            <priority>0.85</priority>
+          </url>
+          <url>
             <loc>https://habla.com.pl/practice</loc>
             <changefreq>weekly</changefreq>
-            <priority>0.9</priority>
+            <priority>0.85</priority>
           </url>
           <url>
             <loc>https://habla.com.pl/guide</loc>
             <changefreq>weekly</changefreq>
-            <priority>0.85</priority>
+            <priority>0.9</priority>
           </url>
         </urlset>
         """;

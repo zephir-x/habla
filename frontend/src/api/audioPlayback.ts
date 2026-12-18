@@ -74,13 +74,17 @@ class AudioPlaybackManager {
       if (playPromise) {
         playPromise
           .then(() => {
-            audio.pause();
-            audio.currentTime = 0;
-            audio.muted = false;
+            if (!this.activeCallbacks && audio.src === SILENT_UNLOCK_DATA_URI) {
+              audio.pause();
+              audio.currentTime = 0;
+              audio.muted = false;
+            }
             this.unlocked = true;
           })
           .catch(() => {
-            audio.muted = false;
+            if (!this.activeCallbacks) {
+              audio.muted = false;
+            }
           });
       } else {
         audio.muted = false;
@@ -149,10 +153,19 @@ class AudioPlaybackManager {
 
     try {
       await audio.play();
+      if (this.activeCallbacks !== callbacks) {
+        return false;
+      }
       callbacks.onStart?.();
       this.startLevelLoop(callbacks);
       return true;
-    } catch {
+    } catch (error) {
+      // Ignore play() interruptions triggered by stop(), rapid replay, or React StrictMode double-mount cleanup.
+      const wasAborted =
+        this.activeCallbacks !== callbacks || (error instanceof DOMException && error.name === 'AbortError');
+      if (wasAborted) {
+        return false;
+      }
       this.stop();
       callbacks.onAutoplayBlocked?.();
       return false;

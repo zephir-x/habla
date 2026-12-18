@@ -5,7 +5,6 @@ import { useI18n } from '../i18n/I18nContext';
 import type { LanguageCheckResponse, MascotState } from '../types/api';
 import { AnimatedEllipsisText } from './AnimatedEllipsisText';
 import { AudioPlayer } from './AudioPlayer';
-import { LiquidInkBackdrop } from './LiquidInkBackdrop';
 import { MascotAvatar } from './MascotAvatar';
 import type { NotificationVariant } from './NotificationDock';
 import { InfoHint } from './StudioTooltip';
@@ -19,7 +18,7 @@ interface SmartCheckCardProps {
 
 const MAX_CHECK_LENGTH = 180;
 
-// Bidirectional Spanish/UI quick-checker with Gemini FastTurn, 24h server cache, and lazy on-demand Lucia TTS playback.
+// Obsidian GPU Vice-rimmed bidirectional Spanish checker with unclipped interactive Lucia and lazy on-demand TTS.
 export function SmartCheckCard({
   isOwner,
   sandboxAvailable,
@@ -38,7 +37,6 @@ export function SmartCheckCard({
     if (!trimmed || checking) {
       return;
     }
-
     if (!isOwner && !sandboxAvailable) {
       onNotify(t.guide.checkerDemoLimit, 'warning');
       return;
@@ -46,10 +44,7 @@ export function SmartCheckCard({
 
     setChecking(true);
     try {
-      const response = await api.checkLanguage({
-        text: trimmed,
-        uiLang: isOwner ? 'pl' : lang,
-      });
+      const response = await api.checkLanguage({ text: trimmed, uiLang: isOwner ? 'pl' : lang });
       setResult(response);
       if (!response.cached) {
         void onRefreshAuth();
@@ -78,27 +73,36 @@ export function SmartCheckCard({
 
   const statusMeta = result
     ? result.status === 'perfect'
-      ? { label: t.guide.checkerStatusPerfect, badgeClass: 'border-vice-violet/35 bg-vice-violet/8 text-vice-violet-deep' }
+      ? { label: t.guide.checkerStatusPerfect, cls: 'border-vice-violet/45 bg-vice-violet/15 text-vice-violet' }
       : result.status === 'corrected'
-        ? { label: t.guide.checkerStatusCorrected, badgeClass: 'border-vice-orange/35 bg-vice-orange/8 text-vice-orange-deep' }
+        ? { label: t.guide.checkerStatusCorrected, cls: 'border-vice-orange/45 bg-vice-orange/15 text-vice-orange' }
         : result.status === 'translated'
-          ? { label: t.guide.checkerStatusTranslated, badgeClass: 'border-vice-pink/35 bg-vice-pink/8 text-vice-pink-deep' }
-          : { label: t.guide.checkerStatusRejected, badgeClass: 'border-hairline bg-surface-soft text-ink-muted' }
+          ? { label: t.guide.checkerStatusTranslated, cls: 'border-vice-pink/45 bg-vice-pink/15 text-vice-pink' }
+          : { label: t.guide.checkerStatusRejected, cls: 'border-white/15 bg-white/[0.06] text-zinc-300' }
     : null;
 
   return (
-    <section className="studio-frame vice-hairline-top relative overflow-hidden p-5 sm:p-6">
-      <LiquidInkBackdrop />
+    <section className="relative">
+      {/* Plain absolute wrapper owns inset-0 so unlayered .home-mockup-dark (position: relative) never collapses */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+        <div className="home-mockup-dark h-full w-full p-[1.5px]">
+          <div className="home-dark-atmosphere h-full w-full rounded-[18.5px]" />
+        </div>
+      </div>
 
-      <div className="relative z-10 flex flex-col items-center gap-5 lg:flex-row lg:items-start lg:gap-6">
-        {/* Compact reactive Lucia avatar anchored alongside the smart checker */}
+      <div
+        data-surface="dark"
+        className={`relative z-10 flex flex-col items-center gap-5 px-5 pt-14 pb-7 text-white sm:px-7 sm:py-7 lg:flex-row lg:gap-8 ${
+          result ? 'lg:items-start' : 'lg:items-center'
+        }`}
+      >
         <div className="shrink-0">
-          <MascotAvatar state={mascotState} audioLevel={audioLevel} compact />
+          <MascotAvatar state={mascotState} audioLevel={audioLevel} compact dark interactive />
         </div>
 
-        <div className="min-w-0 w-full flex-1 space-y-3.5">
+        <div className="min-w-0 w-full flex-1 space-y-4">
           <div className="flex flex-col items-center gap-1 text-center lg:items-start lg:text-left">
-            <div className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-subtle">
+            <div className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold tracking-[0.18em] uppercase text-zinc-400">
               <Languages className="h-3.5 w-3.5 text-vice-pink" aria-hidden="true" />
               <span>{t.guide.checkerEyebrow}</span>
               <InfoHint
@@ -108,13 +112,13 @@ export function SmartCheckCard({
                 preferredSide="bottom"
               />
             </div>
-            <h2 className="font-display text-lg font-bold tracking-tight text-ink sm:text-xl">
+            <h2 className="font-display text-lg font-bold tracking-tight text-balance text-white sm:text-xl">
               {t.guide.checkerTitle}
             </h2>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-2.5">
-            <div className="flex flex-col gap-2 sm:flex-row">
+          <form onSubmit={handleSubmit} className="space-y-3">
+            <div className="flex flex-col gap-2.5 sm:flex-row">
               <div className="relative flex-1">
                 <input
                   type="text"
@@ -123,7 +127,7 @@ export function SmartCheckCard({
                   onChange={(event) => setInputText(event.target.value)}
                   placeholder={t.guide.checkerPlaceholder}
                   aria-label={t.guide.checkerTitle}
-                  className="w-full rounded-xl border border-hairline bg-white/95 py-2.5 pr-16 pl-3.5 text-sm text-ink placeholder:text-ink-placeholder transition-colors focus:border-ink focus:outline-none"
+                  className="w-full rounded-xl border border-white/18 bg-white/[0.07] py-2.5 pr-16 pl-4 text-sm text-white placeholder:text-zinc-400 transition-colors focus:border-vice-pink/60 focus:bg-white/10 focus:outline-none"
                 />
                 <div className="pointer-events-none absolute top-1/2 right-3 flex -translate-y-1/2 items-center gap-1.5">
                   {inputText.length > 0 && (
@@ -134,12 +138,12 @@ export function SmartCheckCard({
                         setResult(null);
                       }}
                       aria-label={t.topicSelect.clearSearchAria}
-                      className="pointer-events-auto rounded-full p-0.5 text-ink-icon transition-colors hover:text-ink"
+                      className="pointer-events-auto rounded-full p-0.5 text-zinc-400 transition-colors hover:text-white"
                     >
                       <X className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   )}
-                  <span className="font-mono text-[10px] tabular-nums text-ink-subtle">
+                  <span className="font-mono text-[10px] tabular-nums text-zinc-400">
                     {inputText.length}/{MAX_CHECK_LENGTH}
                   </span>
                 </div>
@@ -148,7 +152,7 @@ export function SmartCheckCard({
               <button
                 type="submit"
                 disabled={checking || inputText.trim().length === 0 || (!isOwner && !sandboxAvailable)}
-                className="studio-btn-primary inline-flex shrink-0 items-center justify-center gap-2 px-5 py-2.5 text-sm"
+                className="studio-btn-primary inline-flex shrink-0 items-center justify-center gap-2 px-6 py-2.5 text-sm"
               >
                 {checking ? (
                   <>
@@ -164,9 +168,8 @@ export function SmartCheckCard({
               </button>
             </div>
 
-            {/* One-click quick sample chips (label sits on its own centered line on mobile) */}
             <div className="flex flex-wrap items-center justify-center gap-1.5 lg:justify-start">
-              <span className="w-full text-center font-mono text-[10px] uppercase tracking-wider text-ink-subtle sm:w-auto sm:text-left">
+              <span className="w-full text-center font-mono text-[10px] tracking-[0.14em] uppercase text-zinc-400 sm:mr-1 sm:w-auto sm:text-left">
                 {t.guide.checkerTryLabel}
               </span>
               {t.guide.checkerQuickSamples.map((sample) => (
@@ -178,7 +181,7 @@ export function SmartCheckCard({
                     setInputText(sample);
                     void runCheck(sample);
                   }}
-                  className="rounded-full border border-hairline bg-white/90 px-2.5 py-1 text-[11px] font-medium text-ink-muted transition-colors hover:border-vice-pink/40 hover:text-ink"
+                  className="rounded-full border border-white/16 bg-white/6 px-3 py-1 text-[11px] font-medium text-zinc-200 transition-colors hover:border-vice-pink/60 hover:bg-white/10 hover:text-white"
                 >
                   {sample}
                 </button>
@@ -186,38 +189,32 @@ export function SmartCheckCard({
             </div>
           </form>
 
-          {/* Evaluation / translation / playful rejection result panel */}
           {result && statusMeta && (
-            <div
-              role="status"
-              aria-live="polite"
-              className="studio-enter rounded-2xl border border-hairline bg-white/95 p-4 shadow-xs"
-            >
+            <div role="status" aria-live="polite" className="studio-enter space-y-4 border-t border-white/12 pt-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${statusMeta.badgeClass}`}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider uppercase ${statusMeta.cls}`}
                 >
                   {result.status === 'perfect' && <CheckCircle2 className="h-3 w-3" aria-hidden="true" />}
                   <span>{statusMeta.label}</span>
                 </span>
-
                 {result.cached && (
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-ink-subtle">
+                  <span className="font-mono text-[10px] tracking-wider uppercase text-zinc-400">
                     {t.guide.checkerCachedTag}
                   </span>
                 )}
               </div>
 
               {result.status === 'rejected' ? (
-                <p className="mt-2.5 text-sm font-medium leading-relaxed text-ink">{result.note}</p>
+                <p className="text-sm leading-relaxed font-medium text-zinc-200">{result.note}</p>
               ) : (
-                <div className="mt-3 space-y-3">
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="rounded-xl border border-hairline bg-canvas p-3">
-                      <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
+                <div className="space-y-4">
+                  <div className="grid gap-4 sm:grid-cols-2 sm:gap-6">
+                    <div className="border-l-2 border-vice-violet pl-4">
+                      <div className="font-mono text-[9.5px] font-semibold tracking-[0.16em] uppercase text-zinc-400">
                         {t.guide.checkerSpanishLabel}
                       </div>
-                      <p className="mt-1 font-display text-base font-bold text-ink sm:text-lg">
+                      <p className="mt-1 font-display text-lg font-bold text-white sm:text-xl">
                         {result.correctedSpanish}
                       </p>
                       <div className="mt-2.5">
@@ -231,32 +228,31 @@ export function SmartCheckCard({
                       </div>
                     </div>
 
-                    <div className="flex flex-col justify-between rounded-xl border border-hairline bg-canvas p-3">
+                    <div className="editorial-rail-dark space-y-2.5">
                       <div>
-                        <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
+                        <div className="font-mono text-[9.5px] font-semibold tracking-[0.16em] uppercase text-zinc-400">
                           {t.guide.checkerTranslationLabel}
                         </div>
-                        <p className="mt-1 text-sm font-semibold text-ink sm:text-base">{result.translation}</p>
+                        <p className="mt-1 text-sm font-semibold text-white sm:text-base">{result.translation}</p>
                       </div>
-
-                      <div className="mt-2.5 border-t border-hairline pt-2">
-                        <div className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-vice-pink">
+                      <div className="border-t border-white/10 pt-2">
+                        <div className="font-mono text-[9.5px] font-semibold tracking-[0.16em] uppercase text-vice-pink">
                           {t.guide.checkerNoteLabel}
                         </div>
-                        <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">{result.note}</p>
+                        <p className="mt-0.5 text-xs leading-relaxed text-zinc-300">{result.note}</p>
                       </div>
                     </div>
                   </div>
 
                   {result.exampleEs && (
-                    <div className="flex flex-col items-start justify-between gap-2 rounded-xl border border-vice-violet/25 bg-vice-violet/5 px-3.5 py-2.5 sm:flex-row sm:items-center">
+                    <div className="flex flex-col items-start justify-between gap-2.5 border-t border-white/10 pt-3 sm:flex-row sm:items-center">
                       <div className="min-w-0 space-y-0.5">
-                        <div className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-vice-violet-deep">
+                        <div className="font-mono text-[9.5px] font-semibold tracking-[0.16em] uppercase text-zinc-400">
                           {t.guide.checkerExampleLabel}
                         </div>
-                        <p className="text-xs font-semibold text-ink sm:text-sm">{result.exampleEs}</p>
+                        <p className="text-xs font-semibold text-white sm:text-sm">{result.exampleEs}</p>
                         {result.exampleTranslation && (
-                          <p className="inline-flex items-center gap-1 text-xs italic text-ink-muted">
+                          <p className="inline-flex items-center gap-1 text-xs italic text-zinc-400">
                             <ArrowRight className="h-3 w-3 shrink-0 text-vice-pink" aria-hidden="true" />
                             <span>{result.exampleTranslation}</span>
                           </p>
@@ -266,6 +262,7 @@ export function SmartCheckCard({
                         <AudioPlayer
                           spanishText={result.exampleEs}
                           isOwner={isOwner}
+                          hideSlow
                           onSpeakingChange={setIsSpeaking}
                           onAudioLevelChange={setAudioLevel}
                           onError={(msg) => onNotify(msg, 'error')}

@@ -10,6 +10,7 @@ interface VoiceRecorderProps {
   disabled?: boolean;
   isActive?: boolean;
   isModalOpen?: boolean;
+  dark?: boolean;
   nudge?: ResponseNudgeControl;
   onRecordingChange?: (isRecording: boolean) => void;
   onAudioLevelChange?: (level: number) => void;
@@ -53,6 +54,7 @@ export function VoiceRecorder({
   disabled = false,
   isActive = true,
   isModalOpen = false,
+  dark = false,
   nudge,
   onRecordingChange,
   onAudioLevelChange,
@@ -439,7 +441,11 @@ export function VoiceRecorder({
               })}
             </div>
 
-            <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-ink-strong tabular-nums">
+            <span
+              className={`font-mono text-[11px] font-medium uppercase tracking-wider tabular-nums ${
+                dark ? 'text-zinc-200' : 'text-ink-strong'
+              }`}
+            >
               {remainingSeconds}S / {MAX_RECORDING_SECONDS}S
             </span>
           </div>
@@ -449,7 +455,7 @@ export function VoiceRecorder({
             aria-valuemin={0}
             aria-valuemax={MAX_RECORDING_SECONDS}
             aria-valuenow={Math.round(elapsedSeconds)}
-            className="h-1.5 w-full overflow-hidden rounded-full bg-hairline"
+            className={`h-1.5 w-full overflow-hidden rounded-full ${dark ? 'bg-white/12' : 'bg-hairline'}`}
           >
             <div
               className="h-full vice-gradient-flow transition-all duration-100"
@@ -473,9 +479,15 @@ export function VoiceRecorder({
                 className={`relative inline-flex items-center gap-1.5 overflow-hidden rounded-full border px-3 py-1.5 font-mono text-[10px] font-semibold tracking-[0.12em] uppercase transition-all duration-200 ${
                   nudge.enabled
                     ? nudge.isWaiting
-                      ? 'border-vice-pink/50 bg-vice-pink/[0.07] text-ink'
-                      : 'border-hairline bg-canvas text-ink-strong hover:border-hairline-strong'
-                    : 'border-hairline bg-white text-ink-icon hover:text-ink-muted'
+                      ? dark
+                        ? 'border-vice-pink/55 bg-vice-pink/15 text-white'
+                        : 'border-vice-pink/50 bg-vice-pink/[0.07] text-ink'
+                      : dark
+                        ? 'border-white/16 bg-white/6 text-zinc-200 hover:border-white/30'
+                        : 'border-hairline bg-canvas text-ink-strong hover:border-hairline-strong'
+                    : dark
+                      ? 'border-white/12 bg-transparent text-zinc-500 hover:text-zinc-300'
+                      : 'border-hairline bg-white text-ink-icon hover:text-ink-muted'
                 }`}
               >
                 <Timer
@@ -496,16 +508,17 @@ export function VoiceRecorder({
                     : t.nudge.offLabel}
                 </span>
 
-                {nudge.enabled && nudge.armed && (
+                {nudge.enabled && nudge.armed && !nudge.isWaiting && (
                   <span
-                    className="pointer-events-none absolute right-0 bottom-0 left-0 h-0.5 bg-hairline"
+                    className={`pointer-events-none absolute right-0 bottom-0 left-0 h-0.5 overflow-hidden ${
+                      dark ? 'bg-white/12' : 'bg-hairline'
+                    }`}
                     aria-hidden="true"
                   >
                     <span
-                      className="block h-full vice-gradient-flow transition-all duration-200"
-                      style={{
-                        width: `${Math.max(0, Math.min(100, (nudge.secondsLeft / nudge.totalSeconds) * 100))}%`,
-                      }}
+                      key={nudge.cycleId}
+                      className="animate-toast-timer block h-full w-full vice-gradient-bg"
+                      style={{ animationDuration: `${nudge.totalSeconds}s` }}
                     />
                   </span>
                 )}
@@ -513,7 +526,11 @@ export function VoiceRecorder({
             </StudioTooltip>
           )}
 
-          <p className="text-center font-mono text-[10px] uppercase tracking-[0.11em] text-ink-subtle sm:text-right sm:text-[11px] sm:tracking-[0.12em]">
+          <p
+            className={`text-center font-mono text-[10px] uppercase tracking-[0.11em] sm:text-right sm:text-[11px] sm:tracking-[0.12em] ${
+              dark ? 'text-zinc-400' : 'text-ink-subtle'
+            }`}
+          >
             {hasFinePointer
               ? t.recorder.hintDesktop(MAX_RECORDING_SECONDS)
               : t.recorder.hintTouch(MAX_RECORDING_SECONDS)}

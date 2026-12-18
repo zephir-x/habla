@@ -3,6 +3,8 @@ import type { MascotState, UiLang } from '../types/api';
 // Strongly typed, zero-dependency PL/EN dictionary powering natural personal Polish copy and full English Sandbox support.
 export interface AppDictionary {
   nav: {
+    home: string;
+    studio: string;
     conversation: string;
     practice: string;
     guide: string;
@@ -21,6 +23,16 @@ export interface AppDictionary {
     switchLangTitle: string;
   };
   mascot: Record<MascotState, string>;
+  mascotInteract: {
+    pokeAria: string;
+    greetings: {
+      morning: string;
+      afternoon: string;
+      evening: string;
+    };
+    tapQuotes: readonly string[];
+    tickleQuotes: readonly string[];
+  };
   nudge: {
     toggleLabel: string;
     offLabel: string;
@@ -65,10 +77,6 @@ export interface AppDictionary {
     noMatches: string;
     demoTag: string;
   };
-  topicScope: {
-    header: string;
-    stats: (grammarCount: number, vocabCount: number) => string;
-  };
   grammarCard: {
     eyebrow: string;
   };
@@ -88,7 +96,6 @@ export interface AppDictionary {
   };
   categories: Record<string, string>;
   mission: {
-    eyebrow: string;
     changeTopic: string;
     finishAndReport: string;
     showSetting: string;
@@ -96,19 +103,9 @@ export interface AppDictionary {
     goalsHeading: string;
   };
   conversation: {
-    eyebrow: string;
-    title: string;
-    badgeLabel: string;
-    intro: string;
-    topicLabel: string;
-    emptyScopeHint: string;
-    levelLabel: string;
-    randomModeLabel: string;
     startButton: string;
     startingButton: string;
     luciaStarting: string;
-    luciaDesktopHint: string;
-    luciaTouchHint: string;
     steps: readonly { num: string; title: string; desc: string }[];
     autoplayBlocked: string;
     demoLimitNotice: string;
@@ -124,6 +121,9 @@ export interface AppDictionary {
     reportIncompleteTitle: (completed: number, total: number) => string;
     reportFlawlessTitle: string;
     reportCompletedWithNotes: (count: number) => string;
+    reportGoalsMetric: string;
+    reportMistakesMetric: string;
+    reportPausesMetric: string;
     newScenario: string;
     missedGoalsWarning: (missed: number) => string;
     goalDone: string;
@@ -137,20 +137,9 @@ export interface AppDictionary {
     noMistakesSoFar: string;
   };
   practice: {
-    eyebrow: string;
-    title: string;
-    badgeLabel: string;
-    badgeValue: string;
-    intro: string;
-    topicLabel: string;
-    emptyScopeHint: string;
-    levelLabel: string;
-    randomModeLabel: string;
     startButton: string;
     startingButton: string;
     luciaStarting: string;
-    luciaDesktopHint: string;
-    luciaTouchHint: string;
     steps: readonly { num: string; title: string; desc: string }[];
     demoLimitNotice: string;
     noSpeechNotice: string;
@@ -169,7 +158,6 @@ export interface AppDictionary {
     hintToggle: string;
     evaluating: string;
     waitingEyebrow: string;
-    waitingDesc: string;
     youSaid: string;
     noTranscript: string;
     optimalForm: string;
@@ -192,6 +180,8 @@ export interface AppDictionary {
     unexpected: string;
   };
   seo: {
+    homeDesc: string;
+    studioDesc: string;
     conversationDesc: string;
     practiceDesc: string;
     guideDesc: string;
@@ -230,8 +220,6 @@ export interface AppDictionary {
     missionGoalsHeading: string;
     missionGoalsBody: string;
     finishReportBody: string;
-    drillHintHeading: string;
-    drillHintBody: string;
     drillScoreHeading: string;
     drillScoreBody: string;
     smartCheckHeading: string;
@@ -241,9 +229,13 @@ export interface AppDictionary {
   guide: {
     eyebrow: string;
     title: string;
-    badgeLabel: string;
-    badgeValue: string;
-    intro: string;
+    jumpAria: string;
+    jumpTimeline: string;
+    jumpCompasses: string;
+    jumpTraps: string;
+    jumpSyntax: string;
+    jumpEndings: string;
+    jumpPeriphrases: string;
     checkerEyebrow: string;
     checkerTitle: string;
     checkerPlaceholder: string;
@@ -282,6 +274,7 @@ export interface AppDictionary {
     tabPorPara: string;
     tabPastThree: string;
     tabGustar: string;
+    tabCommonPairs: string;
     contrastsHeading: string;
     gustarPersonLabel: string;
     gustarVerbLabel: string;
@@ -294,29 +287,144 @@ export interface AppDictionary {
     endingsEyebrow: string;
     endingsTitle: string;
     endingsSubtitle: string;
+    endingsTabRegular: string;
+    endingsTabIrregular: string;
     personColumn: string;
+    trapsEyebrow: string;
+    trapsTitle: string;
+    trapsSubtitle: string;
     periphrasisEyebrow: string;
     periphrasisTitle: string;
+    streetEyebrow: string;
+    streetTitle: string;
   };
   footer: {
     tagline: string;
-    navAria: string;
     backToTop: string;
     backToTopTooltip: string;
     githubLabel: string;
     githubTooltip: string;
-    demoMeta: string;
-    ownerMeta: string;
+    linkedinLabel: string;
+    linkedinTooltip: string;
+  };
+  studio: {
+    modeSwitchAria: string;
+    eyebrow: string;
+    stepMode: string;
+    stepTopic: string;
+    roleplayMeta: string;
+    roleplayTagline: string;
+    roleplayStageTag: string;
+    drillMeta: string;
+    drillTagline: string;
+    drillStageTag: string;
+    topicsCount: (count: number) => string;
+    randomLabel: string;
+    randomHint: string;
+    levelLabel: string;
+    hintDesktop: string;
+    hintTouch: string;
+    drillHintDesktop: string;
+  };
+  home: {
+    eyebrow: string;
+    heroLine1: string;
+    heroLine2Prefix: string;
+    heroLine2Accent: string;
+    heroSubtitle: string;
+    heroPrimaryCta: string;
+    heroSecondaryCta: string;
+    heroLuciaCaption: string;
+    heroMeta: readonly string[];
+    scrollCue: string;
+    timelineAria: string;
+    marqueeWords: readonly { text: string; accent?: boolean }[];
+    manifestoEyebrow: string;
+    manifestoLead: string;
+    manifestoHighlight: string;
+    manifestoAside: string;
+    ch1: {
+      eyebrow: string;
+      title: string;
+      cta: string;
+      mockBlurred: string;
+      mockUser: string;
+      mockReply: string;
+      mockPlay: string;
+      mockGoalsLabel: string;
+      mockGoals: readonly { text: string; done: boolean }[];
+      mockTempo: string;
+      mockRecord: string;
+      mockUserLabel: string;
+    };
+    ch2: {
+      eyebrow: string;
+      title: string;
+      cta: string;
+      mockPromptLabel: string;
+      mockPrompt: string;
+      mockVerdict: string;
+      mockAnswer: string;
+      mockCardLabel: string;
+      mockCardTitle: string;
+      mockCardRule: string;
+    };
+    ch3: {
+      eyebrow: string;
+      title: string;
+      cta: string;
+      steps: readonly { num: string; title: string; desc: string }[];
+      mockInputLabel: string;
+      mockWrong: string;
+      mockRight: string;
+      mockTranslation: string;
+      mockNote: string;
+      mockAudio: string;
+      mockZones: readonly { label: string; active?: boolean }[];
+    };
+    ch4: {
+      eyebrow: string;
+      title: string;
+      ctaOwnerMaterials: string;
+      ctaOwnerWeakSpots: string;
+      ctaDemo: string;
+      ctaUnlock: string;
+      steps: readonly { num: string; title: string; desc: string }[];
+      mockFileA1: string;
+      mockStatsA1: string;
+      mockFile: string;
+      mockStats: string;
+      mockMistake: string;
+      mockFix: string;
+      mockStreak: string;
+      mockMistake2: string;
+      mockFix2: string;
+      mockStreak2: string;
+    };
+    splitLeft: {
+      label: string;
+      title: string;
+      desc: string;
+      cta: string;
+    };
+    splitRight: {
+      label: string;
+      title: string;
+      desc: string;
+      cta: string;
+    };
   };
 }
 
 const PL_DICTIONARY: AppDictionary = {
   nav: {
+    home: 'Start',
+    studio: 'Studio',
     conversation: 'Rozmowa',
     practice: 'Trening',
     guide: 'Ściągawka',
     materials: 'Materiały',
-    weakSpots: 'Słabe punkty',
+    weakSpots: 'Wtopy',
     appModesAria: 'Tryby aplikacji',
     appModesMobileAria: 'Tryby aplikacji (mobile)',
     ownerBadge: 'Właściciel',
@@ -336,6 +444,27 @@ const PL_DICTIONARY: AppDictionary = {
     speaking: 'MÓWIĘ',
     happy: 'ŚWIETNIE',
     waiting: 'CZEKA...',
+  },
+  mascotInteract: {
+    pokeAria: 'Kliknij Lucię, aby się przywitać',
+    greetings: {
+      morning: '¡Buenos días! Zaczynamy?',
+      afternoon: '¡Buenas tardes! Gotowy na chwilę hiszpańskiego?',
+      evening: '¡Buenas noches! Szybka rozgrzewka?',
+    },
+    tapQuotes: [
+      '¡Vamos! Dajesz!',
+      'Kawka gotowa - teraz Ty mówisz.',
+      '¡Hola! Zaczynamy małą scenkę?',
+      'Nie gryzę, błędy to paliwo.',
+      '¡Perfecto! Kiedy startujemy?',
+      'Jedno zdanie na głos robi różnicę.',
+    ],
+    tickleQuotes: [
+      'Hej, łaskocze! Lepiej coś powiedz!',
+      '¡Oye! To mikrofon jest od klikania.',
+      'Dobra, dobra - wygrywasz, teraz po hiszpańsku!',
+    ],
   },
   nudge: {
     toggleLabel: 'TEMPO',
@@ -395,10 +524,6 @@ const PL_DICTIONARY: AppDictionary = {
     noMatches: 'Brak pasujących tematów',
     demoTag: 'Demo',
   },
-  topicScope: {
-    header: 'CO PRZEĆWICZYSZ W TYM TEMACIE',
-    stats: (grammarCount, vocabCount) => `${grammarCount} ZAGADNIEŃ · ${vocabCount} ZWROTÓW`,
-  },
   grammarCard: {
     eyebrow: 'ŚCIĄGAWKA GRAMATYCZNA',
   },
@@ -426,29 +551,16 @@ const PL_DICTIONARY: AppDictionary = {
     word_order: 'Szyk zdania',
   },
   mission: {
-    eyebrow: 'ROZMOWA',
     changeTopic: 'Zmień temat',
     finishAndReport: 'Zakończ i raport',
     showSetting: 'Opis sytuacji',
     hideSetting: 'Ukryj opis',
-    goalsHeading: 'CELE DO ZAŁATWIENIA',
+    goalsHeading: 'CELE MISJI',
   },
   conversation: {
-    eyebrow: 'ROZMOWA NA ŻYWO',
-    title: 'Pogadaj po hiszpańsku bez stresu',
-    badgeLabel: 'TEMATY',
-    intro:
-      'Tu w końcu zaczynasz mówić, zamiast tylko kiwać głową nad notatkami. Wybierz temat albo zdaj się na los - Lucia wcieli się w kelnerkę, recepcjonistkę czy znajomą z Madrytu i poprowadzi naturalną rozmowę na poziomie A1–A2. Nie przerywa w pół zdania jak surowy nauczyciel: po prostu gadacie, a potknięcia trafiają po cichu do raportu na koniec.',
-    topicLabel: 'WYBIERZ TEMAT ROZMOWY',
-    emptyScopeHint:
-      'Tryb losowy sam wybierze scenkę z dostępnych materiałów - w trybie prywatnym dorzuca też Twoje aktywne słabe punkty.',
-    levelLabel: 'POZIOM',
-    randomModeLabel: 'TRYB LOSOWY',
-    startButton: 'Zaczynamy rozmowę',
+    startButton: 'Rozpocznij rozmowę',
     startingButton: 'Układam scenkę...',
-    luciaStarting: 'Lucia układa scenkę i szuka fajnego punktu zaczepienia...',
-    luciaDesktopHint: 'Gotowa do rozmowy. Po starcie kliknij mikrofon albo po prostu przytrzymaj spację - zawahania też są okej.',
-    luciaTouchHint: 'Gotowa do rozmowy. Po starcie dotknij mikrofon, żeby zacząć mówić - spokojnie, bez pośpiechu.',
+    luciaStarting: 'Lucia układa scenkę i dobiera cele...',
     steps: [
       {
         num: '01',
@@ -480,6 +592,9 @@ const PL_DICTIONARY: AppDictionary = {
     reportIncompleteTitle: (completed, total) => `Przerwano przed końcem (${completed}/${total} celów)`,
     reportFlawlessTitle: 'Czysta robota - wszystko załatwione bezbłędnie',
     reportCompletedWithNotes: (count) => `Scenka zaliczona · rzeczy do dopracowania (${count})`,
+    reportGoalsMetric: 'Cele',
+    reportMistakesMetric: 'Uwagi',
+    reportPausesMetric: 'Pauzy 15s',
     newScenario: 'Nowa rozmowa',
     missedGoalsWarning: (missed) =>
       `Zakończono rozmowę, zanim udało się odhaczyć ${missed} ${missed === 1 ? 'cel' : 'cele'}. Następnym razem spróbuj domknąć całą scenkę do końca.`,
@@ -494,22 +609,9 @@ const PL_DICTIONARY: AppDictionary = {
     noMistakesSoFar: 'W wypowiedziach, które zdążyłeś nagrać, nie było błędów językowych.',
   },
   practice: {
-    eyebrow: 'TRENING TŁUMACZEŃ',
-    title: 'Szybka rozgrzewka na refleks',
-    badgeLabel: 'SERIA',
-    badgeValue: '10 ZDAŃ',
-    intro:
-      'Dostajesz serię 10 krótkich, życiowych zdań po polsku i od razu tłumaczysz je na głos po hiszpańsku. Zero testów wyboru i klikania kafelków - liczy się to, co faktycznie potrafisz z siebie wydusić na szybko. Po każdej próbie słyszysz naturalną wersję od Lucii i dostajesz zwięzłą ściągawkę.',
-    topicLabel: 'WYBIERZ TEMAT SERII',
-    emptyScopeHint:
-      'Tryb losowy złoży paczkę 10 zdań ze wszystkich dostępnych tematów (w trybie prywatnym dorzuca też Twoje aktywne słabe punkty).',
-    levelLabel: 'POZIOM',
-    randomModeLabel: 'TRYB LOSOWY',
-    startButton: 'Startujemy trening',
+    startButton: 'Startuj trening',
     startingButton: 'Układam serię...',
-    luciaStarting: 'Lucia dobiera 10 codziennych zdań pod wybrany zakres...',
-    luciaDesktopHint: 'Po każdej ocenie wciśnij Enter, żeby płynnie przeskoczyć do następnego zdania bez odrywania rąk.',
-    luciaTouchHint: 'Dotknij mikrofon, przetłumacz zdanie na głos i posłuchaj, jak powiedziałaby to native speakerka.',
+    luciaStarting: 'Lucia dobiera 10 zdań pod wybrany zakres...',
     steps: [
       {
         num: '01',
@@ -544,8 +646,6 @@ const PL_DICTIONARY: AppDictionary = {
     hintToggle: 'Podpowiedź',
     evaluating: 'Sprawdzam Twoją odpowiedź...',
     waitingEyebrow: 'TWOJA KOLEJ - POWIEDZ TO NA GŁOS',
-    waitingDesc:
-      'Użyj mikrofonu na dole i rzuć tłumaczenie na jednym oddechu. Za moment zobaczysz porównanie, wzorcową wymowę i krótką ściągawkę.',
     youSaid: 'USŁYSZANO',
     noTranscript: 'Brak rozpoznanej wypowiedzi',
     optimalForm: 'NATURALNIE PO HISZPAŃSKU',
@@ -569,6 +669,10 @@ const PL_DICTIONARY: AppDictionary = {
     unexpected: 'Wystąpił nieoczekiwany błąd.',
   },
   seo: {
+    homeDesc:
+      'Habla - głosowe studio hiszpańskiego europejskiego A1-A2 z Lucią. Zamień bierne czytanie notatek na swobodne mówienie na głos - bez konta w trybie Demo.',
+    studioDesc:
+      'Habla Studio - głosowe rozmowy sytuacyjne i szybkie serie 10 tłumaczeń po hiszpańsku (A1-A2) z Lucią w jednym miejscu.',
     conversationDesc:
       'Habla - głosowe rozmowy sytuacyjne po hiszpańsku (A1-A2) z Lucią, celami misji na żywo i cichym raportem błędów po zakończeniu.',
     practiceDesc:
@@ -616,8 +720,6 @@ const PL_DICTIONARY: AppDictionary = {
     missionGoalsBody:
       'Lucia na bieżąco wykrywa zrealizowane punkty podczas rozmowy. Wszystkie cele trafiają też do podsumowania na końcu scenki.',
     finishReportBody: 'Zamyka rozmowę i wyświetla spokojny raport z analizą celów oraz ewentualnych potknięć.',
-    drillHintHeading: 'Podpowiedź gramatyczna',
-    drillHintBody: 'Pokazuje konstrukcję albo kluczową formę pod to zdanie. Skorzystanie z podpowiedzi nie obniża Twojej oceny.',
     drillScoreHeading: 'Skala oceny serii',
     drillScoreBody:
       'Świetnie = naturalnie i poprawnie; Blisko = sens zachowany, drobny szczegół do szlifu; Do poprawy = wyraźny błąd gramatyczny lub leksykalny.',
@@ -627,12 +729,15 @@ const PL_DICTIONARY: AppDictionary = {
     tenseCompareBody: 'Włącz widok dwóch czasów obok siebie, żeby od razu zobaczyć różnicę w końcówce i znaczeniu.',
   },
   guide: {
-    eyebrow: 'KIESZONKOWA GRAMATYKA A1-A2',
-    title: 'Ściągawka przed rozmową',
-    badgeLabel: 'ZAKRES',
-    badgeValue: 'A1 + A2',
-    intro:
-      'Mówienie zawsze jest na pierwszym miejscu, ale czasem wystarczy rzucić okiem przez 20 sekund, żeby ułożyć w głowie różnicę między Indefinido a Imperfecto albo sprawdzić jedno zdanie. Wszystko poniżej pochodzi prosto z moich materiałów A1-A2 - bez podręcznikowych ścian tekstu.',
+    eyebrow: 'Ściągawka A1-A2',
+    title: 'Ściągawka',
+    jumpAria: 'Skocz do sekcji ściągawki',
+    jumpTimeline: 'Czasy',
+    jumpCompasses: 'Kompasy',
+    jumpTraps: 'Pułapki',
+    jumpSyntax: 'Szyk',
+    jumpEndings: 'Odmiana',
+    jumpPeriphrases: 'Peryfrazy',
     checkerEyebrow: 'SPRAWDŹ U LUCII · PL <-> ES',
     checkerTitle: 'Szybki tłumacz i korektor z wymową',
     checkerPlaceholder: 'Wpisz słowo lub zdanie po hiszpańsku albo po polsku...',
@@ -644,9 +749,9 @@ const PL_DICTIONARY: AppDictionary = {
     checkerCachedTag: 'Z pamięci 24 h',
     checkerStatusPerfect: 'Naturalnie i poprawnie',
     checkerStatusCorrected: 'Poprawiono pisownię / formę',
-    checkerStatusTranslated: 'Przetłumaczono na es-ES',
+    checkerStatusTranslated: 'Przetłumaczono na hiszpański',
     checkerStatusRejected: 'Poza zakresem',
-    checkerSpanishLabel: 'PO HISZPAŃSKU (ES-ES)',
+    checkerSpanishLabel: 'PO HISZPAŃSKU',
     checkerTranslationLabel: 'ZNACZENIE PO POLSKU',
     checkerExampleLabel: 'PRZYKŁAD W ZDANIU',
     checkerNoteLabel: 'KOMENTARZ LUCII',
@@ -666,12 +771,13 @@ const PL_DICTIONARY: AppDictionary = {
     formulaLabel: 'SCHEMAT',
     markersLabel: 'SŁOWA-KLUCZE',
     compassEyebrow: 'KOMPASY DECYZYJNE',
-    compassTitle: 'Cztery najczęstsze pułapki Polaków',
-    compassSubtitle: 'Krótka mapa zamiast długich wyjaśnień - co wybrać w 3 sekundy w trakcie mówienia.',
+    compassTitle: 'Pięć decyzji, które wracają w każdej rozmowie',
+    compassSubtitle: 'Szybka mapa zamiast wykładu - co wybrać w trzy sekundy.',
     tabSerEstar: 'Ser / Estar / Hay',
     tabPorPara: 'Por / Para',
     tabPastThree: '3 czasy przeszłe',
-    tabGustar: 'Kreator Gustar',
+    tabGustar: 'Gustar',
+    tabCommonPairs: 'Częste pary',
     contrastsHeading: 'PARY, KTÓRE ZMIENIAJĄ SENS',
     gustarPersonLabel: 'KTO? (ODBIORCA)',
     gustarVerbLabel: 'CZASOWNIK',
@@ -682,32 +788,198 @@ const PL_DICTIONARY: AppDictionary = {
     syntaxEyebrow: 'KLOCKI SKŁADNIOWE',
     syntaxTitle: 'Jak układać hiszpańskie zdanie',
     syntaxSubtitle: 'Kliknij typ zdania i zobacz, gdzie wskakuje „no”, zaimek zwrotny „me/te/se” i znak „¿”.',
-    endingsEyebrow: 'KOŃCÓWKI REGULARNE',
-    endingsTitle: 'Wzory odmiany -AR / -ER / -IR',
-    endingsSubtitle: 'Szybki podgląd końcówek, który ratuje w rozmowie.',
+    endingsEyebrow: 'ODMIANA I WYJĄTKI',
+    endingsTitle: 'Końcówki regularne i kluczowe nieregularne',
+    endingsSubtitle: 'Wzory odmiany z notatek A1-A2 oraz wyjątki, które słychać najczęściej.',
+    endingsTabRegular: 'Końcówki',
+    endingsTabIrregular: 'Nieregularne',
     personColumn: 'Osoba',
-    periphrasisEyebrow: 'GOTOWE KONSTRUKCJE A1-A2',
-    periphrasisTitle: 'Sześć peryfraz, które brzmią naturalnie od razu',
+    trapsEyebrow: 'NAJCZĘSTSZE BŁĘDY POLAKÓW',
+    trapsTitle: 'Dziesięć pułapek prosto z notatek A1-A2',
+    trapsSubtitle: 'Rzeczy, które po polsku brzmią logicznie, a po hiszpańsku działają odwrotnie.',
+    periphrasisEyebrow: 'PERYFRAZY I KONSTRUKCJE A1-A2',
+    periphrasisTitle: 'Dwanaście gotowych schematów do rozmowy',
+    streetEyebrow: 'Z ULICY · NA CO DZIEŃ',
+    streetTitle: 'Osiem naturalnych reakcji z A2',
   },
   footer: {
     tagline: 'Mów po hiszpańsku. Na głos.',
-    navAria: 'Szybka nawigacja w stopce',
     backToTop: 'Do góry',
     backToTopTooltip: 'Przewiń płynnie z powrotem na samą górę strony.',
     githubLabel: 'GitHub',
     githubTooltip: 'Kod źródłowy i architektura projektu Habla na GitHubie.',
-    demoMeta: 'Tryb Demo',
-    ownerMeta: 'Tryb Właściciela',
+    linkedinLabel: 'LinkedIn',
+    linkedinTooltip: 'Profil autora projektu na LinkedIn.',
+  },
+  studio: {
+    modeSwitchAria: 'Wybierz tryb ćwiczeń w Studio',
+    eyebrow: 'Studio głosowe',
+    stepMode: '01 / Tryb',
+    stepTopic: '02 / Temat',
+    roleplayMeta: 'Scenka · 3 cele',
+    roleplayTagline: 'Naturalna rozmowa bez przerywania, z cichym raportem na koniec.',
+    roleplayStageTag: '01 · Rozmowa · 3 cele',
+    drillMeta: '10 zdań · refleks',
+    drillTagline: 'Szybkie tłumaczenia na głos z natychmiastową korektą i wymową.',
+    drillStageTag: '02 · Trening · 10 zdań',
+    topicsCount: (count) =>
+      `${count} ${count === 1 ? 'temat' : count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 12 || count % 100 > 14) ? 'tematy' : 'tematów'}`,
+    randomLabel: 'Losowo',
+    randomHint: 'Zakres losowany ze wszystkich dostępnych tematów (i aktywnych wtop w trybie właściciela).',
+    levelLabel: 'Poziom',
+    hintDesktop: 'Mikrofon albo spacja - mów spokojnie, we własnym tempie.',
+    hintTouch: 'Dotknij mikrofon i mów spokojnie, we własnym tempie.',
+    drillHintDesktop: 'Spacja do nagrania, Enter od razu do kolejnego zdania.',
+  },
+  home: {
+    eyebrow: 'Studio głosowe · A1-A2',
+    heroLine1: 'Przestań tylko czytać.',
+    heroLine2Prefix: 'Zacznij ',
+    heroLine2Accent: 'mówić.',
+    heroSubtitle:
+      'Prywatna pracownia hiszpańskiego z Lucią. Zamiast kolejnych fiszek i quizów klikasz mikrofon i po prostu rozmawiasz na głos.',
+    heroPrimaryCta: 'Wejdź do Studio',
+    heroSecondaryCta: 'Zobacz, jak to działa',
+    heroLuciaCaption: 'Kliknij Lucię, żeby się przywitać',
+    heroMeta: ['Poziom A1-A2', '100% na głos', 'Demo bez konta'],
+    scrollCue: 'Przewiń w dół',
+    timelineAria: 'Spis sekcji strony startowej',
+    marqueeWords: [
+      { text: 'ROZMOWA' },
+      { text: 'TRENING' },
+      { text: 'MÓW NA GŁOS', accent: true },
+      { text: 'ŚCIĄGAWKA' },
+      { text: 'ZERO STRESU' },
+    ],
+    manifestoEyebrow: 'HABLA',
+    manifestoLead:
+      'Czytanie notatek daje złudny spokój. Prawdziwy hiszpański zaczyna się dopiero w sekundzie, gdy musisz ',
+    manifestoHighlight: 'odpowiedzieć na głos.',
+    manifestoAside:
+      'Habla pilnuje ściśle Twojego poziomu A1-A2, słucha bez przerywania i nie zamienia nauki w szkolny egzamin. Kilkanaście minut dziennie wystarcza, żeby przełamać ciszę.',
+    ch1: {
+      eyebrow: 'Rozdział 01 / Rozmowa na żywo',
+      title: 'Naturalna scenka zamiast suchego testu',
+      cta: 'Otwórz Rozmowę',
+      mockBlurred: '¡Hola! ¿Qué deseas tomar hoy?',
+      mockUser: 'Quiero un café con leche, por favor.',
+      mockReply: '¡Perfecto! Ahora mismo te lo traigo.',
+      mockPlay: 'Odtwórz',
+      mockGoalsLabel: 'CELE MISJI · 2 / 3',
+      mockGoals: [
+        { text: 'Zamów kawę w barze', done: true },
+        { text: 'Poproś o mleko do kawy', done: true },
+        { text: 'Poproś o rachunek', done: false },
+      ],
+      mockTempo: 'TEMPO · 12S',
+      mockRecord: 'Nagraj odpowiedź',
+      mockUserLabel: 'TY',
+    },
+    ch2: {
+      eyebrow: 'Rozdział 02 / Trening 10 zdań',
+      title: 'Szybki refleks i korekta od ręki',
+      cta: 'Uruchom Trening',
+      mockPromptLabel: 'POWIEDZ PO HISZPAŃSKU',
+      mockPrompt: 'Chcę kawę z mlekiem.',
+      mockVerdict: 'Świetnie',
+      mockAnswer: 'Quiero un café con leche.',
+      mockCardLabel: 'MIKRO-KARTA',
+      mockCardTitle: 'Querer (e → ie)',
+      mockCardRule: 'yo quiero · tú quieres · nosotros queremos',
+    },
+    ch3: {
+      eyebrow: 'Rozdział 03 / Ściągawka',
+      title: 'Szybki rzut oka przed startem',
+      cta: 'Przejrzyj Ściągawkę',
+      steps: [
+        {
+          num: '01',
+          title: 'Oś 10 czasów i trybów',
+          desc: 'Przeklikaj jedno codzienne zdanie od przeszłości po przyszłość i porównaj dwa czasy obok siebie.',
+        },
+        {
+          num: '02',
+          title: 'Kompasy na trudne pary',
+          desc: 'Ser/Estar/Hay, Por/Para, trzy czasy przeszłe i interaktywny kreator Gustar - bez ścian tekstu.',
+        },
+        {
+          num: '03',
+          title: 'Sprawdzacz z głosem Lucii',
+          desc: 'Wpisz zdanie po polsku lub hiszpańsku. Dostaniesz tłumaczenie, poprawkę i naturalną wymowę.',
+        },
+      ],
+      mockInputLabel: 'SPRAWDŹ U LUCII',
+      mockWrong: 'yo quero un cafe con lece',
+      mockRight: 'Yo quiero un café con leche.',
+      mockTranslation: 'Chcę kawę z mlekiem.',
+      mockNote: 'Dodałam brakujący akcent w słowie café oraz poprawiłam literówki w quiero i leche.',
+      mockAudio: 'Odtwórz · 0.8x',
+      mockZones: [
+        { label: 'Imperfecto' },
+        { label: 'Indefinido', active: true },
+        { label: 'Presente' },
+        { label: 'Futuro' },
+      ],
+    },
+    ch4: {
+      eyebrow: 'Rozdział 04 / Baza i wtopy',
+      title: 'Notatki, które naprawdę pracują',
+      ctaOwnerMaterials: 'Otwórz Materiały',
+      ctaOwnerWeakSpots: 'Zobacz Wtopy',
+      ctaDemo: 'Wypróbuj tematy Demo',
+      ctaUnlock: 'Tryb Właściciela',
+      steps: [
+        {
+          num: '01',
+          title: 'Własne materiały PDF',
+          desc: 'Wrzucasz notatki z kursu, a Habla dzieli je na tematy i oczyszcza z literówek do poprawnego hiszpańskiego.',
+        },
+        {
+          num: '02',
+          title: 'Cichy dziennik wtop',
+          desc: 'Każde potknięcie z rozmowy i treningu trafia automatycznie na listę do ponownego przećwiczenia.',
+        },
+        {
+          num: '03',
+          title: 'Dwa trafienia i z głowy',
+          desc: 'Dwie bezbłędne odpowiedzi z rzędu w Treningu oznaczają błąd jako opanowany. Prosta pętla.',
+        },
+      ],
+      mockFileA1: 'espanol-A1.pdf',
+      mockStatsA1: '56 tematów · 1 747 zwrotów',
+      mockFile: 'espanol-A2.pdf',
+      mockStats: '50 tematów · 1 805 zwrotów',
+      mockMistake: 'la problema',
+      mockFix: 'el problema',
+      mockStreak: '2 / 2 OPANOWANE',
+      mockMistake2: 'yo quero',
+      mockFix2: 'yo quiero',
+      mockStreak2: '1 / 2 W TOKU',
+    },
+    splitLeft: {
+      label: 'STUDIO / TRYB 01',
+      title: 'Rozmowa',
+      desc: 'Swobodna scenka sytuacyjna z trzema celami misji i spokojnym raportem błędów na koniec.',
+      cta: 'Zacznij rozmawiać',
+    },
+    splitRight: {
+      label: 'STUDIO / TRYB 02',
+      title: 'Trening',
+      desc: 'Dokładnie dziesięć krótkich zdań do powiedzenia na głos z natychmiastową korektą Lucii.',
+      cta: 'Odpal 10 zdań',
+    },
   },
 };
 
 const EN_DICTIONARY: AppDictionary = {
   nav: {
+    home: 'Start',
+    studio: 'Studio',
     conversation: 'Conversation',
     practice: 'Practice',
     guide: 'Cheat Sheet',
     materials: 'Materials',
-    weakSpots: 'Weak spots',
+    weakSpots: 'Slip-ups',
     appModesAria: 'App modes',
     appModesMobileAria: 'App modes (mobile)',
     ownerBadge: 'Owner',
@@ -727,6 +999,27 @@ const EN_DICTIONARY: AppDictionary = {
     speaking: 'SPEAKING',
     happy: 'NAILED IT',
     waiting: 'WAITING...',
+  },
+  mascotInteract: {
+    pokeAria: 'Tap Lucia to say hello',
+    greetings: {
+      morning: '¡Buenos días! Ready to speak?',
+      afternoon: '¡Buenas tardes! Up for a quick chat?',
+      evening: '¡Buenas noches! One quick warm-up?',
+    },
+    tapQuotes: [
+      '¡Vamos! Your turn!',
+      'Coffee is ready - let us talk.',
+      '¡Hola! Fancy a quick scene?',
+      'Mistakes are just fuel here.',
+      '¡Perfecto! Whenever you are ready.',
+      'One spoken sentence beats ten read silently.',
+    ],
+    tickleQuotes: [
+      'Hey, that tickles! Say something instead!',
+      '¡Oye! The mic button is the one to tap.',
+      'Alright, you win - now try it in Spanish!',
+    ],
   },
   nudge: {
     toggleLabel: 'PACE',
@@ -786,10 +1079,6 @@ const EN_DICTIONARY: AppDictionary = {
     noMatches: 'No matching topics',
     demoTag: 'Demo',
   },
-  topicScope: {
-    header: 'WHAT YOU WILL PRACTICE',
-    stats: (grammarCount, vocabCount) => `${grammarCount} GRAMMAR · ${vocabCount} PHRASES`,
-  },
   grammarCard: {
     eyebrow: 'GRAMMAR CHEAT SHEET',
   },
@@ -817,7 +1106,6 @@ const EN_DICTIONARY: AppDictionary = {
     word_order: 'Word order',
   },
   mission: {
-    eyebrow: 'CONVERSATION',
     changeTopic: 'Change topic',
     finishAndReport: 'Finish & report',
     showSetting: 'Scene details',
@@ -825,21 +1113,9 @@ const EN_DICTIONARY: AppDictionary = {
     goalsHeading: 'MISSION GOALS',
   },
   conversation: {
-    eyebrow: 'LIVE CONVERSATION',
-    title: 'Actually speak Spanish, stress-free',
-    badgeLabel: 'TOPICS',
-    intro:
-      'Built to get you talking out loud instead of passively nodding along to study PDFs. Pick a scene or roll the dice - Lucia steps into character as a Madrid barista, hotel receptionist, or local friend at A1–A2 level. No awkward interruptions mid-sentence: just talk naturally and review any slip-ups calmly at the end.',
-    topicLabel: 'PICK A SCENARIO TOPIC',
-    emptyScopeHint:
-      'Random mode pulls a fresh everyday scene from the available demo topics so you can jump straight into speaking.',
-    levelLabel: 'LEVEL',
-    randomModeLabel: 'RANDOM MODE',
     startButton: 'Start talking',
     startingButton: 'Setting the scene...',
-    luciaStarting: 'Lucia is setting the scene and picking three fun goals...',
-    luciaDesktopHint: 'Ready when you are. Once started, click the mic or hold Spacebar - pauses and hesitations are totally fine.',
-    luciaTouchHint: 'Ready when you are. Tap the mic once started and speak naturally - no rush.',
+    luciaStarting: 'Lucia is setting the scene and goals...',
     steps: [
       {
         num: '01',
@@ -871,6 +1147,9 @@ const EN_DICTIONARY: AppDictionary = {
     reportIncompleteTitle: (completed, total) => `Wrapped up early (${completed}/${total} goals)`,
     reportFlawlessTitle: 'Clean sweep - every goal hit with zero mistakes',
     reportCompletedWithNotes: (count) => `Mission complete · notes to polish (${count})`,
+    reportGoalsMetric: 'Goals',
+    reportMistakesMetric: 'Notes',
+    reportPausesMetric: '15s pauses',
     newScenario: 'New conversation',
     missedGoalsWarning: (missed) =>
       `You wrapped up with ${missed} ${missed === 1 ? 'goal' : 'goals'} still open. Next round, try steering the chat all the way through.`,
@@ -885,21 +1164,9 @@ const EN_DICTIONARY: AppDictionary = {
     noMistakesSoFar: 'No language mistakes were logged in the lines you recorded so far.',
   },
   practice: {
-    eyebrow: 'VOICE TRANSLATION DRILL',
-    title: 'Fast warm-up for speaking reflexes',
-    badgeLabel: 'BATCH',
-    badgeValue: '10 LINES',
-    intro:
-      'Get a rapid set of 10 everyday English sentences and translate them out loud into European Spanish. No multiple-choice guesswork - just real spoken recall. After every line, Lucia speaks the cleanest Spanish phrasing and hands you a pocket-sized grammar cheat sheet.',
-    topicLabel: 'PICK A PRACTICE TOPIC',
-    emptyScopeHint: 'Random mode mixes 10 everyday sentences across all demo topics for a balanced speaking warm-up.',
-    levelLabel: 'LEVEL',
-    randomModeLabel: 'RANDOM MODE',
     startButton: 'Start practice',
     startingButton: 'Building set...',
-    luciaStarting: 'Lucia is putting together 10 everyday sentences for your warm-up...',
-    luciaDesktopHint: 'After each verdict, tap Enter to jump straight to the next sentence without touching your mouse.',
-    luciaTouchHint: 'Tap the mic, speak your Spanish translation out loud, and hear how a native speaker would phrase it.',
+    luciaStarting: 'Lucia is putting together 10 sentences...',
     steps: [
       {
         num: '01',
@@ -934,8 +1201,6 @@ const EN_DICTIONARY: AppDictionary = {
     hintToggle: 'Hint',
     evaluating: 'Checking your answer...',
     waitingEyebrow: 'YOUR TURN - SAY IT OUT LOUD',
-    waitingDesc:
-      'Hit the mic below and speak your translation in one breath. You will get an instant comparison, native audio, and a compact grammar note.',
     youSaid: 'HEARD',
     noTranscript: 'No speech recognized',
     optimalForm: 'NATURAL SPANISH',
@@ -959,6 +1224,10 @@ const EN_DICTIONARY: AppDictionary = {
     unexpected: 'An unexpected error occurred.',
   },
   seo: {
+    homeDesc:
+      'Habla - voice-first European Spanish (A1-A2) speaking studio with Lucia. Turn passive reading notes into active spoken fluency - try the Demo with no account.',
+    studioDesc:
+      'Habla Studio - live situational Spanish roleplays and rapid 10-sentence spoken translation drills (A1-A2) in one place.',
     conversationDesc:
       'Habla - voice-first European Spanish (A1-A2) situational conversations with Lucia, live mission goals, and quiet post-session grammar audit.',
     practiceDesc:
@@ -1006,8 +1275,6 @@ const EN_DICTIONARY: AppDictionary = {
     missionGoalsBody:
       'Lucia ticks off goals automatically as you weave them into conversation, then compiles them in your final report.',
     finishReportBody: 'Wraps up the scene and opens your calm end-of-chat report with goal status and grammar notes.',
-    drillHintHeading: 'Grammar hint',
-    drillHintBody: 'Reveals the key structure behind this sentence. Peeking at the hint never lowers your score.',
     drillScoreHeading: 'Drill scoring scale',
     drillScoreBody:
       'Nailed it = natural and accurate; Close = clear meaning with a minor tweak; Needs work = noticeable grammar or vocabulary slip.',
@@ -1017,12 +1284,15 @@ const EN_DICTIONARY: AppDictionary = {
     tenseCompareBody: 'Put two tenses side by side to spot the verb-ending and meaning shift immediately.',
   },
   guide: {
-    eyebrow: 'POCKET A1-A2 GRAMMAR',
-    title: 'Quick pre-chat cheat sheet',
-    badgeLabel: 'SCOPE',
-    badgeValue: 'A1 + A2',
-    intro:
-      'Speaking always comes first, yet a 20-second visual glance can untangle Indefinido vs Imperfecto or verify a phrase right before you talk. Everything here is distilled straight from A1-A2 notes - zero textbook walls of text.',
+    eyebrow: 'A1-A2 Cheat Sheet',
+    title: 'Cheat Sheet',
+    jumpAria: 'Jump to cheat sheet section',
+    jumpTimeline: 'Tenses',
+    jumpCompasses: 'Compasses',
+    jumpTraps: 'Traps',
+    jumpSyntax: 'Word order',
+    jumpEndings: 'Endings',
+    jumpPeriphrases: 'Phrases',
     checkerEyebrow: 'ASK LUCIA · EN <-> ES',
     checkerTitle: 'Instant Spanish checker, translator & pronunciation',
     checkerPlaceholder: 'Type a word or short phrase in Spanish or English...',
@@ -1034,9 +1304,9 @@ const EN_DICTIONARY: AppDictionary = {
     checkerCachedTag: 'Cached 24h',
     checkerStatusPerfect: 'Natural & spot-on',
     checkerStatusCorrected: 'Polished spelling / grammar',
-    checkerStatusTranslated: 'Translated to es-ES',
+    checkerStatusTranslated: 'Translated to Spanish',
     checkerStatusRejected: 'Outside Spanish scope',
-    checkerSpanishLabel: 'EUROPEAN SPANISH (ES-ES)',
+    checkerSpanishLabel: 'SPANISH',
     checkerTranslationLabel: 'ENGLISH MEANING',
     checkerExampleLabel: 'IN A SENTENCE',
     checkerNoteLabel: "LUCIA'S NOTE",
@@ -1056,12 +1326,13 @@ const EN_DICTIONARY: AppDictionary = {
     formulaLabel: 'PATTERN',
     markersLabel: 'TRIGGER WORDS',
     compassEyebrow: 'DECISION COMPASSES',
-    compassTitle: 'Four classic Spanish A1-A2 crossroads',
+    compassTitle: 'Five classic Spanish A1-A2 crossroads',
     compassSubtitle: 'Visual cheat tables built for 3-second decisions mid-conversation.',
     tabSerEstar: 'Ser / Estar / Hay',
     tabPorPara: 'Por / Para',
     tabPastThree: '3 past tenses',
-    tabGustar: 'Gustar builder',
+    tabGustar: 'Gustar',
+    tabCommonPairs: 'Tricky pairs',
     contrastsHeading: 'PAIRS THAT FLIP THE MEANING',
     gustarPersonLabel: 'WHO? (EXPERIENCER)',
     gustarVerbLabel: 'VERB',
@@ -1072,22 +1343,185 @@ const EN_DICTIONARY: AppDictionary = {
     syntaxEyebrow: 'SENTENCE BUILDING BLOCKS',
     syntaxTitle: 'How Spanish word order clicks together',
     syntaxSubtitle: 'Switch sentence modes to see where "no", reflexive "me/te/se", and "¿" land.',
-    endingsEyebrow: 'REGULAR ENDINGS',
-    endingsTitle: '-AR / -ER / -IR conjugation matrix',
-    endingsSubtitle: 'Compact endings grid you can scan in five seconds.',
+    endingsEyebrow: 'CONJUGATION & EXCEPTIONS',
+    endingsTitle: 'Regular endings & key irregulars',
+    endingsSubtitle: 'Compact endings grid plus the high-frequency exceptions from A1-A2.',
+    endingsTabRegular: 'Endings',
+    endingsTabIrregular: 'Irregulars',
     personColumn: 'Person',
-    periphrasisEyebrow: 'HIGH-LEVERAGE A1-A2 PATTERNS',
-    periphrasisTitle: 'Six everyday verb phrases that sound native fast',
+    trapsEyebrow: 'COMMON LEARNER TRAPS',
+    trapsTitle: 'Ten classic A1-A2 pitfalls to skip',
+    trapsSubtitle: 'Direct translations that feel natural at first but flip in Spanish.',
+    periphrasisEyebrow: 'PERIPHRASES & PATTERNS',
+    periphrasisTitle: 'Twelve everyday verb phrases that sound native fast',
+    streetEyebrow: 'EVERYDAY SPANISH · A2',
+    streetTitle: 'Eight casual reactions you hear everywhere',
   },
   footer: {
     tagline: 'Speak Spanish. Out loud.',
-    navAria: 'Quick footer navigation',
     backToTop: 'Back to top',
     backToTopTooltip: 'Scroll smoothly back to the top of the page.',
     githubLabel: 'GitHub',
     githubTooltip: 'Explore the Habla source code and architecture on GitHub.',
-    demoMeta: 'Demo Mode',
-    ownerMeta: 'Owner Mode',
+    linkedinLabel: 'LinkedIn',
+    linkedinTooltip: 'Connect with the author of Habla on LinkedIn.',
+  },
+  studio: {
+    modeSwitchAria: 'Choose Studio practice mode',
+    eyebrow: 'Voice studio',
+    stepMode: '01 / Mode',
+    stepTopic: '02 / Topic',
+    roleplayMeta: 'Scene · 3 goals',
+    roleplayTagline: 'Natural dialogue with zero interruptions and a calm report at the end.',
+    roleplayStageTag: '01 · Conversation · 3 goals',
+    drillMeta: '10 lines · pace',
+    drillTagline: 'Rapid spoken translation with instant coaching and native audio.',
+    drillStageTag: '02 · Practice · 10 lines',
+    topicsCount: (count) => `${count} ${count === 1 ? 'topic' : 'topics'}`,
+    randomLabel: 'Random',
+    randomHint: 'Picks a balanced mix across all available topics.',
+    levelLabel: 'Level',
+    hintDesktop: 'Mic button or Spacebar - speak naturally at your own pace.',
+    hintTouch: 'Tap the mic and speak naturally at your own pace.',
+    drillHintDesktop: 'Spacebar to record, Enter to jump straight to the next line.',
+  },
+  home: {
+    eyebrow: 'Voice studio · A1-A2',
+    heroLine1: 'Stop only reading.',
+    heroLine2Prefix: 'Start ',
+    heroLine2Accent: 'speaking.',
+    heroSubtitle:
+      'A personal European Spanish studio with Lucia. Skip flashcards and multiple-choice quizzes - tap the mic and actually talk out loud.',
+    heroPrimaryCta: 'Open Studio',
+    heroSecondaryCta: 'See how it works',
+    heroLuciaCaption: 'Tap Lucia to say hello',
+    heroMeta: ['Level A1-A2', '100% voice-first', 'No-account Demo'],
+    scrollCue: 'Scroll down',
+    timelineAria: 'Home page sections',
+    marqueeWords: [
+      { text: 'CONVERSATION' },
+      { text: 'PRACTICE' },
+      { text: 'SPEAK OUT LOUD', accent: true },
+      { text: 'CHEAT SHEET' },
+      { text: 'ZERO PRESSURE' },
+    ],
+    manifestoEyebrow: 'HABLA',
+    manifestoLead:
+      'Reading study notes feels safe. Real Spanish only begins the exact second you have to ',
+    manifestoHighlight: 'answer out loud.',
+    manifestoAside:
+      'Habla stays strictly within your A1-A2 scope, listens without interrupting, and never feels like a school exam. Fifteen minutes a day breaks the silence.',
+    ch1: {
+      eyebrow: 'Chapter 01 / Live conversation',
+      title: 'A real scene instead of a dry quiz',
+      cta: 'Open Conversation',
+      mockBlurred: '¡Hola! ¿Qué deseas tomar hoy?',
+      mockUser: 'Quiero un café con leche, por favor.',
+      mockReply: '¡Perfecto! Ahora mismo te lo traigo.',
+      mockPlay: 'Play',
+      mockGoalsLabel: 'MISSION GOALS · 2 / 3',
+      mockGoals: [
+        { text: 'Order a coffee at the bar', done: true },
+        { text: 'Ask for milk with it', done: true },
+        { text: 'Ask for the bill', done: false },
+      ],
+      mockTempo: 'PACE · 12S',
+      mockRecord: 'Record reply',
+      mockUserLabel: 'YOU',
+    },
+    ch2: {
+      eyebrow: 'Chapter 02 / 10-sentence drill',
+      title: 'Fast reflexes and instant coaching',
+      cta: 'Start Practice',
+      mockPromptLabel: 'SAY IN SPANISH',
+      mockPrompt: 'I want a coffee with milk.',
+      mockVerdict: 'Perfect',
+      mockAnswer: 'Quiero un café con leche.',
+      mockCardLabel: 'MICRO-CARD',
+      mockCardTitle: 'Querer (e → ie)',
+      mockCardRule: 'yo quiero · tú quieres · nosotros queremos',
+    },
+    ch3: {
+      eyebrow: 'Chapter 03 / Cheat sheet',
+      title: 'A quick glance before you speak',
+      cta: 'Browse Cheat Sheet',
+      steps: [
+        {
+          num: '01',
+          title: '10-form tense timeline',
+          desc: 'Click one everyday sentence from past to future and compare any two tenses side by side.',
+        },
+        {
+          num: '02',
+          title: 'Compasses for tricky pairs',
+          desc: 'Ser/Estar/Hay, Por/Para, three past tenses, and an interactive Gustar builder - zero textbook walls.',
+        },
+        {
+          num: '03',
+          title: 'Quick checker with voice',
+          desc: 'Type a phrase in English or Spanish for an instant translation, fix, and native playback.',
+        },
+      ],
+      mockInputLabel: 'ASK LUCIA',
+      mockWrong: 'yo quero un cafe con lece',
+      mockRight: 'Yo quiero un café con leche.',
+      mockTranslation: 'I want a coffee with milk.',
+      mockNote: 'Added the missing accent on café and fixed the typos in quiero and leche.',
+      mockAudio: 'Play · 0.8x',
+      mockZones: [
+        { label: 'Imperfecto' },
+        { label: 'Indefinido', active: true },
+        { label: 'Presente' },
+        { label: 'Futuro' },
+      ],
+    },
+    ch4: {
+      eyebrow: 'Chapter 04 / Notes & slip-ups',
+      title: 'Study notes that actually work',
+      ctaOwnerMaterials: 'Open Materials',
+      ctaOwnerWeakSpots: 'View Slip-ups',
+      ctaDemo: 'Try Demo topics',
+      ctaUnlock: 'Owner Vault',
+      steps: [
+        {
+          num: '01',
+          title: 'Your own PDF notes',
+          desc: 'Drop course PDFs and Habla splits them into topics while cleaning typos into clean Spanish.',
+        },
+        {
+          num: '02',
+          title: 'Quiet slip-up log',
+          desc: 'Every mistake from conversation or drills lands automatically in your personal review queue.',
+        },
+        {
+          num: '03',
+          title: 'Two hits and it is done',
+          desc: 'Land two flawless answers in a row during Practice to mark any weak spot as mastered.',
+        },
+      ],
+      mockFileA1: 'espanol-A1.pdf',
+      mockStatsA1: '56 topics · 1,747 phrases',
+      mockFile: 'espanol-A2.pdf',
+      mockStats: '50 topics · 1,805 phrases',
+      mockMistake: 'la problema',
+      mockFix: 'el problema',
+      mockStreak: '2 / 2 MASTERED',
+      mockMistake2: 'yo quero',
+      mockFix2: 'yo quiero',
+      mockStreak2: '1 / 2 ACTIVE',
+    },
+    splitLeft: {
+      label: 'STUDIO / MODE 01',
+      title: 'Conversation',
+      desc: 'Improvised situational dialogue with three mission goals and a quiet audit report at the end.',
+      cta: 'Start talking',
+    },
+    splitRight: {
+      label: 'STUDIO / MODE 02',
+      title: 'Practice',
+      desc: 'Exactly ten short sentences spoken aloud with immediate correction and voice feedback.',
+      cta: 'Run 10 sentences',
+    },
   },
 };
 
