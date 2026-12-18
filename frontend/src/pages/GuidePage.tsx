@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -78,6 +78,125 @@ function padIndex(idx: number) {
   return String(idx + 1).padStart(2, '0');
 }
 
+const GLIDE_TRANSITION =
+  'transform 400ms cubic-bezier(0.22, 1, 0.36, 1), width 400ms cubic-bezier(0.22, 1, 0.36, 1), height 400ms cubic-bezier(0.22, 1, 0.36, 1)';
+
+// Zero-rerender gliding indicator driven by unscaled offset geometry; snaps on initial mount, resize, or tab reveal and glides strictly on selection changes.
+function useGlidingIndicator<K extends string | number>(
+  activeKey: K,
+  axis: 'horizontal' | 'horizontal-wrap' | 'vertical' | 'box',
+  layoutKey: string,
+) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const barRef = useRef<HTMLSpanElement | null>(null);
+  const itemRefs = useRef<Map<K, HTMLElement>>(new Map());
+  const prevKeyRef = useRef<K>(activeKey);
+  const prevLayoutRef = useRef<string>(layoutKey);
+  const lastBarRef = useRef<HTMLSpanElement | null>(null);
+  const lastGeomRef = useRef<{ left: number; top: number; width: number; height: number } | null>(null);
+  const positionedRef = useRef(false);
+
+  const registerItem = useCallback(
+    (key: K) => (node: HTMLElement | null) => {
+      if (node) {
+        itemRefs.current.set(key, node);
+      } else {
+        itemRefs.current.delete(key);
+      }
+    },
+    [],
+  );
+
+  const apply = useCallback(
+    (allowAnimate: boolean) => {
+      const bar = barRef.current;
+      const target = itemRefs.current.get(activeKey);
+      if (!bar || !target || target.offsetWidth === 0 || target.offsetHeight === 0) {
+        return;
+      }
+      const left = target.offsetLeft;
+      const top = target.offsetTop;
+      const width = target.offsetWidth;
+      const height = target.offsetHeight;
+
+      if (lastBarRef.current !== bar) {
+        lastBarRef.current = bar;
+        lastGeomRef.current = null;
+        positionedRef.current = false;
+      }
+
+      const prevGeom = lastGeomRef.current;
+      if (
+        positionedRef.current &&
+        prevGeom &&
+        prevGeom.left === left &&
+        prevGeom.top === top &&
+        prevGeom.width === width &&
+        prevGeom.height === height
+      ) {
+        // Skip redundant ResizeObserver/font ticks so an active CSS glide transition is never cancelled mid-flight.
+        return;
+      }
+
+      bar.style.transition = allowAnimate && positionedRef.current ? GLIDE_TRANSITION : 'none';
+      if (axis === 'horizontal') {
+        bar.style.transform = `translate3d(${left}px, 0, 0)`;
+        bar.style.width = `${width}px`;
+      } else if (axis === 'horizontal-wrap') {
+        bar.style.transform = `translate3d(${left}px, ${top + height}px, 0)`;
+        bar.style.width = `${width}px`;
+      } else if (axis === 'vertical') {
+        bar.style.transform = `translate3d(0, ${top}px, 0)`;
+        bar.style.height = `${height}px`;
+      } else {
+        bar.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+        bar.style.width = `${width}px`;
+        bar.style.height = `${height}px`;
+      }
+      bar.style.opacity = '1';
+      lastGeomRef.current = { left, top, width, height };
+      positionedRef.current = true;
+    },
+    [activeKey, axis],
+  );
+
+  const applyRef = useRef(apply);
+
+  useLayoutEffect(() => {
+    applyRef.current = apply;
+    const layoutChanged = prevLayoutRef.current !== layoutKey;
+    const keyChanged = prevKeyRef.current !== activeKey;
+    prevLayoutRef.current = layoutKey;
+    prevKeyRef.current = activeKey;
+    if (layoutChanged) {
+      positionedRef.current = false;
+      lastGeomRef.current = null;
+    }
+    apply(keyChanged && !layoutChanged);
+  }, [activeKey, layoutKey, apply]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const observer = new ResizeObserver(() => applyRef.current(false));
+    observer.observe(container);
+    let cancelled = false;
+    void document.fonts?.ready.then(() => {
+      if (!cancelled) {
+        applyRef.current(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+    };
+  }, [layoutKey]);
+
+  return { containerRef, barRef, registerItem };
+}
+
 function UnderlineTabs<T extends string>({
   options,
   value,
@@ -91,29 +210,38 @@ function UnderlineTabs<T extends string>({
   ariaLabel?: string;
   scrollable?: boolean;
 }) {
+  const layoutKey = options.map((opt) => opt.label).join('|');
+  const { containerRef, barRef, registerItem } = useGlidingIndicator(value, 'horizontal', layoutKey);
+
   return (
     <div
+      ref={containerRef}
       role="tablist"
       aria-label={ariaLabel}
-      className={`inline-flex items-center border-b border-hairline ${
+      className={`relative inline-flex items-center border-b border-hairline ${
         scrollable ? 'no-scrollbar max-w-full overflow-x-auto' : ''
       }`}
     >
+      <span
+        ref={barRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-0 left-0 h-0.5 vice-gradient-bg opacity-0"
+      />
       {options.map((opt) => {
         const active = opt.value === value;
         return (
           <button
             key={opt.value}
+            ref={registerItem(opt.value)}
             type="button"
             role="tab"
             aria-selected={active}
             onClick={() => onChange(opt.value)}
-            className={`relative shrink-0 px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors sm:px-3.5 ${
+            className={`relative z-10 shrink-0 px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors sm:px-3.5 ${
               active ? 'text-ink' : 'text-ink-faint hover:text-ink-strong'
             }`}
           >
             {opt.label}
-            {active && <span aria-hidden="true" className="absolute right-0 bottom-0 left-0 h-0.5 vice-gradient-bg" />}
           </button>
         );
       })}
@@ -360,6 +488,14 @@ export function GuidePage({ isActive, isOwner, sandboxAvailable, onRefreshAuth, 
   const showCompare = compareEnabled && visibleTenses.length > 1;
   const formulaParts = activePeriphrasis.formulaEs.split('+').map((part) => part.trim());
 
+  const scenarioInd = useGlidingIndicator(activeScenario.id, 'horizontal-wrap', `${lang}-${isActive}`);
+  const compareInd = useGlidingIndicator(effectiveCompare.id, 'box', `${levelFilter}-${effectivePrimary.id}-${showCompare}`);
+  const gustarPersonInd = useGlidingIndicator(gustarPerson.id, 'box', `${lang}-${compassTab}`);
+  const gustarVerbInd = useGlidingIndicator(gustarVerb.id, 'vertical', `${lang}-${compassTab}`);
+  const gustarObjectInd = useGlidingIndicator(gustarObject.id, 'vertical', `${lang}-${compassTab}`);
+  const conjugationInd = useGlidingIndicator(conjugationIndex, 'vertical', `${lang}-${endingsView}`);
+  const periphrasisInd = useGlidingIndicator(activePeriphrasis.formulaEs, 'vertical', `${lang}-${periphrasisLevel}`);
+
   const jumpLinks = [
     { id: 'guide-timeline', num: '01', label: t.guide.jumpTimeline },
     { id: 'guide-compasses', num: '02', label: t.guide.jumpCompasses },
@@ -505,25 +641,33 @@ export function GuidePage({ isActive, isOwner, sandboxAvailable, onRefreshAuth, 
           />
 
           {/* Slash-separated inline scenario switcher */}
-          <div className="flex flex-wrap items-center justify-center gap-y-1.5 lg:justify-start">
-            <span className="mr-3 font-mono text-[10px] font-semibold tracking-[0.16em] uppercase text-ink-subtle">
+          <div
+            ref={scenarioInd.containerRef}
+            className="relative flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:gap-x-0 lg:justify-start"
+          >
+            <span
+              ref={scenarioInd.barRef}
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 left-0 h-[1.5px] vice-gradient-bg opacity-0"
+            />
+            <span className="mb-0.5 w-full text-center font-mono text-[10px] font-semibold tracking-[0.16em] uppercase text-ink-subtle lg:mr-3 lg:mb-0 lg:w-auto lg:text-left">
               {t.guide.scenarioLabel}:
             </span>
             {TENSE_SCENARIOS.map((scenario, idx) => {
               const active = scenario.id === activeScenario.id;
               return (
                 <Fragment key={scenario.id}>
-                  {idx > 0 && <span className="studio-nav-slash mx-3 h-3!" aria-hidden="true" />}
+                  {idx > 0 && <span className="studio-nav-slash mx-3 hidden h-3! sm:inline-block" aria-hidden="true" />}
                   <button
+                    ref={scenarioInd.registerItem(scenario.id)}
                     type="button"
                     aria-pressed={active}
                     onClick={() => setScenarioId(scenario.id)}
-                    className={`relative py-0.5 text-xs transition-colors sm:text-[13px] ${
+                    className={`relative z-10 py-0.5 text-xs transition-colors sm:text-[13px] ${
                       active ? 'font-semibold text-ink' : 'font-medium text-ink-faint hover:text-ink-strong'
                     }`}
                   >
                     {pickText(scenario.label, lang)}
-                    {active && <span aria-hidden="true" className="absolute right-0 -bottom-0.5 left-0 h-[1.5px] vice-gradient-bg" />}
                   </button>
                 </Fragment>
               );
@@ -542,15 +686,15 @@ export function GuidePage({ isActive, isOwner, sandboxAvailable, onRefreshAuth, 
             />
           </div>
 
-          {/* Mobile: compact grouped zone selector strip */}
-          <div className="space-y-3 border-t border-hairline pt-4 md:hidden">
+          {/* Mobile: centered compact grouped zone selector strip */}
+          <div className="space-y-4 border-t border-hairline pt-4 text-center md:hidden">
             {mobileZones.map(({ zone, label, dot, items }) => (
-              <div key={zone} className="space-y-1.5">
+              <div key={zone} className="flex flex-col items-center space-y-2">
                 <div className="inline-flex items-center gap-1.5 font-mono text-[9.5px] font-semibold tracking-[0.14em] uppercase text-ink-subtle">
                   <span className={`h-1.5 w-1.5 rounded-full ${dot}`} aria-hidden="true" />
                   <span>{label}</span>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap items-center justify-center gap-1.5">
                   {items.map((tense) => {
                     const isPrimary = tense.id === effectivePrimary.id;
                     const isSecond = showCompare && tense.id === effectiveCompare.id;
@@ -582,8 +726,16 @@ export function GuidePage({ isActive, isOwner, sandboxAvailable, onRefreshAuth, 
 
           {/* Secondary compare tense picker */}
           <CollapsibleSection isOpen={showCompare}>
-            <div className="flex flex-wrap items-center justify-center gap-x-1 gap-y-1.5 border-y border-vice-violet/25 bg-vice-violet/[0.035] px-3 py-2.5 lg:justify-start">
-              <span className="mr-2 font-mono text-[10px] font-semibold tracking-[0.14em] uppercase text-vice-violet-deep">
+            <div
+              ref={compareInd.containerRef}
+              className="relative flex flex-wrap items-center justify-center gap-x-1 gap-y-1.5 border-y border-vice-violet/25 bg-vice-violet/[0.035] px-3 py-2.5 lg:justify-start"
+            >
+              <span
+                ref={compareInd.barRef}
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 left-0 z-0 rounded-md bg-vice-violet opacity-0"
+              />
+              <span className="relative z-10 mb-0.5 w-full text-center font-mono text-[10px] font-semibold tracking-[0.14em] uppercase text-vice-violet-deep lg:mr-2 lg:mb-0 lg:w-auto lg:text-left">
                 {t.guide.compareSecondLabel}:
               </span>
               {visibleTenses
@@ -593,11 +745,13 @@ export function GuidePage({ isActive, isOwner, sandboxAvailable, onRefreshAuth, 
                   return (
                     <button
                       key={item.id}
+                      ref={compareInd.registerItem(item.id)}
                       type="button"
+                      data-surface={active ? 'dark' : undefined}
                       aria-pressed={active}
                       onClick={() => setCompareTenseId(item.id)}
-                      className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                        active ? 'bg-vice-violet text-white' : 'text-ink-muted hover:bg-white hover:text-ink'
+                      className={`relative z-10 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                        active ? 'text-white' : 'text-ink-muted hover:bg-white/75 hover:text-ink'
                       }`}
                     >
                       {item.shortName}
@@ -609,7 +763,10 @@ export function GuidePage({ isActive, isOwner, sandboxAvailable, onRefreshAuth, 
 
           {/* Open typographic spotlight (single) or crisp hairline 2-column comparison spread */}
           {showCompare ? (
-            <div className="grid divide-y divide-hairline border-y border-hairline lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+            <div
+              key="compare"
+              className="studio-enter grid divide-y divide-hairline border-y border-hairline lg:grid-cols-2 lg:divide-x lg:divide-y-0"
+            >
               {renderTenseCompareColumn(effectivePrimary, false)}
               {renderTenseCompareColumn(effectiveCompare, true)}
             </div>
@@ -697,7 +854,7 @@ export function GuidePage({ isActive, isOwner, sandboxAvailable, onRefreshAuth, 
           <div key={compassTab} className="studio-enter">
             {compassTab === 'ser_estar' && (
               <div className="space-y-6">
-                <div className="mx-auto max-w-4xl">
+                <div className="mx-auto hidden max-w-4xl md:block">
                   <SerEstarHayDiagram lang={lang} activeIdx={activeSerIdx} onHover={setActiveSerIdx} />
                 </div>
                 <DecisionSplitSpread
@@ -713,7 +870,7 @@ export function GuidePage({ isActive, isOwner, sandboxAvailable, onRefreshAuth, 
 
             {compassTab === 'por_para' && (
               <div className="space-y-6">
-                <div className="mx-auto max-w-4xl">
+                <div className="mx-auto hidden max-w-4xl md:block">
                   <PorParaDiagram lang={lang} activeIdx={activePorIdx} onHover={setActivePorIdx} />
                 </div>
                 <DecisionSplitSpread
@@ -731,7 +888,7 @@ export function GuidePage({ isActive, isOwner, sandboxAvailable, onRefreshAuth, 
 
             {compassTab === 'past_three' && (
               <div className="space-y-6">
-                <div className="mx-auto max-w-4xl">
+                <div className="mx-auto hidden max-w-4xl md:block">
                   <PastThreeDiagram
                     lang={lang}
                     title={pickText(PAST_STORY_COMPARISON.title, lang)}
@@ -816,18 +973,27 @@ export function GuidePage({ isActive, isOwner, sandboxAvailable, onRefreshAuth, 
                     <div className="font-mono text-[10px] font-semibold tracking-[0.14em] uppercase text-ink-subtle">
                       01 · {t.guide.gustarPersonLabel}
                     </div>
-                    <div className="grid grid-cols-2 gap-1.5">
+                    <div ref={gustarPersonInd.containerRef} className="relative grid grid-cols-2 gap-1.5">
+                      <span
+                        ref={gustarPersonInd.barRef}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-0 left-0 z-0 bg-ink opacity-0"
+                      >
+                        <span className="absolute inset-x-0 bottom-0 h-0.5 vice-gradient-bg" />
+                      </span>
                       {GUSTAR_PERSONS.map((person) => {
                         const active = person.id === gustarPerson.id;
                         return (
                           <button
                             key={person.id}
+                            ref={gustarPersonInd.registerItem(person.id)}
                             type="button"
+                            data-surface={active ? 'dark' : undefined}
                             aria-pressed={active}
                             onClick={() => setGustarPersonId(person.id)}
-                            className={`flex items-baseline justify-between border-b px-2 py-2 text-left text-xs transition-colors ${
+                            className={`relative z-10 flex items-baseline justify-between border-b px-2 py-2 text-left text-xs transition-colors ${
                               active
-                                ? 'border-ink bg-ink font-semibold text-white'
+                                ? 'border-transparent font-semibold text-white'
                                 : 'border-hairline text-ink-strong hover:bg-white/85'
                             }`}
                           >
@@ -845,17 +1011,29 @@ export function GuidePage({ isActive, isOwner, sandboxAvailable, onRefreshAuth, 
                     <div className="font-mono text-[10px] font-semibold tracking-[0.14em] uppercase text-ink-subtle">
                       02 · {t.guide.gustarVerbLabel}
                     </div>
-                    <div className="divide-y divide-hairline border-y border-hairline">
+                    <div
+                      ref={gustarVerbInd.containerRef}
+                      className="relative divide-y divide-hairline border-y border-hairline"
+                    >
+                      <span
+                        ref={gustarVerbInd.barRef}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 top-0 z-0 border-b-0! bg-ink opacity-0"
+                      >
+                        <span className="absolute inset-y-0 left-0 w-0.5 vice-gradient-bg" />
+                      </span>
                       {GUSTAR_VERBS.map((verb) => {
                         const active = verb.id === gustarVerb.id;
                         return (
                           <button
                             key={verb.id}
+                            ref={gustarVerbInd.registerItem(verb.id)}
                             type="button"
+                            data-surface={active ? 'dark' : undefined}
                             aria-pressed={active}
                             onClick={() => setGustarVerbId(verb.id)}
-                            className={`flex w-full items-center justify-between px-2.5 py-2 text-xs transition-colors ${
-                              active ? 'bg-ink font-semibold text-white' : 'text-ink-strong hover:bg-white/85'
+                            className={`relative z-10 flex w-full items-center justify-between px-3 py-2 text-xs transition-colors ${
+                              active ? 'font-semibold text-white' : 'text-ink-strong hover:bg-white/85'
                             }`}
                           >
                             <span>
@@ -874,17 +1052,29 @@ export function GuidePage({ isActive, isOwner, sandboxAvailable, onRefreshAuth, 
                     <div className="font-mono text-[10px] font-semibold tracking-[0.14em] uppercase text-ink-subtle">
                       03 · {t.guide.gustarObjectLabel}
                     </div>
-                    <div className="divide-y divide-hairline border-y border-hairline">
+                    <div
+                      ref={gustarObjectInd.containerRef}
+                      className="relative divide-y divide-hairline border-y border-hairline"
+                    >
+                      <span
+                        ref={gustarObjectInd.barRef}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 top-0 z-0 border-b-0! bg-ink opacity-0"
+                      >
+                        <span className="absolute inset-y-0 left-0 w-0.5 vice-gradient-bg" />
+                      </span>
                       {GUSTAR_OBJECTS.map((obj) => {
                         const active = obj.id === gustarObject.id;
                         return (
                           <button
                             key={obj.id}
+                            ref={gustarObjectInd.registerItem(obj.id)}
                             type="button"
+                            data-surface={active ? 'dark' : undefined}
                             aria-pressed={active}
                             onClick={() => setGustarObjectId(obj.id)}
-                            className={`flex w-full items-center justify-between px-2.5 py-2 text-xs transition-colors ${
-                              active ? 'bg-ink font-semibold text-white' : 'text-ink-strong hover:bg-white/85'
+                            className={`relative z-10 flex w-full items-center justify-between px-3 py-2 text-xs transition-colors ${
+                              active ? 'font-semibold text-white' : 'text-ink-strong hover:bg-white/85'
                             }`}
                           >
                             <span>{obj.textEs}</span>
@@ -898,7 +1088,7 @@ export function GuidePage({ isActive, isOwner, sandboxAvailable, onRefreshAuth, 
                   </div>
                 </div>
 
-                <div className="mx-auto max-w-4xl pt-1">
+                <div className="mx-auto hidden max-w-4xl pt-1 md:block">
                   <GustarFlowDiagram
                     lang={lang}
                     pronounText={`${gustarPerson.emphasis} ${gustarPerson.pronoun}`}
@@ -1122,24 +1312,30 @@ export function GuidePage({ isActive, isOwner, sandboxAvailable, onRefreshAuth, 
           />
 
           {endingsView === 'regular' ? (
-            <div className="studio-enter grid gap-9 lg:grid-cols-[minmax(0,0.38fr)_minmax(0,1fr)] lg:gap-12">
+            <div key="regular" className="studio-enter grid gap-9 lg:grid-cols-[minmax(0,0.38fr)_minmax(0,1fr)] lg:gap-12">
               <div className="space-y-5">
-                <div className="divide-y divide-hairline border-y border-hairline">
+                <div
+                  ref={conjugationInd.containerRef}
+                  className="relative divide-y divide-hairline border-y border-hairline"
+                >
+                  <span
+                    ref={conjugationInd.barRef}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-0 left-0 z-20 w-0.5 border-b-0! vice-gradient-bg opacity-0"
+                  />
                   {CONJUGATION_GROUPS.map((group, idx) => {
                     const active = idx === conjugationIndex;
                     return (
                       <button
                         key={group.tenseLabel}
+                        ref={conjugationInd.registerItem(idx)}
                         type="button"
                         aria-pressed={active}
                         onClick={() => setConjugationIndex(idx)}
-                        className={`relative flex w-full items-center justify-between px-3 py-3 text-left transition-colors ${
+                        className={`relative z-10 flex w-full items-center justify-between px-3.5 py-3 text-left transition-colors ${
                           active ? 'bg-white/90 text-ink' : 'text-ink-muted hover:bg-white/50 hover:text-ink'
                         }`}
                       >
-                        {active && (
-                          <span aria-hidden="true" className="absolute inset-y-0 left-0 w-0.5 vice-gradient-bg" />
-                        )}
                         <span className="font-display text-sm font-bold">{group.tenseLabel}</span>
                         <span
                           className={`font-mono text-[10px] font-semibold ${
@@ -1196,7 +1392,7 @@ export function GuidePage({ isActive, isOwner, sandboxAvailable, onRefreshAuth, 
               </div>
             </div>
           ) : (
-            <div className="studio-enter grid gap-10 lg:grid-cols-[minmax(0,0.34fr)_minmax(0,1fr)] lg:gap-12">
+            <div key="irregular" className="studio-enter grid gap-10 lg:grid-cols-[minmax(0,0.34fr)_minmax(0,1fr)] lg:gap-12">
               <div className="flex flex-col items-center lg:sticky lg:top-24 lg:self-start lg:items-start">
                 <BootVerbDiagram lang={lang} />
               </div>
@@ -1235,7 +1431,7 @@ export function GuidePage({ isActive, isOwner, sandboxAvailable, onRefreshAuth, 
       </section>
 
       {/* 06 / Twelve Periphrases (index + obsidian spotlight) & Street Reactions frieze */}
-      <section id="guide-periphrases" className="scroll-mt-24 md:scroll-mt-16 bg-white/94 pt-12 pb-14 sm:pt-16 sm:pb-20">
+      <section id="guide-periphrases" className="scroll-mt-24 md:scroll-mt-16 bg-white/94 pt-12 pb-7 sm:pt-16 sm:pb-9">
         <div className="mx-auto w-full max-w-6xl space-y-12 px-3.5 sm:space-y-14 sm:px-6">
           <div className="space-y-7">
             <GuideBandHeader
@@ -1248,15 +1444,22 @@ export function GuidePage({ isActive, isOwner, sandboxAvailable, onRefreshAuth, 
 
             <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:gap-12">
               {/* Hairline-divided index list (expands inline on mobile, drives obsidian spotlight on desktop) */}
-              <div key={periphrasisLevel} className="studio-enter divide-y divide-hairline border-y border-hairline">
+              <div
+                key={periphrasisLevel}
+                ref={periphrasisInd.containerRef}
+                className="studio-enter relative divide-y divide-hairline border-y border-hairline"
+              >
+                <span
+                  ref={periphrasisInd.barRef}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-0 left-0 z-20 w-0.5 border-b-0! vice-gradient-bg opacity-0"
+                />
                 {visiblePeriphrases.map((card, idx) => {
                   const selected = card.formulaEs === activePeriphrasis.formulaEs;
                   return (
-                    <div key={card.formulaEs} className="relative">
-                      {selected && (
-                        <span aria-hidden="true" className="absolute inset-y-0 left-0 w-0.5 vice-gradient-bg" />
-                      )}
+                    <div key={card.formulaEs}>
                       <button
+                        ref={periphrasisInd.registerItem(card.formulaEs)}
                         type="button"
                         aria-pressed={selected}
                         onClick={() => setSelectedPeriphrasisFormula(card.formulaEs)}

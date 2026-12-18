@@ -1069,7 +1069,7 @@ export function HomePage({ isActive, isOwner, onNavigate, onOpenLogin }: HomePag
         <button
           type="button"
           onClick={() => onNavigate('studio', 'roleplay')}
-          className="group relative flex flex-col items-start justify-between gap-8 overflow-hidden bg-white px-6 py-16 text-left transition-colors duration-300 hover:bg-canvas focus:outline-none sm:px-12 sm:py-22 lg:pl-[max(3rem,calc((100vw-72rem)/2+1.5rem))]"
+          className="group relative flex flex-col items-start justify-between gap-8 overflow-hidden bg-white px-6 py-12 text-left transition-colors duration-300 hover:bg-canvas focus:outline-none sm:px-12 sm:py-14 lg:pl-[max(3rem,calc((100vw-72rem)/2+1.5rem))]"
         >
           <span
             className="pointer-events-none absolute inset-x-0 top-0 h-0.75 origin-left scale-x-0 bg-linear-to-r from-vice-orange via-vice-pink to-vice-violet transition-transform duration-500 ease-out group-hover:scale-x-100"
@@ -1094,7 +1094,7 @@ export function HomePage({ isActive, isOwner, onNavigate, onOpenLogin }: HomePag
           type="button"
           data-surface="dark"
           onClick={() => onNavigate('studio', 'drill')}
-          className="home-dark-atmosphere group relative flex flex-col items-start justify-between gap-8 overflow-hidden px-6 py-16 text-left text-white focus:outline-none sm:px-12 sm:py-22 lg:pr-[max(3rem,calc((100vw-72rem)/2+1.5rem))]"
+          className="home-dark-atmosphere group relative flex flex-col items-start justify-between gap-8 overflow-hidden px-6 py-12 text-left text-white focus:outline-none sm:px-12 sm:py-14 lg:pr-[max(3rem,calc((100vw-72rem)/2+1.5rem))]"
         >
           <span
             className="pointer-events-none absolute inset-x-0 top-0 h-0.75 origin-right scale-x-0 bg-linear-to-l from-vice-orange via-vice-pink to-vice-violet transition-transform duration-500 ease-out group-hover:scale-x-100"

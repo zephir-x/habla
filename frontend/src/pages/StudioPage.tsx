@@ -201,10 +201,10 @@ export function StudioPage({
         : t.studio.hintDesktop;
 
   return (
-    <div className="w-full pt-3 pb-10 sm:pt-6 sm:pb-14">
+    <div className="w-full pt-3 pb-4 sm:pt-5 sm:pb-6">
       {/* Unified open-canvas launchpad: Mode -> Topic -> Live mood-shifting Lucia stage & Start CTA */}
       {!activeSession && (
-        <section className="studio-blur-reveal mx-auto flex min-h-[calc(100dvh-11.5rem)] w-full max-w-6xl items-center px-4 sm:px-6">
+        <section className="studio-blur-reveal mx-auto flex min-h-[calc(100dvh-9.5rem)] w-full max-w-6xl items-center px-4 sm:px-6">
           <div className="grid w-full items-center gap-8 lg:grid-cols-12 lg:gap-14">
             {/* Right (top on mobile): single mounted GPU Vice-rimmed stage crossfading smoothly between white and obsidian */}
             <div className="order-1 lg:order-2 lg:col-span-5">

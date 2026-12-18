@@ -198,7 +198,7 @@ export function WeakSpotsPage({ isActive, onNotify }: WeakSpotsPageProps) {
               return (
                 <article
                   key={item.id}
-                  className={`flex flex-col justify-between gap-4 border-l-2 bg-canvas/55 py-4 pr-2 pl-4 transition-colors hover:bg-canvas sm:flex-row sm:items-center sm:gap-6 sm:py-5 sm:pr-4 sm:pl-5 ${railColor}`}
+                  className={`flex flex-col justify-between gap-4 border-l-2 bg-canvas/55 px-3.5 py-4 transition-colors hover:bg-canvas sm:flex-row sm:items-center sm:gap-6 sm:py-5 sm:pr-4 sm:pl-5 ${railColor}`}
                 >
                   <div className="min-w-0 flex-1 space-y-2">
                     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[10px] tracking-[0.14em] uppercase text-ink-subtle">

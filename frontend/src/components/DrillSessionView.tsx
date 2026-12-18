@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRight, ChevronDown, ChevronRight, Lightbulb, Loader2, RotateCcw, Zap } from 'lucide-react';
+import { ArrowRight, ChevronRight, Flag, Lightbulb, Loader2, RotateCcw, Zap } from 'lucide-react';
 import { audioPlayback } from '../api/audioPlayback';
 import { api, getFriendlyErrorMessage } from '../api/client';
 import { soundEngine } from '../api/soundEngine';
@@ -11,7 +11,6 @@ import { useI18n } from '../i18n/I18nContext';
 import type { DrillEvaluateResponse, MascotState } from '../types/api';
 import { AnimatedEllipsisText } from './AnimatedEllipsisText';
 import { AudioPlayer } from './AudioPlayer';
-import { CollapsibleSection } from './CollapsibleSection';
 import { GrammarCard } from './GrammarCard';
 import { LuciaNudgeBubble, SessionPaceSummary } from './LuciaNudgeBubble';
 import { MascotAvatar } from './MascotAvatar';
@@ -207,6 +206,36 @@ export function DrillSessionView({
     }
   };
 
+  const handleFinishEarly = () => {
+    if (evaluating) {
+      return;
+    }
+    if (replyTimerRef.current !== null) {
+      window.clearTimeout(replyTimerRef.current);
+      replyTimerRef.current = null;
+    }
+    audioPlayback.stop();
+    setEvaluation(null);
+    setShowHint(false);
+    setCompleted(true);
+
+    if (isOwner && seed.sessionId) {
+      void api.finishDrill({ sessionId: seed.sessionId }).catch(() => {});
+    }
+
+    const answered = score.perfect + score.almost + score.incorrect;
+    const accuracy = answered > 0 ? score.perfect / answered : 0;
+    void soundEngine.playSfx(answered > 0 && accuracy >= 0.65 ? 'finish-happy' : 'finish-neutral');
+
+    saveStoredDrillSession({
+      ...seed,
+      currentIndex,
+      evaluation: null,
+      score,
+      completed: true,
+    });
+  };
+
   const handleExit = () => {
     audioPlayback.stop();
     if (isOwner && seed.sessionId && !completed) {
@@ -216,17 +245,27 @@ export function DrillSessionView({
     onExit();
   };
 
+  const handleToggleHint = () => {
+    setShowHint((prev) => !prev);
+    nudge.resetTimer();
+  };
+  
   if (completed) {
+    const answered = score.perfect + score.almost + score.incorrect;
+    const isPartial = answered < seed.items.length;
+
     return (
       <div className="sm:px-6">
         <section
           data-surface="dark"
-          className="home-dark-atmosphere studio-blur-reveal mx-auto flex min-h-[calc(100dvh-11rem)] w-full max-w-6xl flex-col items-center justify-center overflow-x-clip border-y border-white/10 px-5 py-12 text-center text-white sm:rounded-3xl sm:border sm:px-10 sm:py-16 sm:shadow-[0_32px_80px_-32px_rgba(0,0,0,0.8)]"
+          className="home-dark-atmosphere studio-blur-reveal mx-auto flex min-h-[calc(100dvh-9.5rem)] w-full max-w-6xl flex-col items-center justify-center overflow-x-clip border-y border-white/10 px-5 py-12 text-center text-white sm:rounded-3xl sm:border sm:px-10 sm:py-16 sm:shadow-[0_32px_80px_-32px_rgba(0,0,0,0.8)]"
         >
-          <MascotAvatar state="happy" size="default" dark interactive />
+          <MascotAvatar state={answered > 0 && score.perfect >= score.incorrect ? 'happy' : 'idle'} size="default" dark interactive />
 
           <span className="mt-6 font-mono text-[10px] font-semibold tracking-[0.18em] uppercase text-zinc-400">
-            {t.practice.summaryEyebrow(seed.topicTitle)}
+            {isPartial
+              ? t.practice.summaryPartialEyebrow(answered, seed.items.length, seed.topicTitle)
+              : t.practice.summaryEyebrow(seed.topicTitle)}
           </span>
           <h1 className="mt-2 font-display text-2xl font-bold tracking-tight text-balance text-white sm:text-4xl">
             {t.practice.summaryTitle}
@@ -291,19 +330,19 @@ export function DrillSessionView({
     <div className="sm:px-6">
       <section
         data-surface="dark"
-        className="home-dark-atmosphere studio-blur-reveal mx-auto flex min-h-[calc(100dvh-10.5rem)] w-full max-w-6xl flex-col justify-between overflow-x-clip border-y border-white/10 text-white sm:rounded-3xl sm:border sm:shadow-[0_32px_80px_-32px_rgba(0,0,0,0.8)]"
+        className="home-dark-atmosphere studio-blur-reveal mx-auto flex min-h-[calc(100dvh-9.5rem)] w-full max-w-6xl flex-col justify-between overflow-x-clip border-y border-white/10 text-white sm:rounded-3xl sm:border sm:shadow-[0_32px_80px_-32px_rgba(0,0,0,0.8)]"
       >
         {/* Top telemetry strip + wall-to-wall Vice progress bar */}
         <div>
-          <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-8 sm:py-4">
-            <div className="flex min-w-0 items-center gap-2 font-mono text-[10px] font-semibold tracking-[0.16em] uppercase text-zinc-400">
-              <span className="hidden text-vice-orange sm:inline">{t.practice.activeEyebrow}</span>
-              <span className="hidden text-white/20 sm:inline">/</span>
+          <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 sm:flex-nowrap sm:px-8 sm:py-4">
+            <div className="order-1 flex min-w-0 flex-1 items-center gap-2 font-mono text-[10px] font-semibold tracking-[0.16em] uppercase text-zinc-400 sm:flex-initial">
+              <span className="hidden shrink-0 text-vice-orange sm:inline">{t.practice.activeEyebrow}</span>
+              <span className="hidden shrink-0 text-white/20 sm:inline">/</span>
               <span className="truncate text-zinc-200">{seed.topicTitle}</span>
             </div>
 
-            <div className="flex items-center gap-2.5 sm:gap-3.5">
-              <div className="inline-flex items-center gap-1">
+            <div className="order-3 flex w-full items-center justify-between gap-3 sm:order-2 sm:ml-auto sm:w-auto sm:justify-end sm:gap-3.5">
+              <div className="inline-flex shrink-0 items-center gap-1">
                 <div
                   className="inline-flex items-center gap-2.5 font-mono text-[11px] leading-none"
                   aria-label={t.practice.scoreAria(score.perfect, score.almost, score.incorrect)}
@@ -329,16 +368,31 @@ export function DrillSessionView({
                 />
               </div>
 
-              <span className="font-mono text-[11px] font-semibold tabular-nums text-zinc-300 sm:text-xs">
+              <span className="shrink-0 font-mono text-[11px] font-semibold whitespace-nowrap tabular-nums text-zinc-300 sm:text-xs">
                 {String(currentIndex + 1).padStart(2, '0')} / {seed.items.length}
               </span>
+            </div>
 
+            <div className="order-2 flex shrink-0 items-center gap-1.5 sm:order-3 sm:gap-2">
               <button
                 type="button"
                 onClick={handleExit}
-                className="studio-btn-secondary px-2.5 py-1 font-mono text-[10px] tracking-[0.14em] uppercase"
+                aria-label={t.practice.changeTopic}
+                className="studio-btn-secondary inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 p-0 text-xs whitespace-nowrap md:w-auto md:px-3"
               >
-                {t.practice.finishButton}
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden md:inline">{t.practice.changeTopic}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleFinishEarly}
+                disabled={evaluating}
+                aria-label={t.practice.finishButton}
+                className="studio-btn-primary inline-flex h-8 shrink-0 items-center justify-center gap-1.5 px-3 py-0 text-[11px] whitespace-nowrap sm:px-3.5 sm:text-xs"
+              >
+                <Flag className="h-3 w-3 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                <span className="sm:hidden">{t.practice.finishButtonShort}</span>
+                <span className="hidden sm:inline">{t.practice.finishButton}</span>
               </button>
             </div>
           </header>
@@ -359,7 +413,7 @@ export function DrillSessionView({
           <MascotAvatar state={mascotState} audioLevel={audioLevel} compact dark />
 
           {currentItem && (
-            <div key={currentIndex} className="studio-enter mt-5 w-full">
+            <div key={currentIndex} className="studio-enter mt-5 w-full min-w-0">
               <span className="font-mono text-[10px] font-semibold tracking-[0.18em] uppercase text-zinc-400">
                 {t.practice.promptEyebrow}
               </span>
@@ -368,19 +422,16 @@ export function DrillSessionView({
               </h1>
 
               {currentItem.grammarHintPl && !evaluation && (
-                <div className="mt-4 flex w-full flex-col items-center">
-                  {/* Mobile: fixed-width compact pill so expanding the hint glides beneath without widening the card */}
-                  <div className="flex w-full max-w-md flex-col items-center sm:hidden">
+                <div className="mt-4 flex w-full min-w-0 justify-center">
+                  {/* Mobile (< sm): compact pill trigger + vertical reveal underneath (zero horizontal reflow or edge-to-edge stretch) */}
+                  <div className="flex w-full flex-col items-center sm:hidden">
                     <button
                       type="button"
-                      onClick={() => {
-                        setShowHint((prev) => !prev);
-                        nudge.resetTimer();
-                      }}
+                      onClick={handleToggleHint}
                       aria-expanded={showHint}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium text-zinc-200 transition-colors duration-250 ${
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium text-zinc-200 transition-colors duration-200 ${
                         showHint
-                          ? 'border-white/30 bg-white/8'
+                          ? 'border-white/30 bg-white/10 text-white shadow-[0_8px_22px_-12px_rgba(236,72,153,0.45)]'
                           : 'border-white/14 bg-white/4 hover:border-white/26'
                       }`}
                     >
@@ -389,61 +440,66 @@ export function DrillSessionView({
                         className={`h-3.5 w-3.5 transition-colors ${showHint ? 'text-vice-pink' : 'text-vice-orange'}`}
                       />
                       <span>{t.practice.hintToggle}</span>
-                      <ChevronDown
+                      <ChevronRight
                         aria-hidden="true"
                         className={`h-3.5 w-3.5 text-zinc-400 transition-transform duration-300 ${
-                          showHint ? 'rotate-180 text-white' : ''
+                          showHint ? 'rotate-90 text-white' : ''
                         }`}
                       />
                     </button>
-                    <div className="w-full">
-                      <CollapsibleSection isOpen={showHint}>
-                        <p className="mx-auto mt-2.5 max-w-full wrap-break-word rounded-xl border border-white/12 bg-white/5 px-3.5 py-2 font-mono text-xs leading-relaxed text-zinc-100">
+
+                    <div
+                      aria-hidden={!showHint}
+                      className={`grid w-full max-w-sm transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                        showHint ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                      }`}
+                    >
+                      <div className="overflow-hidden">
+                        <div className="flex justify-center pt-2.5">
+                        <span className="inline-block max-w-full rounded-2xl border border-white/16 bg-white/6 px-3.5 py-2 text-center font-mono text-[11px] leading-relaxed text-zinc-100 wrap-break-word">
                           {currentItem.grammarHintPl}
-                        </p>
-                      </CollapsibleSection>
+                        </span>
+                        </div>
+                      </div>
                     </div>
                   </div>
 
-                  {/* Desktop: sleek single-pill horizontal reveal */}
+                  {/* Desktop (>= sm): unified single-pill horizontal reveal */}
                   <button
                     type="button"
-                    onClick={() => {
-                      setShowHint((prev) => !prev);
-                      nudge.resetTimer();
-                    }}
+                    onClick={handleToggleHint}
                     aria-expanded={showHint}
-                    className={`hidden max-w-full items-center overflow-hidden rounded-full border text-left transition-all duration-500 sm:inline-flex ${
+                    className={`hidden max-w-full items-center overflow-hidden rounded-2xl border text-left transition-all duration-500 sm:inline-flex ${
                       showHint
                         ? 'border-white/30 bg-white/8 shadow-[0_10px_28px_-14px_rgba(236,72,153,0.45)]'
                         : 'border-white/14 bg-white/4 hover:border-white/26'
                     }`}
                   >
-                    <span className="inline-flex shrink-0 items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-zinc-200">
-                      <Lightbulb
-                        aria-hidden="true"
-                        className={`h-3.5 w-3.5 transition-colors ${showHint ? 'text-vice-pink' : 'text-vice-orange'}`}
-                      />
-                      <span>{t.practice.hintToggle}</span>
-                      <ChevronRight
-                        aria-hidden="true"
-                        className={`h-3.5 w-3.5 text-zinc-400 transition-transform duration-500 ${
-                          showHint ? 'rotate-180 text-white' : ''
-                        }`}
-                      />
-                    </span>
+                  <span className="inline-flex shrink-0 items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-zinc-200">
+                    <Lightbulb
+                      aria-hidden="true"
+                      className={`h-3.5 w-3.5 transition-colors ${showHint ? 'text-vice-pink' : 'text-vice-orange'}`}
+                    />
+                    <span>{t.practice.hintToggle}</span>
+                    <ChevronRight
+                      aria-hidden="true"
+                      className={`h-3.5 w-3.5 text-zinc-400 transition-transform duration-500 ${
+                        showHint ? 'rotate-180 text-white' : ''
+                      }`}
+                    />
+                  </span>
 
                     <span
-                      className={`grid transition-[grid-template-columns,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      className={`grid min-w-0 transition-[grid-template-columns,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                         showHint ? 'grid-cols-[1fr] opacity-100' : 'grid-cols-[0fr] opacity-0'
                       }`}
                     >
-                      <span className="min-w-0 overflow-hidden">
-                        <span className="inline-flex items-center border-l border-white/12 py-1.5 pr-4 pl-3 font-mono text-xs whitespace-nowrap text-zinc-100">
-                          {currentItem.grammarHintPl}
-                        </span>
+                    <span className="min-w-0 overflow-hidden">
+                      <span className="block border-l border-white/12 py-1.5 pr-4 pl-3 font-mono text-xs leading-snug whitespace-nowrap text-zinc-100">
+                        {currentItem.grammarHintPl}
                       </span>
                     </span>
+                  </span>
                   </button>
                 </div>
               )}

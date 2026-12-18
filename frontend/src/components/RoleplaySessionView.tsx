@@ -311,7 +311,7 @@ export function RoleplaySessionView({
   );
 
   return (
-    <div className="studio-blur-reveal mx-auto flex min-h-[calc(100dvh-10.5rem)] w-full max-w-6xl flex-col px-3.5 sm:px-6">
+    <div className="studio-blur-reveal mx-auto flex min-h-[calc(100dvh-9.5rem)] w-full max-w-6xl flex-col px-3.5 sm:px-6">
       {/* Flat editorial mission header directly over open canvas (no heavy card wrapper) */}
       <header className="relative border-b border-hairline pb-4 sm:pb-5">
         <div className="mb-3 h-0.5 w-full vice-gradient-flow opacity-85" aria-hidden="true" />
@@ -476,7 +476,7 @@ export function RoleplaySessionView({
             </div>
           ) : (
             <div key={msg.id} className="studio-enter flex justify-start">
-              <div className="editorial-rail max-w-[94%] space-y-2.5 py-1 sm:max-w-[78%] sm:pl-5">
+              <div className="editorial-rail w-full space-y-2.5 py-1 sm:w-auto sm:max-w-[78%] sm:pl-5">
                 <div className="flex items-center gap-2">
                   <span className="h-1.5 w-1.5 rounded-full vice-gradient-bg" aria-hidden="true" />
                   <span className="font-mono text-[10px] font-semibold tracking-[0.16em] uppercase text-ink-subtle">
@@ -500,7 +500,7 @@ export function RoleplaySessionView({
                   </CollapsibleSection>
                 )}
 
-                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <div className="flex flex-wrap items-center gap-1 pt-1 sm:gap-1.5">
                   <AudioPlayer
                     audioBase64={msg.audioBase64}
                     spanishText={msg.transcript}
@@ -518,11 +518,19 @@ export function RoleplaySessionView({
                         updateMessage(msg.id, { revealed: !msg.revealed });
                         nudge.resetTimer();
                       }}
+                      aria-label={msg.revealed ? t.conversation.hideText : t.conversation.revealText}
                       aria-pressed={Boolean(msg.revealed)}
-                      className="studio-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs"
+                      className="studio-btn-secondary inline-flex shrink-0 items-center gap-1 px-2 py-1.5 text-[11px] whitespace-nowrap sm:gap-1.5 sm:px-3 sm:text-xs"
                     >
-                      {msg.revealed ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                      <span>{msg.revealed ? t.conversation.hideText : t.conversation.revealText}</span>
+                      {msg.revealed ? (
+                        <EyeOff className="h-3 w-3 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-3 w-3 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                      )}
+                      <span className="sm:hidden">{t.conversation.textShort}</span>
+                      <span className="hidden sm:inline">
+                        {msg.revealed ? t.conversation.hideText : t.conversation.revealText}
+                      </span>
                     </button>
                   </StudioTooltip>
 
@@ -534,13 +542,17 @@ export function RoleplaySessionView({
                           updateMessage(msg.id, { showTranslation: !msg.showTranslation });
                           nudge.resetTimer();
                         }}
+                        aria-label={msg.showTranslation ? t.conversation.hideTranslation : t.conversation.translate}
                         aria-pressed={Boolean(msg.showTranslation)}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs ${
+                        className={`inline-flex shrink-0 items-center gap-1 px-2 py-1.5 text-[11px] whitespace-nowrap sm:gap-1.5 sm:px-3 sm:text-xs ${
                           msg.showTranslation ? 'studio-btn-primary' : 'studio-btn-secondary'
                         }`}
                       >
-                        <Languages className="h-3.5 w-3.5" />
-                        <span>{msg.showTranslation ? t.conversation.hideTranslation : t.conversation.translate}</span>
+                        <Languages className="h-3 w-3 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                        <span className="sm:hidden">{t.conversation.translate}</span>
+                        <span className="hidden sm:inline">
+                          {msg.showTranslation ? t.conversation.hideTranslation : t.conversation.translate}
+                        </span>
                       </button>
                     </StudioTooltip>
                   )}

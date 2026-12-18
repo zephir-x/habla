@@ -114,6 +114,7 @@ export interface AppDictionary {
     userBubbleLabel: string;
     revealText: string;
     hideText: string;
+    textShort: string;
     translate: string;
     hideTranslation: string;
     processingTurn: string;
@@ -145,6 +146,7 @@ export interface AppDictionary {
     noSpeechNotice: string;
     autoplayBlocked: string;
     summaryEyebrow: (topicTitle: string) => string;
+    summaryPartialEyebrow: (answered: number, total: number, topicTitle: string) => string;
     summaryTitle: string;
     perfectLabel: string;
     almostLabel: string;
@@ -153,6 +155,7 @@ export interface AppDictionary {
     changeTopic: string;
     activeEyebrow: string;
     finishButton: string;
+    finishButtonShort: string;
     scoreAria: (perfect: number, almost: number, incorrect: number) => string;
     promptEyebrow: string;
     hintToggle: string;
@@ -552,7 +555,7 @@ const PL_DICTIONARY: AppDictionary = {
   },
   mission: {
     changeTopic: 'Zmień temat',
-    finishAndReport: 'Zakończ i raport',
+    finishAndReport: 'Raport',
     showSetting: 'Opis sytuacji',
     hideSetting: 'Ukryj opis',
     goalsHeading: 'CELE MISJI',
@@ -585,6 +588,7 @@ const PL_DICTIONARY: AppDictionary = {
     userBubbleLabel: 'TWOJA WYPOWIEDŹ',
     revealText: 'Pokaż tekst',
     hideText: 'Ukryj tekst',
+    textShort: 'Tekst',
     translate: 'Tłumacz',
     hideTranslation: 'Ukryj tłum.',
     processingTurn: 'Lucia słucha i układa odpowiedź...',
@@ -633,6 +637,7 @@ const PL_DICTIONARY: AppDictionary = {
     noSpeechNotice: 'Nie usłyszałam Twojej wypowiedzi. Spróbuj nagrać to zdanie jeszcze raz.',
     autoplayBlocked: 'Przeglądarka zablokowała automatyczne odtwarzanie - kliknij „Odtwórz”, żeby odsłuchać wymowę.',
     summaryEyebrow: (topicTitle) => `SERIA UKOŃCZONA / ${topicTitle}`,
+    summaryPartialEyebrow: (answered, total, topicTitle) => `ZAKOŃCZONO WCZEŚNIEJ · ${answered}/${total} / ${topicTitle}`,
     summaryTitle: 'Podsumowanie treningu',
     perfectLabel: 'Świetnie',
     almostLabel: 'Blisko',
@@ -640,7 +645,8 @@ const PL_DICTIONARY: AppDictionary = {
     newSeries: 'Jeszcze jedna seria',
     changeTopic: 'Zmień temat',
     activeEyebrow: 'TRENING',
-    finishButton: 'Zakończ',
+    finishButton: 'Zakończ i wynik',
+    finishButtonShort: 'Wynik',
     scoreAria: (perfect, almost, incorrect) => `Wynik: Świetnie ${perfect}, Blisko ${almost}, Do poprawy ${incorrect}`,
     promptEyebrow: 'POWIEDZ TO PO HISZPAŃSKU',
     hintToggle: 'Podpowiedź',
@@ -1107,7 +1113,7 @@ const EN_DICTIONARY: AppDictionary = {
   },
   mission: {
     changeTopic: 'Change topic',
-    finishAndReport: 'Finish & report',
+    finishAndReport: 'Report',
     showSetting: 'Scene details',
     hideSetting: 'Hide details',
     goalsHeading: 'MISSION GOALS',
@@ -1140,6 +1146,7 @@ const EN_DICTIONARY: AppDictionary = {
     userBubbleLabel: 'YOU SAID',
     revealText: 'Show text',
     hideText: 'Hide text',
+    textShort: 'Text',
     translate: 'Translate',
     hideTranslation: 'Hide trans.',
     processingTurn: 'Lucia is listening and replying...',
@@ -1188,6 +1195,7 @@ const EN_DICTIONARY: AppDictionary = {
     noSpeechNotice: "I didn't catch your voice. Try speaking this sentence again.",
     autoplayBlocked: 'Your browser blocked autoplay - click "Play" to hear the Spanish phrasing.',
     summaryEyebrow: (topicTitle) => `SET COMPLETE / ${topicTitle}`,
+    summaryPartialEyebrow: (answered, total, topicTitle) => `ENDED EARLY · ${answered}/${total} / ${topicTitle}`,
     summaryTitle: 'Practice wrap-up',
     perfectLabel: 'Nailed it',
     almostLabel: 'Close',
@@ -1195,7 +1203,8 @@ const EN_DICTIONARY: AppDictionary = {
     newSeries: 'Run another set',
     changeTopic: 'Change topic',
     activeEyebrow: 'PRACTICE',
-    finishButton: 'End set',
+    finishButton: 'Finish & summary',
+    finishButtonShort: 'Summary',
     scoreAria: (perfect, almost, incorrect) => `Score: Nailed it ${perfect}, Close ${almost}, Needs work ${incorrect}`,
     promptEyebrow: 'SAY THIS IN SPANISH',
     hintToggle: 'Hint',

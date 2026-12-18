@@ -7,8 +7,12 @@ const EXTERNAL_LINKS = [
   { href: 'https://www.linkedin.com/in/kacper-gumulak-dev/', key: 'linkedin' },
 ] as const;
 
+interface StudioFooterProps {
+  onGoHome: () => void;
+}
+
 // Compact single-row editorial footer keeping navbar routes deduplicated: brand + tagline left, GitHub / LinkedIn / top right.
-export function StudioFooter() {
+export function StudioFooter({ onGoHome }: StudioFooterProps) {
   const { t } = useI18n();
 
   const handleScrollTop = () => {
@@ -34,7 +38,7 @@ export function StudioFooter() {
         <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-start">
           <button
             type="button"
-            onClick={handleScrollTop}
+            onClick={onGoHome}
             className="group flex shrink-0 items-center gap-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-vice-pink/50"
           >
             <img

@@ -885,6 +885,14 @@ export function LivingBlueprintBackdrop() {
       if (prefersReducedMotion || ripples.length >= 3) {
         return;
       }
+      const target = event.target instanceof Element ? event.target : null;
+      if (
+        target?.closest(
+          'button, a, input, select, textarea, label, [role="button"], [role="tab"], [role="switch"], [role="combobox"], [role="option"], [contenteditable="true"], .studio-interactive-row',
+        )
+      ) {
+        return;
+      }
       ripples.push({
         x: event.clientX,
         y: event.clientY,

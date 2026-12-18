@@ -151,6 +151,32 @@ export function InteractiveTenseAxisSvg({
         className="transition-opacity duration-250"
       />
 
+      {/* Gliding focus halos behind active primary and compare tense nodes */}
+      {visibleIds.has(primaryId) && (
+        <g
+          aria-hidden="true"
+          className="pointer-events-none"
+          style={{
+            transform: `translate(${TENSE_NODE_POS[primaryId].x}px, ${TENSE_NODE_POS[primaryId].y}px)`,
+            transition: 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1)',
+          }}
+        >
+          <circle cx="0" cy="0" r="14" fill={`url(#${gradId})`} fillOpacity="0.18" stroke="var(--color-ink)" strokeWidth="1.5" />
+        </g>
+      )}
+      {compareId && visibleIds.has(compareId) && (
+        <g
+          aria-hidden="true"
+          className="pointer-events-none"
+          style={{
+            transform: `translate(${TENSE_NODE_POS[compareId].x}px, ${TENSE_NODE_POS[compareId].y}px)`,
+            transition: 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1)',
+          }}
+        >
+          <circle cx="0" cy="0" r="14" fill="var(--color-vice-violet)" fillOpacity="0.16" stroke="var(--color-vice-violet)" strokeWidth="1.5" />
+        </g>
+      )}
+
       {/* Interactive clickable tense nodes */}
       {tenses.map((tense) => {
         const pos = TENSE_NODE_POS[tense.id];
@@ -184,19 +210,6 @@ export function InteractiveTenseAxisSvg({
                 y2={pos.stemEndY}
                 stroke={active ? ringColor : 'var(--color-hairline-strong)'}
                 strokeWidth="1"
-              />
-            )}
-
-            {/* Active focus halo */}
-            {active && (
-              <circle
-                cx={pos.x}
-                cy={pos.y}
-                r="14"
-                fill={isCompare ? 'var(--color-vice-violet)' : `url(#${gradId})`}
-                fillOpacity="0.16"
-                stroke={ringColor}
-                strokeWidth="1.5"
               />
             )}
 
@@ -246,20 +259,35 @@ export function InteractiveTenseAxisSvg({
             >
               {tense.shortName}
             </text>
-            {active && (
-              <line
-                x1={pos.x - 18}
-                y1={pos.labelY + 5}
-                x2={pos.x + 18}
-                y2={pos.labelY + 5}
-                stroke={isCompare ? 'var(--color-vice-violet)' : `url(#${gradId})`}
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-            )}
           </g>
         );
       })}
+
+      {/* Gliding Vice and violet underlines beneath active tense labels */}
+      {visibleIds.has(primaryId) && (
+        <g
+          aria-hidden="true"
+          className="pointer-events-none"
+          style={{
+            transform: `translate(${TENSE_NODE_POS[primaryId].x}px, ${TENSE_NODE_POS[primaryId].labelY + 5}px)`,
+            transition: 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1)',
+          }}
+        >
+          <line x1="-18" y1="0" x2="18" y2="0" stroke={`url(#${gradId})`} strokeWidth="2" strokeLinecap="round" />
+        </g>
+      )}
+      {compareId && visibleIds.has(compareId) && (
+        <g
+          aria-hidden="true"
+          className="pointer-events-none"
+          style={{
+            transform: `translate(${TENSE_NODE_POS[compareId].x}px, ${TENSE_NODE_POS[compareId].labelY + 5}px)`,
+            transition: 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1)',
+          }}
+        >
+          <line x1="-18" y1="0" x2="18" y2="0" stroke="var(--color-vice-violet)" strokeWidth="2" strokeLinecap="round" />
+        </g>
+      )}
     </svg>
   );
 }

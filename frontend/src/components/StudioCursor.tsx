@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useHasFinePointer } from '../hooks/useHasFinePointer';
 
 const INTERACTIVE_SELECTOR =
-  'button, a, select, [role="button"], [role="combobox"], [role="option"], .studio-interactive-row';
+  'button, a, select, label, [role="button"], [role="tab"], [role="switch"], [role="combobox"], [role="option"], .studio-interactive-row';
 const TEXT_INPUT_SELECTOR = 'input[type="text"], input[type="password"], input[type="search"], textarea';
 const DARK_SURFACE_SELECTOR =
   '[data-surface="dark"], .bg-ink, .bg-ink-strong, .studio-btn-primary, .studio-access-capsule, .home-mockup-dark';
@@ -177,9 +177,14 @@ export function StudioCursor() {
     };
 
     const handlePointerDown = (event: PointerEvent) => {
-      if (event.pointerType === 'mouse') {
-        ring.dataset.pressed = 'true';
+      if (event.pointerType !== 'mouse') {
+        return;
       }
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest(`${INTERACTIVE_SELECTOR}, input, textarea, [contenteditable="true"]`)) {
+        return;
+      }
+      ring.dataset.pressed = 'true';
     };
 
     const handlePointerUp = () => {

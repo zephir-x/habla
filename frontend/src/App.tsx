@@ -348,6 +348,14 @@ export function App() {
     window.scrollTo(0, 0);
   };
 
+  const handleGoHome = () => {
+    if (activeTab === 'home') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      handleTabChange('home');
+    }
+  };
+
   const handleUnlocked = async () => {
     clearEphemeralSessionStorage();
     await bootstrap('pl');
@@ -405,13 +413,7 @@ export function App() {
             {/* Brand lockup — returns to Start (/) or smooth-scrolls to top when already on Start */}
             <button
               type="button"
-              onClick={() => {
-                if (activeTab === 'home') {
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                } else {
-                  handleTabChange('home');
-                }
-              }}
+              onClick={handleGoHome}
               className="group flex shrink-0 items-center gap-2 rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-vice-pink/50 sm:gap-2.5"
             >
               <img
@@ -627,7 +629,7 @@ export function App() {
                 ? 'hidden'
                 : activeTab === 'guide' && !loadingBootstrap
                   ? 'w-full'
-                  : 'mx-auto w-full max-w-6xl px-3.5 pt-4 pb-10 sm:px-6 sm:pt-6 sm:pb-16'
+                  : 'mx-auto w-full max-w-6xl px-3.5 pt-4 pb-5 sm:px-6 sm:pt-6 sm:pb-7'
             }
           >
             {loadingBootstrap ? (
@@ -691,7 +693,7 @@ export function App() {
           </div>
         </main>
 
-        <StudioFooter />
+        <StudioFooter onGoHome={handleGoHome} />
 
         <SoundDock />
 

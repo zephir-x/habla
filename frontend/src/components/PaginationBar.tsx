@@ -31,15 +31,15 @@ export function PaginationBar({
 
   return (
     <div
-      className={`flex flex-col items-center justify-between gap-2.5 sm:flex-row sm:gap-3 ${
-        compact ? 'px-4 py-3 sm:px-5' : 'px-4 py-2.5 sm:px-6'
+      className={`flex w-full flex-col items-center justify-center gap-2.5 text-center sm:flex-row sm:justify-between sm:gap-3 sm:text-left ${
+        compact ? 'px-3 py-3 sm:px-5' : 'px-0 py-2.5 sm:px-6'
       }`}
     >
-      <span className="font-mono text-[11px] text-ink-subtle">
+      <span className="block w-full text-center font-mono text-[11px] tabular-nums text-ink-subtle sm:w-auto sm:text-left">
         {t.pagination.range(startItem, endItem, totalItems)}
       </span>
 
-      <div className="flex items-center gap-1">
+      <div className="flex w-full flex-wrap items-center justify-center gap-1 sm:w-auto">
         <button
           type="button"
           onClick={() => onPageChange(safePage - 1)}

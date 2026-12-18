@@ -182,7 +182,7 @@ export function AudioPlayer({
   }
 
   return (
-    <div className="inline-flex flex-wrap items-center gap-1.5">
+    <div className="inline-flex flex-wrap items-center gap-1 sm:gap-1.5">
       <StudioTooltip content={t.tooltips.audioPlayBody}>
         <button
           type="button"
@@ -190,8 +190,8 @@ export function AudioPlayer({
           disabled={loadingNormal}
           aria-label={activeMode === 'normal' ? t.a11y.stopAudioAria : t.a11y.playSpanishAria}
           aria-pressed={activeMode === 'normal'}
-          className={`inline-flex shrink-0 items-center justify-center ${
-            iconOnly ? 'h-8 w-8 rounded-full! p-0' : 'gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs'
+          className={`inline-flex shrink-0 items-center justify-center whitespace-nowrap ${
+            iconOnly ? 'h-8 w-8 rounded-full! p-0' : 'gap-1 px-2 py-1.5 text-[11px] sm:gap-1.5 sm:px-3 sm:text-xs'
           } ${activeMode === 'normal' ? 'studio-btn-primary' : 'studio-btn-secondary text-ink'}`}
         >
           {loadingNormal ? (
@@ -201,7 +201,15 @@ export function AudioPlayer({
           ) : (
             <Play className={`h-3 w-3 fill-current ${iconOnly ? 'translate-x-[0.5px]' : ''}`} aria-hidden="true" />
           )}
-          {!iconOnly && <span>{activeMode === 'normal' ? t.audio.stop : t.audio.play}</span>}
+          {!iconOnly &&
+            (activeMode === 'normal' ? (
+              <>
+                <span className="sm:hidden">Stop</span>
+                <span className="hidden sm:inline">{t.audio.stop}</span>
+              </>
+            ) : (
+              <span>{t.audio.play}</span>
+            ))}
         </button>
       </StudioTooltip>
 
@@ -213,7 +221,7 @@ export function AudioPlayer({
             disabled={loadingSlow}
             aria-label={activeMode === 'slow' ? t.a11y.stopAudioAria : t.a11y.slowSpanishAria}
             aria-pressed={activeMode === 'slow'}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs ${
+            className={`inline-flex shrink-0 items-center gap-1 px-2 py-1.5 text-[11px] whitespace-nowrap sm:gap-1.5 sm:px-3 sm:text-xs ${
               activeMode === 'slow' ? 'studio-btn-primary' : 'studio-btn-secondary'
             }`}
           >
@@ -222,7 +230,7 @@ export function AudioPlayer({
             ) : activeMode === 'slow' ? (
               <Square className="h-3 w-3 fill-current" aria-hidden="true" />
             ) : (
-              <Gauge className="h-3.5 w-3.5" aria-hidden="true" />
+              <Gauge className="h-3 w-3 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
             )}
             <span className="hidden sm:inline">{t.audio.slower}</span>
             <span className="sm:hidden">0.8x</span>
